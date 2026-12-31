@@ -1,0 +1,206 @@
+extends SceneTree
+## Headless logic tests.
+## Run: godot --headless --path . -s res://tests/run_tests.gd
+
+var checks := 0
+var failures := 0
+
+
+func _init() -> void:
+	test_first_click_safe()
+	test_counts_and_flood()
+	test_chord()
+	test_cornering()
+	test_bomb_suit()
+	test_death()
+	test_full_runs()
+	print("%d checks, %d failures" % [checks, failures])
+	quit(1 if failures > 0 else 0)
+
+
+func check(cond: bool, msg: String) -> void:
+	checks += 1
+	if not cond:
+		failures += 1
+		printerr("FAIL: " + msg)
+
+
+func new_board(w: int, h: int, seed_value: int) -> Board:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	return Board.new(w, h, rng)
+
+
+func test_first_click_safe() -> void:
+	for s in 300:
+		var b := new_board(9, 9, s)
+		b.setup(10, 2, 2, 1, 1, 2, 14)
+		var p := Vector2i(s % 9, (s / 9) % 9)
+		if b.get_cell(p).kind != Cell.Kind.EMPTY:
+			continue
+		b.generate(p, 1)
+		var events: Array = []
+		b.reveal(p, events)
+		var hit := events.any(func(e: Dictionary) -> bool: return e["type"] == "mine" or e["type"] == "trap")
+		check(not hit, "first click hit a danger (seed %d)" % s)
+		var mines := 0
+		for c in b.cells:
+			if c.kind == Cell.Kind.MINE:
+				mines += 1
+		check(mines == 10, "expected 10 mines, got %d" % mines)
+
+
+func test_counts_and_flood() -> void:
+	for s in 50:
+		var b := new_board(12, 11, 1000 + s)
+		b.setup(18, 2, 3, 2, 1, 2, 14)
+		b.generate(Vector2i(5, 5), 1)
+		for p in b.all_positions():
+			var n := 0
+			for q in b.neighbors(p):
+				if b.get_cell(q).counts_as_danger():
+					n += 1
+			check(b.get_cell(p).adjacent == n, "adjacency mismatch at %s" % p)
+		b.reveal(Vector2i(5, 5), [])
+		for c in b.cells:
+			if c.revealed:
+				check(not c.is_danger(), "flood revealed a danger")
+				check(c.kind != Cell.Kind.ENEMY and c.kind != Cell.Kind.LOCKED, "flood revealed a special")
+
+
+func test_chord() -> void:
+	var b := new_board(5, 5, 1)
+	b.get_cell(Vector2i(0, 0)).kind = Cell.Kind.MINE
+	b.generated = true
+	b.recompute_all()
+	var events: Array = []
+	b.reveal(Vector2i(1, 1), events)
+	check(b.get_cell(Vector2i(1, 1)).adjacent == 1, "chord setup number")
+	check(not b.chord(Vector2i(1, 1), events), "chord without flag should fail")
+	b.toggle_flag(Vector2i(0, 0))
+	check(b.chord(Vector2i(1, 1), events), "chord with flag should succeed")
+	check(b.get_cell(Vector2i(4, 4)).revealed, "chord should cascade")
+	check(events.is_empty(), "chord should not trigger anything")
+	check(b.is_cleared(), "board should be cleared")
+
+
+func test_cornering() -> void:
+	var b := new_board(5, 5, 2)
+	b.setup(0, 0, 0, 1, 0, 2, 14)
+	b.generate(Vector2i(0, 0), 1)
+	var enemies := b.living_enemies()
+	check(enemies.size() == 1, "one enemy placed")
+	check(b.cornered_enemies().is_empty(), "not cornered before reveals")
+	for p in b.all_positions():
+		b.reveal(p, [])
+	check(b.cornered_enemies().size() == 1, "enemy cornered after clearing around it")
+	b.kill_enemy(enemies[0], [])
+	for c in b.cells:
+		check(c.adjacent == 0, "numbers drop after enemy dies")
+
+
+func start_playing(seed_value: int) -> RunController:
+	var run := RunController.new()
+	run.start_run(seed_value)
+	run.choose_reward(0)
+	return run
+
+
+func find_kind(run: RunController, kind: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for p in run.board.all_positions():
+		var c := run.board.get_cell(p)
+		if c.kind == kind and not c.revealed:
+			out.append(p)
+	return out
+
+
+func calm_enemies(run: RunController) -> void:
+	for p in run.board.living_enemies():
+		run.board.get_cell(p).enemy_timer = 9999
+
+
+func test_bomb_suit() -> void:
+	var run := start_playing(5)
+	if not run.has_relic("bomb_suit"):
+		run.relics.append("bomb_suit")
+		run.bomb_suit_ready = true
+	run.relics.erase("metal_detector")
+	calm_enemies(run)
+	var center := Vector2i(run.board.width / 2, run.board.height / 2)
+	run.primary_action(center)
+	calm_enemies(run)
+	var mines := find_kind(run, Cell.Kind.MINE)
+	var hp := run.hp
+	run.primary_action(mines[0])
+	check(run.hp == hp, "bomb suit should absorb first mine")
+	run.primary_action(mines[1])
+	check(run.hp == hp - 1, "second mine should hurt")
+
+
+func test_death() -> void:
+	var run := start_playing(9)
+	var center := Vector2i(run.board.width / 2, run.board.height / 2)
+	run.primary_action(center)
+	for p in find_kind(run, Cell.Kind.MINE):
+		if run.state != RunController.State.PLAYING:
+			break
+		run.primary_action(p)
+	check(run.state == RunController.State.GAME_OVER, "should die after hitting mines")
+	check(run.hp == 0, "hp should be 0 on death")
+
+
+## A bot that knows where every safe tile is plays full runs. Verifies the
+## whole loop (floors, rewards, victory) and prints enemy pressure stats.
+func test_full_runs() -> void:
+	var wins := 0
+	var enemy_dmg := 0
+	var runs := 100
+	for s in runs:
+		var run := start_playing(10000 + s)
+		var guard := 0
+		while guard < 5000:
+			guard += 1
+			if run.state == RunController.State.REWARD:
+				run.choose_reward(0)
+			elif run.state == RunController.State.PLAYING:
+				run.primary_action(_bot_pick(run))
+			else:
+				break
+		check(run.state == RunController.State.VICTORY or run.state == RunController.State.GAME_OVER,
+				"run ended in a terminal state (seed %d, state %d)" % [10000 + s, run.state])
+		if run.state == RunController.State.VICTORY:
+			wins += 1
+			check(run.floor_index == run.floor_count() - 1, "victory on last floor")
+		enemy_dmg += int(run.stats["enemy_damage"])
+	print("perfect-bot: %d/%d wins, avg slime damage per run %.2f" % [wins, runs, float(enemy_dmg) / runs])
+	check(wins > 0, "a perfect bot should win sometimes")
+
+
+## Prefers safe tiles next to living slimes (to corner them), else any safe
+## tile next to revealed ground, else the first click in the middle.
+func _bot_pick(run: RunController) -> Vector2i:
+	var b := run.board
+	if not b.generated:
+		return Vector2i(b.width / 2, b.height / 2)
+	var frontier: Array[Vector2i] = []
+	for p in b.all_positions():
+		var c := b.get_cell(p)
+		if c.revealed or c.flagged or not c.is_clearable():
+			continue
+		var near_open := false
+		for q in b.neighbors(p):
+			var n := b.get_cell(q)
+			if n.is_living_enemy() and n.enemy_awake:
+				return p
+			if n.revealed:
+				near_open = true
+		if near_open:
+			frontier.append(p)
+	if not frontier.is_empty():
+		return frontier[0]
+	for p in b.all_positions():
+		var c := b.get_cell(p)
+		if not c.revealed and c.is_clearable():
+			return p
+	return Vector2i.ZERO
