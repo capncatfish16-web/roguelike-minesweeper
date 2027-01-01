@@ -80,15 +80,17 @@ func _load_all() -> void:
 				_streams[b] = st
 
 	var sfxs := [
-		"sfx_tile_reveal", "sfx_cascade_pop", "sfx_flag_place", "sfx_flag_remove",
+		"sfx_tile_reveal", "sfx_cascade_pop", "sfx_flag_place", "sfx_flag_remove", "sfx_flag_empty",
 		"sfx_coin", "sfx_treasure", "sfx_vault_open",
 		"sfx_slime_wake", "sfx_slime_hit", "sfx_slime_die",
 		"sfx_frost_freeze", "sfx_cinder_burst", "sfx_venom_spore", "sfx_bone_crack", "sfx_mimic_flee",
 		"sfx_goblin_wake", "sfx_goblin_steal", "sfx_goblin_die",
+		"sfx_goblin_burrow", "sfx_goblin_bribe", "sfx_relic_pilfer",
 		"sfx_trace_found", "sfx_cutscene_ambush", "sfx_cutscene_heartbeat", "sfx_typewriter_tick",
 		"sfx_mine_boom", "sfx_trap_alarm", "sfx_shield_block",
 		"sfx_heal", "sfx_scan", "sfx_defuse",
 		"sfx_shop_buy", "sfx_shop_sell", "sfx_reroll", "sfx_shop_nope",
+		"sfx_anvil_forge", "sfx_legendary_buy",
 		"sfx_relic_pop", "sfx_ui_hover", "sfx_ui_click",
 		"sfx_floor_clear", "sfx_victory", "sfx_gameover",
 	]
@@ -202,6 +204,8 @@ func handle_game_event(kind: String, meta: Dictionary) -> void:
 			play_sfx("sfx_flag_place", randf_range(0.97, 1.04), -2.5)
 		"flag_remove":
 			play_sfx("sfx_flag_remove", randf_range(0.95, 1.03), -3.5)
+		"flag_empty":
+			play_sfx("sfx_flag_empty", randf_range(0.95, 1.05), -1.5)
 		"mine":
 			_reveal_streak = 0
 			play_sfx("sfx_mine_boom", randf_range(0.94, 1.04), 0.0)
@@ -240,6 +244,16 @@ func handle_game_event(kind: String, meta: Dictionary) -> void:
 			play_sfx("sfx_goblin_steal", randf_range(0.95, 1.06), -1.5)
 		"goblin_die":
 			play_sfx("sfx_goblin_die", randf_range(0.95, 1.05), -1.0)
+		"goblin_burrow":
+			play_sfx("sfx_goblin_burrow", 1.0, 0.0)
+		"goblin_bribe":
+			play_sfx("sfx_goblin_bribe", randf_range(0.97, 1.04), -0.5)
+		"relic_pilfer":
+			play_sfx("sfx_relic_pilfer", 1.0, -0.5)
+		"anvil_forge":
+			play_sfx("sfx_anvil_forge", randf_range(0.97, 1.03), 0.0)
+		"legendary_buy":
+			play_sfx("sfx_legendary_buy", 1.0, 0.0)
 		"trace_found":
 			play_sfx("sfx_trace_found", 1.0, -1.5)
 		"scan":

@@ -21,6 +21,7 @@ A medieval dungeon roguelike take on Minesweeper, built with **Godot 4.8** (GDSc
 
 ### Core Rules & Enemies
 - **8 Escalating Floors (each with its own unique OST theme & color palette):** *Amethyst Crypt → Mossy Catacomb → Flooded Vaults → Fungal Warren → Cinder Forge → Sunken Ossuary → Eclipse Gallery → Hollow Sanctum*.
+- **Flag Quiver Cap (`A1`):** You carry a finite quiver of iron flags each floor (`~75%` of mine count, e.g. `7` flags for `10` mines on Floor 1) so you must combine flags with spatial memorization. Unflag anytime to reclaim a flag, or grab **Flagsmith's Belt** (`+3` quiver & bonus gold for unused flags!).
 - **Numbers** count mines, traps, living slimes **and** living goblins. Your first click each floor is always safe.
 - **Reactive Dungeon Backdrop:** Opening big cascades, slaying enemies, looting vaults, triggering mines/traps, or discovering traces sends dynamic color shockwaves and swirl surges across the background shader.
 - **6 Slime Variants** *(hover any enemy to inspect stats & abilities in-game!)*:
@@ -30,20 +31,24 @@ A medieval dungeon roguelike take on Minesweeper, built with **Godot 4.8** (GDSc
   - **Venom Slime** *(2 HP, 9t, 1 dmg):* **Spore Cloud** — masks an adjacent revealed number as `?` (blocking chords) until slain.
   - **Bone Slime** *(3 HP, 11t, 1 dmg):* **Visor Shell** — armored! First melee hit shatters its visor (0 dmg); cannot be corner-killed until cracked.
   - **Gilded Mimic** *(3 HP, 7t, 0 dmg):* **Treasure Rush** — flees if its timer hits 0! Slay or corner it fast for a **25g + 1 Key** jackpot.
-- **Goblins (Gold Raiders):**
-  - **Exiled Goblin (Floor 2 solo intro):** Steals `6g` into its loot sack every 9 turns (slashes for 1 HP if you have `0g`). Slaying or cornering it recovers **100% of stolen gold + bounty**!
-  - **Goblin Packs (Floors 3–8):** Spawn in tight groups of 2–3. Waking one alerts the whole pack, and attacking a goblin with living packmates triggers a Pack Ambush (`-5g` & `-1 HP`). Corner pack members cleanly — the last remaining goblin panics and loses its counter-attack!
-  - **Goblin–Slime Symbiosis (Floors 4, 6 & 8):** A **Goblin Tamer** is tethered by a glowing emerald link to a **Bonded Slime**. While the Slime lives, it shields the Tamer from direct melee hits; while the Tamer lives, the Slime ticks faster and regenerates HP. Corner the Slime first — or corner the Tamer to break the tether and stun the Slime (`+4` turns)!
+- **5 Goblin Archetypes (Escalating Flat + % Heists & Relic Pilfering!):**
+  - Every uncontested Goblin raid escalates BOTH its flat steal AND purse percentage (`Steal = flat + round(gold × pct)`), and on **Raid 3** (Raid 2 for Burrow Slinks!) it **pilfers an owned Relic** into its sack until slain!
+  - **Exiled Goblin (Floor 2 solo intro):** `4g+10% → 7g+15% → 10g+20%`. Slaying or cornering recovers 100% of stolen gold + pilfered relic + bounty.
+  - **Goblin Packs (Floors 3–8):** `5g+12% → 9g+18% → 13g+24%`. Waking one alerts the pack; meleeing while packmates live triggers Pack Ambush (`-5g` & `-1 HP`).
+  - **Goblin–Slime Symbiosis (Floors 4, 6 & 8):** Tethered **Goblin Tamer** + **Bonded Slime** (`Slime Shield` + `Tamer Surge`).
+  - **Burrow Slink (NEW — Floors 4, 6, 7 & 8):** Fast `8t` miner-goblin (`6g+15% → 11g+22% + Pilfers Relic → 16g+29%`). On **Raid 3**, it **tunnels away PERMANENTLY** with all stolen gold & your relic, leaving a hidden Spike Trap!
+  - **Gilded Herald (NEW — Floors 5, 7 & 8):** `4g+10% → 7g+15% → 10g+20%`. Every raid blows its **Greed Bribe** brass horn, waking 1 sleeping monster and **slashing ALL awake Slime timers by −2t**!
 - **Illustrated Field Journal (`[J]`) & Monster Almanac (`[B]`):**
-  - Each run randomly places **1–3 hidden traces per floor** drawn from a **24-entry illustrated pool** (no fixed spoilers!). Click any compact card to unfold a full two-column parchment journal page with bespoke ink art and multi-paragraph prose, toggleable between **This Run** and **Archive (All Runs)**.
-  - Every enemy and hazard you encounter unlocks an expandable **Monster Almanac** page with lifetime stats, ecology lore, tactical counterplay tips, and weird field notes.
+  - Each run randomly places **1–3 hidden traces per floor** drawn from a **24-entry illustrated pool** (no fixed spoilers!). Click any compact card to unfold a full two-column parchment journal page (`This Run` & `Archive`).
+  - Every enemy and hazard unlocks an expandable **Monster Almanac** page (14 entries) with lifetime stats, ecology lore, tactical counterplay tips, and weird field notes.
 
-## Gold Economy, 21 Relics & Peddler's Shop
+## Gold Economy, 25 Relics, Merchant's Anvil & Black Market
 
-- **21 Relics & Equipment:** Including *Goblin Snare*, *Frostbite Charm*, *Antidote Vial*, *Warhammer* (cracks Bone armor & deals damage in one blow), *Lantern of Echoes*, and active self-cast *Aegis Buckler* alongside *Bomb Suit*, *Golden Chalice*, *Scanner Orb*, *Defuser Kit*, and more.
-- **Interest Breakpoints:** Start with `10g` and earn **+1g per 5g held** at floor clear (capped at **+8g** at `40g`; **Golden Chalice** raises it to `+1g` per `4g`, cap `+15g`).
-- **Flawless Bonus & Skip Spoils:** Clear a floor without damage for **+10g**, or skip free spoils for **+12g** before visiting the shop.
-- **The Peddler's Camp (between floors):** Buy 2 Relics & 2 Dungeon Supplies, **Reroll** wares (`10g`, `+5g` per reroll), or click any owned relic in the scrollable bottom bar to sell it for 50% gold. Prices scale gently with depth (`+10%` per 2 floors).
+- **25 Relics (22 Standard + 3 Black Market Legendaries):** Including *Flagsmith's Belt*, *Goblin Snare*, *Frostbite Charm*, *Antidote Vial*, *Warhammer*, *Lantern of Echoes*, active *Aegis Buckler*, and mythic Black Market Legendaries (**Eclipse Crown**, **Wyrmfang Greatsword**, **Sovereign's Hourglass**).
+- **Tightened Floor 5–8 Economy (`C1`):** Tapered floor-clear payouts (`10g → 30g`) and tuned late treasure drops keep every coin meaningful from Floor 1 to Floor 8.
+- **Merchant's Anvil (`C2`):** Spend `55g / 70g / 85g` in any Peddler's Shop to forge ANY owned relic into a gleaming **Masterwork `+1`** version with upgraded powers!
+- **Black Market Legendary Pedestal (`C3`):** Starting when entering Floor 5 through Floor 8, the Peddler's Shop opens a 5th glowing violet-gold pedestal offering run-defining Legendary Relics (`95g–125g`).
+- **Interest & Shop:** Start with `10g`, earn **+1g per 5g held** (capped at `+8g`, or `+15g`/`+22g` with *Golden Chalice* / *+1*), reroll stock (`10g`, `+5g`/reroll), or sell owned relics in the bottom dock for 50% value.
 
 ## Running & Testing
 

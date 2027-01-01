@@ -61,6 +61,8 @@ var _tex_overlay_spore: Texture2D
 var _tex_goblin_exile: Texture2D
 var _tex_goblin_raider: Texture2D
 var _tex_goblin_tamer: Texture2D
+var _tex_goblin_burrower: Texture2D
+var _tex_goblin_briber: Texture2D
 var _tex_traces: Dictionary = {}
 
 
@@ -97,6 +99,8 @@ func _load_sprites() -> void:
 	_tex_goblin_exile = _load_tex("goblin_exile.png")
 	_tex_goblin_raider = _load_tex("goblin_raider.png")
 	_tex_goblin_tamer = _load_tex("goblin_tamer.png")
+	_tex_goblin_burrower = _load_tex("goblin_burrower.png")
+	_tex_goblin_briber = _load_tex("goblin_briber.png")
 	for f: String in ["company", "search", "ancient", "shadow"]:
 		_tex_traces[f] = _load_tex("trace_" + f + ".png")
 
@@ -194,6 +198,19 @@ func trigger_vfx(kind: String, pos: Vector2i, meta: Dictionary) -> void:
 			_spawn_burst(pos, 22, Color("ffd166"), 145.0, 0.60)
 			_spawn_burst(pos, 10, Color("9ee06e"), 100.0, 0.45)
 			_spawn_ring(pos, Color("f5c542"), _cell * 1.8, 0.42)
+		"goblin_burrow":
+			shake(11.0)
+			_spawn_ring(pos, Color("ff7b29"), _cell * 2.4, 0.52)
+			_spawn_burst(pos, 26, Color("b57b42"), 160.0, 0.62)
+			_spawn_burst(pos, 14, Color("fe5f55"), 125.0, 0.48)
+		"goblin_bribe":
+			_spawn_ring(pos, Color("d580ff"), _cell * 2.6, 0.52)
+			_spawn_burst(pos, 22, Color("ffd166"), 155.0, 0.55)
+			_spawn_burst(pos, 14, Color("c78cff"), 120.0, 0.48)
+		"relic_pilfer":
+			shake(9.0)
+			_spawn_ring(pos, Color("ff5a8a"), _cell * 2.0, 0.46)
+			_spawn_burst(pos, 18, Color("ff80ff"), 140.0, 0.52)
 		"trace_found":
 			_spawn_burst(pos, 14, Color("d8b4fe"), 105.0, 0.55)
 			_spawn_ring(pos, Color("f5c542"), _cell * 1.5, 0.42)
@@ -540,29 +557,52 @@ func _draw_slime(c: Cell, p: Vector2i, r: Rect2, hovered: bool) -> void:
 
 func _draw_goblin(c: Cell, p: Vector2i, r: Rect2, hovered: bool) -> void:
 	var s := _cell
-	var angry := c.enemy_awake and c.enemy_timer <= 2
+	var angry := c.enemy_awake and (c.enemy_timer <= 2 or (c.goblin_role == "burrower" and c.goblin_raids >= 2))
 	var tex := _tex_goblin_raider
-	if c.goblin_role == "exile":
-		tex = _tex_goblin_exile
-	elif c.goblin_role == "tamer":
-		tex = _tex_goblin_tamer
-	var bob := absf(sin(_time * (5.2 if c.enemy_awake else 1.6) + float(p.x * 3 + p.y * 7))) * (s * 0.06 if c.enemy_awake else s * 0.02)
+	match c.goblin_role:
+		"exile": tex = _tex_goblin_exile
+		"tamer": tex = _tex_goblin_tamer
+		"burrower": tex = _tex_goblin_burrower
+		"briber": tex = _tex_goblin_briber
+	var bob := absf(sin(_time * (5.6 if c.enemy_awake else 1.6) + float(p.x * 3 + p.y * 7))) * (s * 0.06 if c.enemy_awake else s * 0.02)
 	var gr := r.grow(-s * 0.05)
 	gr.position.y -= bob
 	if hovered:
 		draw_rect(r.grow(-1.0), Color("f5c542", 0.8), false, 2.0)
 	if c.goblin_role == "tamer" and run.board.has_living_bond(p):
 		draw_arc(r.get_center(), s * 0.44, 0.0, TAU, 24, Color("4be89c", 0.75), 2.0)
+	elif c.goblin_role == "burrower" and c.goblin_raids >= 2:
+		var pulse := 0.55 + 0.45 * sin(_time * 9.0)
+		draw_arc(r.get_center(), s * 0.45, 0.0, TAU, 24, Color("ff5a5a", pulse), 2.5)
+	elif c.goblin_role == "briber" and c.enemy_awake:
+		draw_arc(r.get_center(), s * 0.43, 0.0, TAU, 24, Color("d580ff", 0.60), 2.0)
 	if tex != null:
 		var mod := Color(0.82, 0.82, 0.90) if not c.enemy_awake else Color.WHITE
 		draw_texture_rect(tex, gr, false, mod)
 	_draw_enemy_overlay(c, r, angry)
 	if c.stolen_gold > 0:
-		var fs := maxi(9, int(s * 0.26))
+		var fs := maxi(9, int(s * 0.25))
 		var gpos := Vector2(r.position.x + s * 0.06, r.end.y - s * 0.05)
 		var gtxt := "%dg" % c.stolen_gold
 		draw_string_outline(_font, gpos, gtxt, HORIZONTAL_ALIGNMENT_LEFT, s, fs, 4, Color("0d0914"))
 		draw_string(_font, gpos, gtxt, HORIZONTAL_ALIGNMENT_LEFT, s, fs, Color("ffe066"))
+	# Escalation / Pilfered Relic / Burrow Escape badge at top-left!
+	var b_txt := ""
+	var b_col := Color("ffd166")
+	if c.goblin_role == "burrower" and c.goblin_raids >= 2:
+		b_txt = "ESC!"
+		b_col = Color("ff5a5a")
+	elif c.stolen_relic != "":
+		b_txt = "★"
+		b_col = Color("ff80ff")
+	elif c.goblin_raids > 0:
+		b_txt = "R%d" % c.goblin_raids
+		b_col = Color("ffae52")
+	if b_txt != "":
+		var bfs := maxi(9, int(s * 0.25))
+		var bpos := Vector2(r.position.x + s * 0.06, r.position.y + s * 0.28)
+		draw_string_outline(_font, bpos, b_txt, HORIZONTAL_ALIGNMENT_LEFT, s, bfs, 4, Color("0d0914"))
+		draw_string(_font, bpos, b_txt, HORIZONTAL_ALIGNMENT_LEFT, s, bfs, b_col)
 
 
 func _draw_enemy_overlay(c: Cell, r: Rect2, angry: bool) -> void:

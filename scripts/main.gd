@@ -278,18 +278,34 @@ func _on_cell_hovered(p: Vector2i) -> void:
 			String(def["name"]), c.enemy_hp, c.enemy_max_hp, t_str, extra, String(def["desc"])
 		], Slimes.color_of(c.slime_type))
 	elif c.is_goblin():
-		var role_name := "Exiled Goblin" if c.goblin_role == "exile" else ("Goblin Tamer" if c.goblin_role == "tamer" else "Goblin Raider")
-		var extra := ""
-		if c.goblin_role == "tamer" and run.board.has_living_bond(p):
-			extra = " • SLIME SHIELD (corner Slime first!)"
+		var role_name := "Goblin Raider"
+		match c.goblin_role:
+			"exile": role_name = "Exiled Goblin"
+			"tamer": role_name = "Goblin Tamer"
+			"burrower": role_name = "Burrow Slink"
+			"briber": role_name = "Gilded Herald"
+		var prev := run.goblin_steal_preview(c.goblin_role, c.goblin_raids, run.gold)
+		var extra := " • Next raid: -%dg (%dg+%d%%)" % [int(prev["final"]), int(prev["flat"]), int(prev["pct_int"])]
+		if c.goblin_role == "burrower":
+			if c.goblin_raids >= 2:
+				extra += " • ESCAPES FOREVER NEXT RAID!"
+			else:
+				extra += " • Escapes on Raid 3 (%d/3)" % c.goblin_raids
+		elif c.goblin_role == "briber":
+			extra += " • Greed Bribe: Slimes -2t!"
+		elif c.goblin_role == "tamer" and run.board.has_living_bond(p):
+			extra += " • SLIME SHIELD"
 		elif not run.board.living_packmates(p).is_empty():
-			extra = " • PACK COURAGE (corner to avoid ambush!)"
+			extra += " • PACK AMBUSH"
 		elif c.goblin_role == "raider":
-			extra = " • PANICKED (no counter!)"
+			extra += " • PANICKED (no counter!)"
 		if c.stolen_gold > 0:
-			extra += " • Carrying %dg!" % c.stolen_gold
+			extra += " • Sack: %dg" % c.stolen_gold
+		if c.stolen_relic != "" and Relics.DEFS.has(c.stolen_relic):
+			extra += " • HOLDING YOUR %s!" % String(Relics.DEFS[c.stolen_relic]["name"]).to_upper()
 		var t_str := "%dt" % c.enemy_timer if c.enemy_awake else "sleeping"
-		_set_message("%s [%d/%d HP • %s%s]" % [role_name, c.enemy_hp, c.enemy_max_hp, t_str, extra], GOLD)
+		var hcol := Color("ff9e42") if c.goblin_role == "burrower" else (ACCENT if c.goblin_role == "briber" else GOLD)
+		_set_message("%s [%d/%d HP • %s%s]" % [role_name, c.enemy_hp, c.enemy_max_hp, t_str, extra], hcol)
 	elif c.frosted and not c.revealed:
 		_set_message("Permafrost Tile — refrozen by a Frost Slime. Click to crack it back open!", CYAN)
 	elif run.board.is_tile_spored(p):
@@ -749,6 +765,16 @@ func _on_sfx_event(kind: String, pos: Vector2i, meta: Dictionary) -> void:
 			_react_bg(EMERALD, 0.72, 0.80, 0.55)
 		"goblin_die":
 			_react_bg(GOLD, 0.82, 0.90, 0.65)
+		"goblin_burrow":
+			_react_bg(RUBY, 0.92, 0.95, -0.85)
+		"goblin_bribe":
+			_react_bg(ACCENT, 0.85, 0.92, -0.60)
+		"relic_pilfer":
+			_react_bg(Color("ff5a8a"), 0.88, 0.90, -0.75)
+		"anvil_forge":
+			_react_bg(GOLD, 0.90, 0.95, 0.80)
+		"legendary_buy":
+			_react_bg(ACCENT.lightened(0.25), 0.95, 1.0, 0.95)
 		"treasure", "vault_open":
 			_react_bg(GOLD, 0.85, 0.95, 0.70)
 		"mine", "cinder_burst":
@@ -841,6 +867,16 @@ func _refresh() -> void:
 	floor_label.text = "F%d/%d %s" % [run.floor_index + 1, run.floor_count(), run.floor_name()]
 	mines_label.text = "%d" % (run.board.dangers_left() if in_run else 0)
 	keys_label.text = "%d" % run.keys
+	# A1: Live Flag Quiver readout on the Flag button!
+	if in_run:
+		var rem := run.flags_remaining()
+		var cap := run.flag_cap()
+		flag_button.text = "Flags %d/%d [F]" % [rem, cap]
+		var fcol := RUBY if rem == 0 else (GOLD if rem <= 2 else TEXT)
+		flag_button.add_theme_color_override("font_color", fcol)
+		flag_button.tooltip_text = "Flag Quiver: %d remaining of %d (~75%% of mines).\nUnflag tiles anytime to reclaim flags, or buy Flagsmith's Belt for +3!" % [rem, cap]
+	else:
+		flag_button.text = "Flag [F]"
 	var nxt_int := run.interest_preview()
 	interest_label.text = "+%dg" % nxt_int
 	gold_pill.tooltip_text = "Gold: %dg\nInterest at floor clear: +1g per %dg held (max +%dg).\nCurrent payout: +%dg." % [
@@ -863,11 +899,13 @@ func _rebuild_abilities() -> void:
 			continue
 		var n := int(run.charges.get(id, 0))
 		var short_name := String(Relics.DEFS[id]["name"]).split(" ")[0]
-		var b := _button("%s (%d)" % [short_name, n], Relics.color_of(id), 13)
+		var plus := " +1" if run.is_upgraded(id) else ""
+		var b := _button("%s%s (%d)" % [short_name, plus, n], Relics.color_of(id), 13)
 		b.toggle_mode = not Relics.is_self_cast(id)
 		b.button_pressed = selected_ability == id
 		b.disabled = n <= 0 or run.state != RunController.State.PLAYING
-		b.tooltip_text = "%s\n%s" % [String(Relics.DEFS[id]["name"]), String(Relics.DEFS[id]["desc"])]
+		var desc := String(Relics.DEFS[id]["up_desc"]) if run.is_upgraded(id) and Relics.DEFS[id].has("up_desc") else String(Relics.DEFS[id]["desc"])
+		b.tooltip_text = "%s%s\n%s" % [String(Relics.DEFS[id]["name"]), plus, desc]
 		b.pressed.connect(_on_ability_pressed.bind(id))
 		ability_box.add_child(b)
 
@@ -881,17 +919,21 @@ func _rebuild_relics() -> void:
 		return
 	var in_shop := run.state == RunController.State.SHOP
 	for id in run.relics:
-		var col := Relics.color_of(id)
-		var sell_val := Relics.sell_value(id)
+		var up := run.is_upgraded(id)
+		var col := GOLD if up else Relics.color_of(id)
+		var sell_val := Relics.sell_value(id, up)
 		var chip := Button.new()
 		chip.focus_mode = Control.FOCUS_NONE
 		chip.disabled = not in_shop
-		var border := GOLD if in_shop else col.darkened(0.2)
+		var border := GOLD if (in_shop or up) else col.darkened(0.2)
 		chip.add_theme_stylebox_override("normal", _box(CARD_BG, border, 2, 7, 8, 3))
 		chip.add_theme_stylebox_override("hover", _box(CARD_BG.lightened(0.1), GOLD, 2, 7, 8, 3))
 		chip.add_theme_stylebox_override("pressed", _box(CARD_BG.darkened(0.1), GOLD, 2, 7, 8, 3))
-		chip.add_theme_stylebox_override("disabled", _box(CARD_BG, col.darkened(0.25), 2, 7, 8, 3))
-		chip.tooltip_text = String(Relics.DEFS[id]["desc"]) + ("\n\nClick to sell for +%dg!" % sell_val if in_shop else "")
+		chip.add_theme_stylebox_override("disabled", _box(CARD_BG, border if up else col.darkened(0.25), 2, 7, 8, 3))
+		var tip := String(Relics.DEFS[id]["desc"])
+		if up and Relics.DEFS[id].has("up_desc"):
+			tip += "\n★ MASTERWORK " + String(Relics.DEFS[id]["up_desc"])
+		chip.tooltip_text = tip + ("\n\nClick to sell for +%dg!" % sell_val if in_shop else "")
 		if in_shop:
 			chip.mouse_entered.connect(func() -> void: audio.play_ui_hover())
 			chip.pressed.connect(func() -> void: run.sell_relic(id))
@@ -902,10 +944,11 @@ func _rebuild_relics() -> void:
 		var icon := _sprite_rect("relic_" + id + ".png", 18)
 		if icon != null:
 			row.add_child(icon)
-		var txt := "%s (+%dg)" % [Relics.DEFS[id]["name"], sell_val] if in_shop else String(Relics.DEFS[id]["name"])
-		row.add_child(_label(txt, 13, GOLD if in_shop else col))
+		var base_name := ("★ " if up else "") + String(Relics.DEFS[id]["name"]) + (" +1" if up else "")
+		var txt := "%s (+%dg)" % [base_name, sell_val] if in_shop else base_name
+		row.add_child(_label(txt, 13, GOLD if (in_shop or up) else col))
 		chip.add_child(row)
-		chip.custom_minimum_size = Vector2(maxf(102.0, txt.length() * 7.6 + 32.0), 28.0)
+		chip.custom_minimum_size = Vector2(maxf(104.0, txt.length() * 7.6 + 34.0), 28.0)
 		row.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 		relic_box.add_child(chip)
 		_relic_chips[id] = chip
@@ -1008,22 +1051,25 @@ func _show_shop() -> void:
 	var head := HBoxContainer.new()
 	head.alignment = BoxContainer.ALIGNMENT_CENTER
 	head.add_theme_constant_override("separation", 12)
-	var icon := _sprite_rect("icon_gold.png", 34)
+	var icon := _sprite_rect("icon_gold.png", 30)
 	if icon != null:
 		head.add_child(icon)
-	head.add_child(_label("THE PEDDLER'S CAMP", 32, GOLD, true))
+	var title_txt := "THE PEDDLER'S BLACK MARKET" if not run.shop_legendary.is_empty() else "THE PEDDLER'S CAMP"
+	head.add_child(_label(title_txt, 28, ACCENT.lightened(0.25) if not run.shop_legendary.is_empty() else GOLD, true))
 	overlay_box.add_child(head)
 
-	var info_line := "Gold: %dg   •   Next Floor Interest: +%dg (max +%dg at %dg)" % [
+	var disc := "35% OFF!" if run.is_upgraded("merchant_ledger") else "25% OFF!"
+	var info_line := "Gold: %dg   •   Next Interest: +%dg (max +%dg at %dg)" % [
 		run.gold, run.interest_preview(), run.interest_cap(), run.interest_cap() * run.interest_step(),
 	]
 	if run.has_relic("merchant_ledger"):
-		info_line += "   •   Ledger: 25% OFF!"
-	overlay_box.add_child(_label(info_line, 15, Color("ffe399"), true))
+		info_line += "   •   Ledger: " + disc
+	overlay_box.add_child(_label(info_line, 14, Color("ffe399"), true))
 
+	# Main Wares Shelf: 2 Relics + 2 Supplies + C3 Black Market Legendary Pedestal (Floors 5-8)!
 	var shelf := HBoxContainer.new()
 	shelf.alignment = BoxContainer.ALIGNMENT_CENTER
-	shelf.add_theme_constant_override("separation", 12)
+	shelf.add_theme_constant_override("separation", 10)
 	for i in run.shop_relics.size():
 		var item: Dictionary = run.shop_relics[i]
 		shelf.add_child(_foil_card(item["id"], false, int(item["cost"]), bool(item["sold"]), func() -> void:
@@ -1034,31 +1080,83 @@ func _show_shop() -> void:
 		shelf.add_child(_foil_card(item["id"], true, int(item["cost"]), bool(item["sold"]), func() -> void:
 			run.buy_shop_supply(i)
 		, 0.8 + float(i) * 0.4))
+	if not run.shop_legendary.is_empty():
+		var leg: Dictionary = run.shop_legendary
+		var leg_card := _foil_card(String(leg["id"]), false, int(leg["cost"]), bool(leg["sold"]), func() -> void:
+			run.buy_shop_legendary()
+		, 1.8)
+		shelf.add_child(leg_card)
 	overlay_box.add_child(shelf)
+
+	# C2: MERCHANT'S ANVIL — Forge any owned Relic into a +1 Masterwork!
+	var upg_list := run.upgradeable_relics()
+	if not upg_list.is_empty():
+		var anvil_panel := PanelContainer.new()
+		anvil_panel.add_theme_stylebox_override("panel", _box(PILL_BG, GOLD.darkened(0.28), 2, 10, 12, 8))
+		var av := VBoxContainer.new()
+		av.add_theme_constant_override("separation", 6)
+		anvil_panel.add_child(av)
+		av.add_child(_label("⚒ MERCHANT'S ANVIL — Forge Owned Relics to Masterwork +1 (hover for +1 bonus)", 13, GOLD, true))
+		var a_scroll := ScrollContainer.new()
+		a_scroll.custom_minimum_size = Vector2(0, 44)
+		a_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		a_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		av.add_child(a_scroll)
+		var a_row := HBoxContainer.new()
+		a_row.add_theme_constant_override("separation", 8)
+		a_scroll.add_child(a_row)
+		for rid in upg_list:
+			var cost := run.anvil_cost(rid)
+			var can_pay := run.gold >= cost
+			var btn := Button.new()
+			btn.focus_mode = Control.FOCUS_NONE
+			btn.disabled = not can_pay
+			var bcol := GOLD if can_pay else RUBY.darkened(0.3)
+			btn.add_theme_stylebox_override("normal", _box(CARD_BG, bcol, 2, 8, 10, 4))
+			btn.add_theme_stylebox_override("hover", _box(CARD_BG.lightened(0.1), GOLD.lightened(0.15), 2, 8, 10, 4))
+			btn.add_theme_stylebox_override("disabled", _box(CARD_BG.darkened(0.35), Color("3c344a"), 2, 8, 10, 4))
+			btn.tooltip_text = "%s → %s +1 (%dg)\n%s" % [
+				Relics.DEFS[rid]["name"], Relics.DEFS[rid]["name"], cost, String(Relics.DEFS[rid]["up_desc"])
+			]
+			if can_pay:
+				btn.mouse_entered.connect(func() -> void: audio.play_ui_hover())
+				btn.pressed.connect(func() -> void: run.forge_relic(rid))
+			var brow := HBoxContainer.new()
+			brow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			brow.add_theme_constant_override("separation", 6)
+			var ric := _sprite_rect("relic_" + rid + ".png", 20)
+			if ric != null:
+				brow.add_child(ric)
+			var ftxt := "⚒ %s +1  (%dg)" % [Relics.DEFS[rid]["name"], cost]
+			brow.add_child(_label(ftxt, 13, GOLD if can_pay else MUTED))
+			btn.add_child(brow)
+			btn.custom_minimum_size = Vector2(maxf(168.0, ftxt.length() * 7.8 + 38.0), 34.0)
+			brow.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+			a_row.add_child(btn)
+		overlay_box.add_child(anvil_panel)
 
 	var actions := HBoxContainer.new()
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
 	actions.add_theme_constant_override("separation", 16)
 	var rcost := run.reroll_cost()
 	var reroll_txt := "Reroll Wares (FREE!)" if rcost == 0 else "Reroll Wares (%dg)" % rcost
-	var reroll := _button(reroll_txt, CYAN, 16)
+	var reroll := _button(reroll_txt, CYAN, 15)
 	reroll.disabled = run.gold < rcost
-	reroll.custom_minimum_size = Vector2(210, 44)
+	reroll.custom_minimum_size = Vector2(205, 40)
 	reroll.pressed.connect(func() -> void: run.reroll_shop())
 	actions.add_child(reroll)
 
 	var next_idx := run.floor_index + 1
 	var next_name: String = RunController.FLOOR_NAMES[clampi(next_idx, 0, RunController.FLOOR_NAMES.size() - 1)]
-	var descend := _button("Descend to Floor %d: %s  →" % [next_idx + 1, next_name], EMERALD, 17)
-	descend.custom_minimum_size = Vector2(315, 44)
+	var descend := _button("Descend to Floor %d: %s  →" % [next_idx + 1, next_name], EMERALD, 16)
+	descend.custom_minimum_size = Vector2(315, 40)
 	descend.pressed.connect(func() -> void:
 		audio.play_ui_click()
 		run.leave_shop()
 	)
 	actions.add_child(descend)
-	overlay_box.add_child(_spacer(4))
 	overlay_box.add_child(actions)
-	overlay_box.add_child(_label("Tip: Click any relic you own in the bottom bar to sell it for gold!", 13, MUTED, true))
+	overlay_box.add_child(_label("Tip: Click any owned relic in the bottom bar to sell for 50% gold!", 12, MUTED, true))
 
 
 func _show_end(victory: bool) -> void:
@@ -1091,10 +1189,11 @@ func _show_end(victory: bool) -> void:
 
 func _foil_card(id: String, is_supply: bool, price: int, sold: bool, on_press: Callable, phase: float) -> Button:
 	var def: Dictionary = Relics.SUPPLIES[id] if is_supply else Relics.DEFS[id]
+	var is_leg := (not is_supply) and Relics.is_legendary(id)
 	var col := Relics.color_of(id)
 	var affordable := price < 0 or run.gold >= price
-	var card_w := 204.0 if price >= 0 else 238.0
-	var card_h := 240.0 if price >= 0 else 224.0
+	var card_w := 184.0 if price >= 0 else 238.0
+	var card_h := 222.0 if price >= 0 else 224.0
 
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(card_w, card_h)
@@ -1102,10 +1201,11 @@ func _foil_card(id: String, is_supply: bool, price: int, sold: bool, on_press: C
 	b.disabled = sold
 	b.pivot_offset = Vector2(card_w * 0.5, card_h * 0.5)
 
-	var border_col := col.darkened(0.2) if affordable else RUBY.darkened(0.4)
-	b.add_theme_stylebox_override("normal", _box(CARD_BG, border_col, 2, 12))
-	b.add_theme_stylebox_override("hover", _box(CARD_BG.lightened(0.09), col.lightened(0.15), 3, 12))
-	b.add_theme_stylebox_override("pressed", _box(CARD_BG.darkened(0.08), col, 3, 12))
+	var bg_col := Color("2b1840") if is_leg else CARD_BG
+	var border_col := (GOLD if is_leg else col.darkened(0.2)) if affordable else RUBY.darkened(0.4)
+	b.add_theme_stylebox_override("normal", _box(bg_col, border_col, 3 if is_leg else 2, 12))
+	b.add_theme_stylebox_override("hover", _box(bg_col.lightened(0.10), GOLD if is_leg else col.lightened(0.15), 3, 12))
+	b.add_theme_stylebox_override("pressed", _box(bg_col.darkened(0.08), col, 3, 12))
 	b.add_theme_stylebox_override("disabled", _box(CARD_BG.darkened(0.42), Color("3a3344"), 2, 12))
 	b.pressed.connect(on_press)
 
@@ -1115,9 +1215,9 @@ func _foil_card(id: String, is_supply: bool, price: int, sold: bool, on_press: C
 	if _foil_shader != null and not sold:
 		var smat := ShaderMaterial.new()
 		smat.shader = _foil_shader
-		smat.set_shader_parameter("sheen_color", col.lightened(0.4))
+		smat.set_shader_parameter("sheen_color", GOLD.lightened(0.3) if is_leg else col.lightened(0.4))
 		smat.set_shader_parameter("phase_offset", phase)
-		smat.set_shader_parameter("hover_boost", 0.0)
+		smat.set_shader_parameter("hover_boost", 0.35 if is_leg else 0.0)
 		sheen.material = smat
 		b.mouse_entered.connect(func() -> void:
 			audio.play_ui_hover()
@@ -1126,7 +1226,7 @@ func _foil_card(id: String, is_supply: bool, price: int, sold: bool, on_press: C
 			tw.tween_property(b, "scale", Vector2(1.04, 1.04), 0.11).set_ease(Tween.EASE_OUT)
 		)
 		b.mouse_exited.connect(func() -> void:
-			smat.set_shader_parameter("hover_boost", 0.0)
+			smat.set_shader_parameter("hover_boost", 0.35 if is_leg else 0.0)
 			var tw := create_tween()
 			tw.tween_property(b, "scale", Vector2.ONE, 0.14).set_ease(Tween.EASE_OUT)
 		)
@@ -1138,27 +1238,27 @@ func _foil_card(id: String, is_supply: bool, price: int, sold: bool, on_press: C
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 12)
+		margin.add_theme_constant_override("margin_" + side, 10)
 	b.add_child(margin)
 
 	var box := VBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", 5)
 	margin.add_child(box)
 
-	var tag_txt := "SUPPLY" if is_supply else ("ACTIVE RELIC" if Relics.is_active(id) else ("INSTANT" if Relics.is_consumable(id) else String(def.get("rarity", "RELIC")).to_upper()))
-	box.add_child(_label(tag_txt, 11, MUTED, true))
+	var tag_txt := "★ LEGENDARY" if is_leg else ("SUPPLY" if is_supply else ("ACTIVE RELIC" if Relics.is_active(id) else ("INSTANT" if Relics.is_consumable(id) else String(def.get("rarity", "RELIC")).to_upper())))
+	box.add_child(_label(tag_txt, 11, GOLD if is_leg else MUTED, true))
 
 	var sprite_name := ("supply_" if is_supply else "relic_") + id + ".png"
-	var icon := _sprite_rect(sprite_name, 52)
+	var icon := _sprite_rect(sprite_name, 46)
 	if icon != null:
 		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		if sold:
 			icon.modulate = Color(0.45, 0.45, 0.5, 0.55)
 		box.add_child(icon)
 
-	box.add_child(_label(String(def["name"]), 18, MUTED if sold else col, true))
-	var desc := _label(String(def["desc"]), 12, MUTED if sold else TEXT, true)
+	box.add_child(_label(String(def["name"]), 15, MUTED if sold else (GOLD if is_leg else col), true))
+	var desc := _label(String(def["desc"]), 11, MUTED if sold else TEXT, true)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(desc)

@@ -5,7 +5,7 @@ extends RefCounted
 
 const ORDER := [
 	"slime_emerald", "slime_frost", "slime_venom", "slime_cinder", "slime_bone", "slime_gilded",
-	"goblin_exile", "goblin_raider", "goblin_tamer",
+	"goblin_exile", "goblin_raider", "goblin_tamer", "goblin_burrower", "goblin_briber",
 	"hazard_mine", "hazard_trap", "hazard_vault",
 ]
 
@@ -54,24 +54,38 @@ const ENTRIES := {
 	},
 	"goblin_exile": {
 		"name": "Exiled Goblin", "category": "GOBLIN", "sprite": "goblin_exile.png", "color": "9ee06e",
-		"stats": "2 HP  •  9t Timer  •  Steals 6g",
-		"lore": "A ragged loner cast out from the underground mint-tribes. Wanders the upper catacombs clutching a rusty dirk, desperate to pilfer enough gold to buy back its tribe's respect.",
-		"tips": "Every stolen coin goes right into its visible loot sack. Corner or slay it to recover 100% of your stolen gold plus a bonus bounty! Watch out: if you have 0g, it slashes your HP out of spite.",
+		"stats": "2 HP  •  9t Timer  •  Escalating Heist (4g+10% → 7g+15% → 10g+20%)  •  Pilfers Relic on Raid 3",
+		"lore": "A ragged loner cast out from the underground mint-tribes. Wanders the upper catacombs clutching a rusty dirk, getting bolder and greedier with every uncontested raid.",
+		"tips": "Every ignored raid raises BOTH its flat steal and purse percentage, and on Raid 3 it snatches one of your Relics! Corner or slay it to recover 100% of stolen gold + pilfered gear + bounty.",
 		"fun_fact": "Tribal law banishes any young goblin who fails to steal at least one shiny brass button before its third winter.",
 	},
 	"goblin_raider": {
 		"name": "Goblin Raider Pack", "category": "GOBLIN", "sprite": "goblin_raider.png", "color": "f5c542",
-		"stats": "2 HP  •  9t Timer  •  Steals 8g  •  Pack Courage",
+		"stats": "2 HP  •  9t Timer  •  Escalating Heist (5g+12% → 9g+18% → 13g+24%)  •  Pack Ambush & Raid 3 Pilfer",
 		"lore": "Descendants of the Old Crown's forgotten mint-workers. Clad in dented iron caps, raiders hunt in tight clusters of two or three and share a sharp ear for jingling purses.",
-		"tips": "Waking one alerts the whole pack! Attacking a raider while packmates live triggers a Pack Ambush (-5g & -1 HP). Corner them via deduction — the LAST lone raider panics and loses its counter-attack!",
+		"tips": "Waking one alerts the whole pack! Attacking while packmates live triggers Pack Ambush (-5g & -1 HP). Corner them via deduction — the LAST lone raider panics and loses its counter-attack!",
 		"fun_fact": "Pack raiders rank seniority strictly by how loudly their sacks jingle when they jump up and down.",
 	},
 	"goblin_tamer": {
 		"name": "Goblin Slime-Tamer", "category": "GOBLIN", "sprite": "goblin_tamer.png", "color": "4be89c",
-		"stats": "2 HP  •  9t Timer  •  Steals 8g  •  Symbiosis",
+		"stats": "2 HP  •  9t Timer  •  Escalating Heist (5g+12% → +4g/+6% per raid)  •  Symbiosis",
 		"lore": "Clever goggle-wearing dungeon tinkers who bribe wild slimes with lantern tallow and mineral salts, forging an eerie glowing emerald tether of mutual protection.",
 		"tips": "While its Bonded Slime lives, the Tamer has a Slime Shield blocking melee hits, and the Slime ticks faster & heals! Corner the Slime first — OR corner the Tamer to snap the tether and stun the Slime (+4t)!",
 		"fun_fact": "Every Tamer gives their bonded slime an overly grand noble name like 'Sir Wobbles of the Third Cistern.'",
+	},
+	"goblin_burrower": {
+		"name": "Burrow Slink", "category": "SPECIAL GOBLIN", "sprite": "goblin_burrower.png", "color": "ff9e42",
+		"stats": "2 HP  •  8t Fast!  •  6g+15% → 11g+22% (Pilfers Relic!) → 16g+29% & PERMANENT ESCAPE!",
+		"lore": "Soot-streaked goblin sappers wearing glowing amber mining headlamps and iron mole-picks. Unlike ordinary raiders, Burrow Slinks dig pre-rigged escape shafts straight beneath the dungeon masonry.",
+		"tips": "TOP PRIORITY! On Raid 2 it pilfers one of your Relics and flashes a red ESC! warning. On Raid 3 it burrows away FOREVER with EVERY stolen coin and pilfered Relic, collapsing its tile into a Spike Trap! Hunt it down before Raid 3!",
+		"fun_fact": "Burrow Slinks refuse to work without a lucky pebble tucked inside their left boot; without one, they insist the ceiling smells 'too crunchy.'",
+	},
+	"goblin_briber": {
+		"name": "Gilded Herald", "category": "SPECIAL GOBLIN", "sprite": "goblin_briber.png", "color": "d580ff",
+		"stats": "2 HP  •  9t Timer  •  4g+10% → 7g+15% → 10g+20%  •  Greed Bribe (Wakes 1 & Slimes -2t!)",
+		"lore": "Swaggering court-criers of the subterranean mint-tribes draped in stolen purple velvet. They blow tarnished brass greed-horns and fling cursed coin-dust across the flagstones to whip dungeon monsters into a frenzy.",
+		"tips": "Ignoring a Gilded Herald is lethal even if you don't care about gold: EVERY raid wakes a sleeping monster and slashes ALL awake Slime timers by -2 turns! Silence the Herald before Cinder and Frost Slimes swarm you!",
+		"fun_fact": "Every Gilded Herald carries a miniature velvet pillow exclusively for resting their brass horn between raids.",
 	},
 	"hazard_mine": {
 		"name": "Black-Iron Mine", "category": "HAZARD", "sprite": "mine.png", "color": "fe5f55",

@@ -16,6 +16,9 @@ func _init() -> void:
 	test_economy_and_shop()
 	test_goblins_and_symbiosis()
 	test_slime_variants()
+	test_flag_quiver_cap()
+	test_goblin_escalation_and_specials()
+	test_economy_anvil_and_black_market()
 	test_new_relics()
 	test_lore_traces()
 	test_bestiary_events()
@@ -207,14 +210,14 @@ func test_goblins_and_symbiosis() -> void:
 	check(goblins.size() == 1, "floor 2 introduces exactly 1 Exiled Goblin")
 	var gp := goblins[0]
 	check(run.board.get_cell(gp).goblin_role == "exile", "floor 2 goblin is an exile")
-	# Simulate goblin raid stealing gold & recovering it on kill
+	# Simulate goblin raid stealing gold (Flat 4g + 10% of 30g = 7g!) & recovering it on kill
 	run.gold = 30
 	run.board.get_cell(gp).enemy_awake = true
 	run.board.get_cell(gp).enemy_timer = 1
 	run.board.generate(Vector2i(0, 0), 1)
 	run._tick_enemies()
-	check(run.gold == 24, "exiled goblin stole 6g")
-	check(run.board.get_cell(gp).stolen_gold == 6, "stolen gold stored in goblin sack")
+	check(run.gold == 23, "exiled goblin stole 4g + 10% of 30g = 7g")
+	check(run.board.get_cell(gp).stolen_gold == 7, "stolen gold stored in goblin sack")
 	run._slay(gp, [])
 	check(run.gold >= 30, "slaying goblin returns stolen gold + bounty")
 
@@ -227,14 +230,18 @@ func test_goblins_and_symbiosis() -> void:
 	run._wake_enemy(pack[0])
 	check(run.board.get_cell(pack[1]).enemy_awake, "waking one pack goblin wakes its packmate")
 
-	# Floor 4: Symbiotic Goblin Tamer + Bonded Slime
+	# Floor 4: Symbiotic Goblin Tamer + Bonded Slime + Burrow Slink!
 	run.floor_index = 3
 	run.start_floor()
-	var tamers := find_kind(run, Cell.Kind.GOBLIN)
-	check(tamers.size() == 1, "floor 4 spawns a Symbiotic Goblin Tamer")
-	var tp := tamers[0]
+	var g4 := find_kind(run, Cell.Kind.GOBLIN)
+	check(g4.size() == 2, "floor 4 spawns Symbiotic Tamer + Burrow Slink")
+	var tp := Vector2i(-1, -1)
+	for p in g4:
+		if run.board.get_cell(p).goblin_role == "tamer":
+			tp = p
+			break
+	check(tp.x >= 0, "floor 4 has a goblin tamer")
 	var tc := run.board.get_cell(tp)
-	check(tc.goblin_role == "tamer", "goblin role is tamer")
 	check(run.board.has_living_bond(tp), "tamer is bonded to a living slime")
 	var hp_before := run.hp
 	run.board.generate(Vector2i(0, 0), 1)
@@ -346,9 +353,143 @@ func test_slime_variants() -> void:
 	check(run.board.cornered_enemies().has(bone_pos), "once cracked, Bone Slime is immediately cornerable")
 
 
+func test_flag_quiver_cap() -> void:
+	var run := start_playing(501)
+	# Floor 1 has 10 mines -> base cap = floor(10 * 0.75) = 7 flags!
+	run.relics.erase("flagsmith_belt")
+	check(run.flag_cap() == 7, "Floor 1 base Flag Quiver cap is 7 (75% of 10 mines)")
+	var placed_positions: Array[Vector2i] = []
+	for p in run.board.all_positions():
+		var c := run.board.get_cell(p)
+		if not c.revealed and not c.is_living_enemy() and c.kind != Cell.Kind.LOCKED:
+			run.secondary_action(p)
+			if c.flagged:
+				placed_positions.append(p)
+			if placed_positions.size() == 8:
+				break
+	check(run.flags_used() == 7 and run.flags_remaining() == 0, "cannot place more flags than quiver cap")
+	# Unflagging reclaims a flag!
+	run.secondary_action(placed_positions[0])
+	check(run.flags_remaining() == 1, "unflagging reclaims a flag back to quiver")
+	# Flagsmith's Belt adds +3 (+6 when +1 Masterwork!)
+	run.relics.append("flagsmith_belt")
+	check(run.flag_cap() == 10, "Flagsmith's Belt raises Flag Quiver by +3")
+	run.upgraded_relics["flagsmith_belt"] = true
+	check(run.flag_cap() == 13, "Masterwork Flagsmith's Belt +1 raises Flag Quiver by +6")
+
+
+func test_goblin_escalation_and_specials() -> void:
+	# 1. Combined Flat + % Escalation (B1 + B4) & Raid 3 Relic Pilfering on Exiled Goblin
+	var run := start_playing(502)
+	run.floor_index = 1
+	run.start_floor()
+	run.relics = ["sharp_sword", "bomb_suit"]
+	run.relics.erase("goblin_snare")
+	run.gold = 100
+	var gp := find_kind(run, Cell.Kind.GOBLIN)[0]
+	var gc := run.board.get_cell(gp)
+	run.board.generate(Vector2i(0, 0), 1)
+	# Raid 1: 4 + 10% of 100 = 14g (gold -> 86)
+	run._goblin_raid(gp)
+	check(run.gold == 86 and gc.goblin_raids == 1, "Exile Raid 1 steals 4g + 10% = 14g")
+	# Raid 2: 7 + 15% of 86 (13) = 20g (gold -> 66)
+	run._goblin_raid(gp)
+	check(run.gold == 66 and gc.goblin_raids == 2, "Exile Raid 2 escalates to 7g + 15% = 20g")
+	# Raid 3: 10 + 20% of 66 (13) = 23g (gold -> 43) AND PILFERS a Relic!
+	run._goblin_raid(gp)
+	check(run.gold == 43 and gc.goblin_raids == 3, "Exile Raid 3 escalates to 10g + 20% = 23g")
+	check(gc.stolen_relic != "" and run.relics.size() == 1, "Raid 3 pilfers an owned Relic into goblin sack")
+	var stolen_id := gc.stolen_relic
+	run._slay(gp, [], false, true)
+	check(run.has_relic(stolen_id), "slaying goblin recovers pilfered Relic")
+	check(run.gold >= 100, "slaying goblin recovers all stolen gold + bounty")
+
+	# 2. Burrow Slink (B2): Pilfers on Raid 2 & PERMANENTLY ESCAPES on Raid 3 leaving a Trap!
+	run.floor_index = 3
+	run.start_floor()
+	run.relics = ["sharp_sword", "iron_boots"]
+	run.gold = 100
+	run.board.generate(Vector2i(0, 0), 1)
+	var bp := Vector2i(-1, -1)
+	for p in find_kind(run, Cell.Kind.GOBLIN):
+		if run.board.get_cell(p).goblin_role == "burrower":
+			bp = p
+			break
+	check(bp.x >= 0, "Floor 4 spawns a Burrow Slink (B2)")
+	var bc := run.board.get_cell(bp)
+	run._goblin_raid(bp) # Raid 1: 6 + 15% of 100 = 21g (gold -> 79)
+	check(run.gold == 79, "Burrow Slink Raid 1 steals 6g + 15% = 21g")
+	run._goblin_raid(bp) # Raid 2: 11 + 22% of 79 (17) = 28g (gold -> 51) + PILFERS relic!
+	check(run.gold == 51 and bc.stolen_relic != "", "Burrow Slink Raid 2 escalates & pilfers a relic")
+	run._goblin_raid(bp) # Raid 3: 16 + 29% of 51 (15) = 31g (gold -> 20) + PERMANENT ESCAPE!
+	check(run.gold == 20, "Burrow Slink Raid 3 steals final haul")
+	check(not bc.is_goblin() and bc.kind == Cell.Kind.TRAP and not bc.revealed,
+			"Burrow Slink escapes permanently leaving a hidden Spike Trap")
+	check(int(run.stats["goblins_escaped"]) >= 1, "burrow escape stat tracked")
+
+	# 3. Gilded Herald (B3): Greed Bribe wakes sleepers & cuts awake Slime timers -2t!
+	run.floor_index = 4
+	run.start_floor()
+	run.gold = 60
+	run.board.generate(Vector2i(0, 0), 1)
+	var hp_pos := Vector2i(-1, -1)
+	var slime_pos := Vector2i(-1, -1)
+	for p in run.board.living_enemies():
+		var ec := run.board.get_cell(p)
+		if ec.is_goblin() and ec.goblin_role == "briber":
+			hp_pos = p
+		elif ec.is_slime():
+			slime_pos = p
+	check(hp_pos.x >= 0 and slime_pos.x >= 0, "Floor 5 spawns Gilded Herald (B3) alongside Slimes")
+	var sc := run.board.get_cell(slime_pos)
+	sc.enemy_awake = true
+	sc.enemy_timer = 7
+	run._goblin_raid(hp_pos)
+	check(sc.enemy_timer == 5, "Gilded Herald Greed Bribe slashes awake Slime timer by -2t")
+
+
+func test_economy_anvil_and_black_market() -> void:
+	var run := start_playing(503)
+	# C1: Tapered floor clear gold on Floor 8 is 30g (not 64g)
+	check(RunController.FLOOR_CLEAR_GOLD[7] == 30, "C1 tapers Floor 8 base clear payout to 30g")
+
+	# C2: Merchant's Anvil +1 Masterwork Forging
+	run.floor_index = 3 # Shop after Floor 4 -> entering Floor 5 (Black Market unlocks!)
+	run.relics = ["sharp_sword", "bomb_suit"]
+	run.gold = 260
+	run._open_shop()
+	check(not run.shop_legendary.is_empty(), "C3 Black Market Legendary Pedestal unlocks entering Floor 5")
+	var sword_cost := run.anvil_cost("sharp_sword")
+	check(sword_cost == 55, "Common relic Anvil +1 base cost is 55g")
+	check(run.forge_relic("sharp_sword"), "forging Sharp Sword +1 succeeds")
+	check(run.is_upgraded("sharp_sword"), "Sharp Sword marked Masterwork +1")
+	check(not run.forge_relic("sharp_sword"), "cannot forge an already +1 relic twice")
+
+	# C3: Buy Black Market Legendary Relic!
+	var leg_id: String = String(run.shop_legendary["id"])
+	check(Relics.is_legendary(leg_id), "Black Market stocks a Legendary relic")
+	check(run.buy_shop_legendary(), "buying Black Market Legendary succeeds")
+	check(run.has_relic(leg_id), "player owns bought Legendary relic")
+
+	# Verify Sovereign's Hourglass self-cast freezes awake enemies +6t & heals +1 HP
+	run.leave_shop()
+	if not run.has_relic("sovereign_hourglass"):
+		run.relics.append("sovereign_hourglass")
+	run.charges["sovereign_hourglass"] = 1
+	run.hp = 2
+	run.max_hp = 3
+	var enemies := run.board.living_enemies()
+	var e0 := run.board.get_cell(enemies[0])
+	e0.enemy_awake = true
+	e0.enemy_timer = 4
+	check(run.activate_self_ability("sovereign_hourglass"), "activating Sovereign's Hourglass succeeds")
+	check(e0.enemy_timer == 10 and run.hp == 3, "Sovereign's Hourglass freezes awake enemies +6t and heals +1 HP")
+
+
 func test_new_relics() -> void:
-	check(Relics.DEFS.size() == 23, "relic defs expanded to 21 relics + 2 fallbacks")
+	check(Relics.DEFS.size() == 27, "relic defs expanded to 22 standard + 3 legendaries + 2 fallbacks")
 	check(Relics.is_self_cast("aegis_buckler"), "aegis_buckler is a self-cast active relic")
+	check(Relics.is_self_cast("sovereign_hourglass"), "sovereign_hourglass is a self-cast legendary relic")
 
 	# 1. Aegis Buckler absorbs next hit
 	var run := start_playing(401)
@@ -371,11 +512,12 @@ func test_new_relics() -> void:
 	run.board.get_cell(gp).enemy_awake = true
 	run.board.get_cell(gp).enemy_timer = 1
 	run.board.generate(Vector2i(0, 0), 1)
+	# Raw exile raid 1 on 40g = 4 + 4 = 8g; halved by goblin_snare -> 4g!
 	run._tick_enemies()
-	check(run.gold == 37, "goblin_snare halves exile steal from 6g to 3g")
+	check(run.gold == 36, "goblin_snare halves exile steal from 8g to 4g")
 	var before_slay := run.gold
 	run._slay(gp, [], false)
-	check(run.gold >= before_slay + 3 + 12, "goblin_snare returns stolen gold + 12g bonus bounty")
+	check(run.gold >= before_slay + 4 + 12, "goblin_snare returns stolen gold + 12g bonus bounty")
 
 	# 3. Warhammer shatters Bone Slime armor AND deals damage in one strike
 	run.floor_index = 5
@@ -443,7 +585,7 @@ func test_lore_traces() -> void:
 
 
 func test_bestiary_events() -> void:
-	check(Bestiary.ORDER.size() == 12, "bestiary defines all 12 creatures and hazards")
+	check(Bestiary.ORDER.size() == 14, "bestiary defines all 14 creatures and hazards (incl. Burrow Slink & Gilded Herald)")
 	var events: Array = []
 	var run := start_playing(606)
 	run.bestiary_event.connect(func(eid: String, kind: String, amt: int) -> void:

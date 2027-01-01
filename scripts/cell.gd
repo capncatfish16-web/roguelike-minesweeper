@@ -34,14 +34,19 @@ var enemy_awake := false
 ## Turns until this enemy acts (only counts down while awake).
 var enemy_timer := 0
 var enemy_period := 0
-## Goblin role: "exile", "raider", or "tamer".
+## Goblin role: "exile", "raider", "tamer", "burrower" (B2), or "briber" (B3).
 var goblin_role := ""
-## Shared pack ID for goblin groups (-1 if solo/exile).
+## Shared pack ID for goblin groups (-1 if solo/exile/special).
 var pack_id := -1
 ## Symbiotic partner tile position (Goblin Tamer <-> Bonded Slime), or (-1, -1).
 var bond_pos := Vector2i(-1, -1)
 ## Gold stolen by this goblin (recovered in full if slain or cornered).
 var stolen_gold := 0
+## Number of completed raids by this goblin (escalates Flat + % steal & triggers pilfer/burrow).
+var goblin_raids := 0
+## Optional pilfered relic ID carried in this goblin's sack (restored on slay/corner!).
+var stolen_relic := ""
+var stolen_relic_upgraded := false
 
 
 func is_danger() -> bool:

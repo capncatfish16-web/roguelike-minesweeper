@@ -47,16 +47,20 @@
           <div class="font-bold text-base text-[var(--success)]" id="keep-count">6 / 6</div>
           <div class="text-[var(--muted-foreground)]">Slimes Approved</div>
         </div>
-        <div class="px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--warning)] text-center">
-          <div class="font-bold text-base text-[var(--warning)]" id="mech-count">2 Votes</div>
-          <div class="text-[var(--muted-foreground)]">Pending Approval</div>
+        <div class="px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--success)] text-center">
+          <div class="font-bold text-base text-[var(--success)]">A1 • B1-4 • C1-3</div>
+          <div class="text-[var(--muted-foreground)]">All Shipped Live</div>
         </div>
+        <button id="copy-votes-btn" type="button" class="px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-xs cursor-pointer shrink-0">
+          📋 Copy My Picks for Chat
+        </button>
       </div>
     </header>
 
     <!-- Tabs -->
     <nav class="flex gap-2 overflow-x-auto pb-1 whitespace-nowrap" role="tablist">
-      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="mechanics" data-active="true">★ 6. Mechanics Lab (Vote!)</button>
+      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="nextsteps" data-active="true">★ 7. Next Steps (Vote!)</button>
+      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="mechanics">6. Mechanics Lab (Shipped ✓)</button>
       <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="storyboard">1. Storyboard &amp; Cutscene</button>
       <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="slimes">2. Slimes (6/6 Live)</button>
       <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="goblins">3. Goblins &amp; Symbiosis</button>
@@ -64,12 +68,32 @@
       <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="lore">5. Dungeon Traces &amp; Lore</button>
     </nav>
 
-    <!-- TAB 6: MECHANICS LAB (PENDING USER APPROVAL) -->
-    <section id="panel-mechanics" class="space-y-5">
+    <!-- TAB 7: NEXT STEPS ROADMAP (VOTE FOR OUR NEXT SPRINT!) -->
+    <section id="panel-nextsteps" class="space-y-5">
+      <div class="bg-[var(--card)] border border-[var(--primary)] rounded-xl p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">NEXT SPRINT IDEAS • PICK WHILE YOU PLAYTEST!</span>
+            <h2 class="text-xl font-bold mt-0.5">What Should We Mega-Cook Next?</h2>
+            <p class="text-sm text-[var(--muted-foreground)]">
+              Click any cards below to shortlist your favorites — then hit <strong>"📋 Copy My Picks for Chat"</strong> and paste into chat (this board runs locally in preview, so Copy/Paste hands me your exact picks in 1 second!).
+            </p>
+          </div>
+          <div class="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] shrink-0">
+            Next Picks: <span id="next-pick-summary" class="font-bold text-[var(--primary)]">N1 + N2</span>
+          </div>
+        </div>
+        <div id="copy-toast" class="hidden text-xs px-3 py-2 rounded-lg border border-[var(--success)] bg-[var(--background)] text-[var(--success)]"></div>
+        <div id="next-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+      </div>
+    </section>
+
+    <!-- TAB 6: MECHANICS LAB (SHIPPED!) -->
+    <section id="panel-mechanics" class="hidden space-y-5">
       <div class="bg-[var(--card)] border border-[var(--warning)] rounded-xl p-5 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
-            <span class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">AWAITING APPROVAL • NOT YET IN GAME</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">✓ APPROVED &amp; SHIPPED LIVE IN GAME</span>
             <h2 class="text-xl font-bold mt-0.5">Proposal A — Flag Discipline &amp; Anti-Overreliance</h2>
             <p class="text-sm text-[var(--muted-foreground)]">
               Unlimited flags let players mark every mine and skip mental tracking. Pick your favorite rule (or combine two!) to make flagging a tactical decision.
@@ -85,7 +109,7 @@
       <div class="bg-[var(--card)] border border-[var(--warning)] rounded-xl p-5 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
-            <span class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">AWAITING APPROVAL • NOT YET IN GAME</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">✓ APPROVED &amp; SHIPPED LIVE IN GAME</span>
             <h2 class="text-xl font-bold mt-0.5">Proposal B — Anti-Ignore Goblin Escalation &amp; Late Gold Sinks (Floors 5–8)</h2>
             <p class="text-sm text-[var(--muted-foreground)]">
               Past Floor 5, wide boards flood players with hundreds of gold, making Goblin raids easy to ignore. Combine escalating Goblin threats with late-floor Gold Sinks!
@@ -264,6 +288,56 @@
             </ul>
           </div>
         </div>
+
+        <!-- NEW SPECIAL GOBLINS (B2 & B3) + COMBINED FLAT + % ESCALATION TABLE -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+          <div class="p-4 rounded-xl border border-[var(--warning)] bg-[var(--background)] space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-[var(--warning)]">4. BURROW SLINK (NEW — B2)</span>
+              <span class="px-2 py-0.5 rounded border border-[var(--warning)] text-[var(--warning)]">Floors 4, 6, 7 &amp; 8 • 8t Fast!</span>
+            </div>
+            <p class="text-sm">Sooty sapper goblin with glowing amber mining headlamp and mole pickaxe. Digs pre-rigged escape tunnels!</p>
+            <ul class="text-xs text-[var(--muted-foreground)] space-y-1 list-disc pl-4">
+              <li><strong>Escalating Heist:</strong> Raid 1: <strong>6g + 15%</strong> → Raid 2: <strong>11g + 22%</strong> + <strong>PILFERS A RELIC!</strong> (pulsing red <code>ESC!</code> ring!)</li>
+              <li><strong>Raid 3 Permanent Escape:</strong> Steals <strong>16g + 29%</strong> then burrows away <strong>FOREVER</strong> with ALL loot &amp; your relic, collapsing its tile into a hidden Spike Trap!</li>
+            </ul>
+          </div>
+
+          <div class="p-4 rounded-xl border border-[var(--primary)] bg-[var(--background)] space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-[var(--primary)]">5. GILDED HERALD (NEW — B3)</span>
+              <span class="px-2 py-0.5 rounded border border-[var(--primary)] text-[var(--primary)]">Floors 5, 7 &amp; 8 • 9t</span>
+            </div>
+            <p class="text-sm">Swaggering purple-velvet herald carrying a brass greed-horn and cursed coin dust.</p>
+            <ul class="text-xs text-[var(--muted-foreground)] space-y-1 list-disc pl-4">
+              <li><strong>Escalating Heist:</strong> <strong>4g+10% → 7g+15% → 10g+20%</strong> (+ Raid 3 Relic Pilfer).</li>
+              <li><strong>Greed Bribe (Every Raid!):</strong> Blows its brass horn, waking 1 sleeping monster and <strong>slashing ALL awake Slime timers by −2 turns</strong>!</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">Shipped B1 + B4 Escalating Flat + Percentage Formula</h3>
+          <p class="text-xs text-[var(--muted-foreground)]"><code>Steal(r, G) = min(G, flat(r) + round(G × pct(r)))</code> — halved by Goblin Snare (75% off when Masterwork +1).</p>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead>
+                <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                  <th class="py-1.5 pr-3">Goblin Type</th>
+                  <th class="py-1.5 pr-3">Raid 1 (r=0)</th>
+                  <th class="py-1.5 pr-3">Raid 2 (r=1)</th>
+                  <th class="py-1.5 pr-3">Raid 3 (r=2)</th>
+                  <th class="py-1.5">Special Escalation</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[var(--border)]">
+                <tr><td class="py-1.5 pr-3 font-semibold">Exiled / Gilded Herald</td><td class="py-1.5 pr-3">4g + 10%</td><td class="py-1.5 pr-3">7g + 15%</td><td class="py-1.5 pr-3">10g + 20%</td><td class="py-1.5">Pilfers Relic on Raid 3 (Herald also -2t Slimes every raid!)</td></tr>
+                <tr><td class="py-1.5 pr-3 font-semibold">Pack Raider / Tamer</td><td class="py-1.5 pr-3">5g + 12%</td><td class="py-1.5 pr-3">9g + 18%</td><td class="py-1.5 pr-3">13g + 24%</td><td class="py-1.5">Pilfers Relic on Raid 3 (+ Pack Ambush / Slime Shield)</td></tr>
+                <tr><td class="py-1.5 pr-3 font-semibold text-[var(--warning)]">Burrow Slink (B2)</td><td class="py-1.5 pr-3">6g + 15%</td><td class="py-1.5 pr-3">11g + 22%</td><td class="py-1.5 pr-3">16g + 29%</td><td class="py-1.5 text-[var(--error)]">Pilfers Relic on Raid 2 → ESCAPES FOREVER on Raid 3!</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -357,7 +431,7 @@
   <script>
     // Tabs
     const tabBtns = document.querySelectorAll('.tab-btn');
-    const panels = ['mechanics', 'storyboard', 'slimes', 'goblins', 'floors', 'lore'];
+    const panels = ['nextsteps', 'mechanics', 'storyboard', 'slimes', 'goblins', 'floors', 'lore'];
     tabBtns.forEach(btn => {
       btn.addEventListener('click', () => {
         const target = btn.dataset.tab;
@@ -621,11 +695,68 @@
     }
 
     function renderAllMech() {
-      renderChoiceGrid('flag-grid', flagOptions, pickedFlags, 'flag-pick-summary', true);
-      renderChoiceGrid('goblin-esc-grid', goblinEscOptions, pickedGoblins, 'goblin-pick-summary', false);
-      renderChoiceGrid('sink-grid', sinkOptions, pickedGoblins, 'goblin-pick-summary', false);
+      renderChoiceGrid('flag-grid', flagOptions, pickedFlags, 'flag-pick-summary');
+      renderChoiceGrid('goblin-esc-grid', goblinEscOptions, pickedGoblins, 'goblin-pick-summary');
+      renderChoiceGrid('sink-grid', sinkOptions, pickedGoblins, 'goblin-pick-summary');
+      if (typeof renderNextSteps === 'function') renderNextSteps();
     }
     renderAllMech();
+
+    // TAB 7: NEXT STEPS LAB (Roadmap Ideas to Vote On While Playtesting!)
+    const nextIdeas = [
+      {
+        id: 'N1', badge: 'HIGH IMPACT', name: 'Multi-Phase Dungeon Bosses (Floor 4 & Floor 8!)',
+        tag: 'Vaelkor Rematch + Hollow Sovereign Finale',
+        desc: 'Turn Floor 4 (Crystal Wyrm Vaelkor Echo) and Floor 8 (The Hollow Sovereign) into epic multi-tile Boss Chambers! Clear safe minesweeper rings to crack the Boss barrier and expose its core for a true story climax.'
+      },
+      {
+        id: 'N2', badge: 'FOR YOUR SISTER!', name: 'One-Click Browser & Desktop Releases (Web / Win / Mac)',
+        tag: 'Playable GitHub Pages Link + .exe Download',
+        desc: 'Set up an automated Godot Web (HTML5) + Windows/macOS export pipeline so your sister can play Delvesweeper directly in her browser or double-click an .exe without installing Godot!'
+      },
+      {
+        id: 'N3', badge: 'ROGUELIKE JUICE', name: 'Mid-Floor Cursed Shrines & Risk-Reward Altars',
+        tag: 'Blood Altar • Gambler Dice • Transmute Vat',
+        desc: 'Spawn rare glowing Shrine tiles mid-floor: trade 1 HP for a guaranteed Legendary, gamble 50/50 to double or halve your gold, or transmute 3 nearby mines straight into treasure chests!'
+      },
+      {
+        id: 'N4', badge: 'REPLAYABILITY', name: 'Daily Seeded Runs & Post-Run Scoreboard (S / A / B)',
+        tag: 'Same Daily Dungeon Seed for You & Your Sister',
+        desc: 'Add a Daily Delve mode where everyone gets the exact same dungeon seed each day, plus a Run History log and Balatro-style medal rank calculation at Victory/Game Over!'
+      },
+      {
+        id: 'N5', badge: 'CHARACTERS', name: 'Playable Vanguard Classes (Aldric / Mira / Veyra)',
+        tag: '3 Unlockable Heroes with Unique Loadouts',
+        desc: 'Play as Sir Aldric (Tank + Aegis), Archmage Mira (Starts with Arcane Pulse 3x3 reveal + mana), or Captain Veyra (Bonus Flag Quiver + Goblin-bane daggers)!'
+      },
+      {
+        id: 'N6', badge: 'COMBOS', name: 'Relic Synergies & Set Bonuses',
+        tag: 'Hidden Balatro-Style Build Combos',
+        desc: 'Collect themed relic pairs to awaken bonus Set Effects — e.g. Goblin Hunter (Goblin Snare + Warhammer = Goblins drop +1 Key), Frostfire Alchemist, or Master Sapper!'
+      }
+    ];
+    const pickedNext = new Set(['N1', 'N2']);
+    function renderNextSteps() {
+      renderChoiceGrid('next-grid', nextIdeas, pickedNext, 'next-pick-summary');
+    }
+    renderNextSteps();
+
+    // 1-Click Copy My Picks button so clicking cards translates straight into a chat paste!
+    const copyBtn = document.getElementById('copy-votes-btn');
+    const copyToast = document.getElementById('copy-toast');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', () => {
+        const nextArr = Array.from(pickedNext);
+        const msg = nextArr.length
+          ? `My Next Step picks from the Design Board: ${nextArr.join(' + ')}`
+          : 'No Next Step cards selected yet — click cards on Tab 7 first!';
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(msg).catch(() => {});
+        }
+        copyToast.textContent = `Ready to paste in chat (copied!): "${msg}"`;
+        copyToast.classList.remove('hidden');
+      });
+    }
   </script>
 </body>
 </html>

@@ -101,6 +101,18 @@ func is_tile_spored(p: Vector2i) -> bool:
 	return false
 
 
+func mine_count() -> int:
+	return _mine_count
+
+
+func flags_placed() -> int:
+	var n := 0
+	for c in cells:
+		if not c.revealed and c.flagged:
+			n += 1
+	return n
+
+
 func dangers_left() -> int:
 	if not generated:
 		return _mine_count + _trap_count
@@ -156,7 +168,7 @@ func setup(mines: int, traps: int, treasures: int, enemies: int, locked: int,
 		goblins: int = 0, goblin_exile: bool = false, symbiotic_pairs: int = 0,
 		trace_ids: Array[String] = [], goblin_period: int = 9,
 		slime_types: Array = [], sym_slime_types: Array = [],
-		period_bonus: int = 0) -> void:
+		period_bonus: int = 0, special_goblins: Array = []) -> void:
 	_mine_count = mines
 	_trap_count = traps
 	_treasure_count = treasures
@@ -228,6 +240,22 @@ func setup(mines: int, traps: int, treasures: int, enemies: int, locked: int,
 				gc.enemy_max_hp = 2
 				gc.enemy_period = goblin_period
 				gc.enemy_timer = goblin_period
+
+	# 2b. Special Goblins: Burrow Slink ("burrower", B2) & Gilded Herald ("briber", B3)!
+	for role_v in special_goblins:
+		var role := String(role_v)
+		var sp := _pick_spot(func(q: Vector2i) -> bool: return not _on_edge(q) and not _special_near(q, 2))
+		if sp.x < 0:
+			break
+		var gc := get_cell(sp)
+		gc.kind = Cell.Kind.GOBLIN
+		gc.goblin_role = role
+		gc.pack_id = -1
+		gc.enemy_hp = 2
+		gc.enemy_max_hp = 2
+		var p_val := maxi(6, goblin_period - 1) if role == "burrower" else goblin_period
+		gc.enemy_period = p_val
+		gc.enemy_timer = p_val
 
 	# 3. Slimes (using explicit variant roster when supplied, else classic emerald)
 	var slime_count := slime_types.size() if not slime_types.is_empty() else enemies
@@ -406,6 +434,9 @@ func kill_enemy(p: Vector2i, events: Array) -> void:
 	c.goblin_role = ""
 	c.pack_id = -1
 	c.stolen_gold = 0
+	c.goblin_raids = 0
+	c.stolen_relic = ""
+	c.stolen_relic_upgraded = false
 	c.revealed = true
 	_recompute(p)
 	for q in neighbors(p):
@@ -415,6 +446,42 @@ func kill_enemy(p: Vector2i, events: Array) -> void:
 		var n := get_cell(q)
 		if n.revealed and n.is_clearable() and n.adjacent == 0:
 			_flood(q, events)
+
+
+## Burrow Slink permanent escape: clears the goblin and leaves a hidden Spike Trap
+## in its collapsing tunnel (neighbor danger counts stay perfectly accurate!).
+func burrow_escape_goblin(p: Vector2i) -> void:
+	var c := get_cell(p)
+	c.bond_pos = Vector2i(-1, -1)
+	c.kind = Cell.Kind.TRAP
+	c.enemy_hp = 0
+	c.goblin_role = ""
+	c.pack_id = -1
+	c.stolen_gold = 0
+	c.goblin_raids = 0
+	c.stolen_relic = ""
+	c.stolen_relic_upgraded = false
+	c.revealed = false
+	c.flagged = false
+	c.exploded = false
+	c.defused = false
+	_recompute(p)
+	for q in neighbors(p):
+		_recompute(q)
+
+
+## Safely reveals all clearable tiles in a square radius without triggering dangers
+## (used by Legendary Eclipse Crown corner shockwave).
+func reveal_safe_area(center: Vector2i, radius: int, events: Array) -> void:
+	for dy in range(-radius, radius + 1):
+		for dx in range(-radius, radius + 1):
+			var q := center + Vector2i(dx, dy)
+			if not in_bounds(q):
+				continue
+			var c := get_cell(q)
+			if not c.revealed and c.is_clearable():
+				c.flagged = false
+				_flood(q, events)
 
 
 func open_locked(p: Vector2i, events: Array) -> void:

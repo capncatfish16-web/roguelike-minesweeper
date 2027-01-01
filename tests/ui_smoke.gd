@@ -1,9 +1,10 @@
 extends SceneTree
-## UI smoke test verifying:
-## 1. Real-time 2D animated intro cutscene (Act II Wyrm fight & Act III Shadow Ambush)
-## 2. Narrow-window HUD stress test at 1059x662 (8 relics + 2 actives + long hover message)
-## 3. Compact & Expanded Illustrated Field Journal [J]
-## 4. Expanded Monster Almanac / Bestiary [B]
+## UI smoke test capturing the newly approved mechanics:
+## 1. Floor 7 with Flag Quiver (A1), Burrow Slink (B2, pulsing ESC! & pilfered relic),
+##    Gilded Herald (B3), and live hover Flat+% heist readout!
+## 2. Peddler's Black Market Shop (Floors 5-8) showing C2 Merchant's Anvil (+1 Forge),
+##    C3 Black Market Legendary Pedestal, and Masterwork +1 relic chips!
+## 3. Expanded Bestiary page for Burrow Slink!
 ## Run: godot --path . -s res://tests/ui_smoke.gd -- <out_dir>
 
 var main: Control
@@ -23,82 +24,59 @@ func _process(_delta: float) -> bool:
 	frame += 1
 	var run: RunController = main.run
 	match frame:
-		4:
-			# Launch the new real-time 2D animated intro cutscene directly at Act II (Wyrm Stand!)
-			main.overlay.visible = false
-			main.intro.play(main.audio)
-			main.intro._start_act(1)
-			main.intro._act_t = 2.55
-			main.intro._shown_chars = 999.0
-			main.intro._body_lbl.text = main.intro._full_text
-			main.intro._stage.queue_redraw()
-		10:
-			_shot("01_anim_cutscene_boss")
-			# Advance to Act III (Unknown Third Party — Violet Lightning + Hollow Sovereign!)
-			main.intro._start_act(2)
-			main.intro._act_t = 3.2
-			main.intro._shown_chars = 999.0
-			main.intro._body_lbl.text = main.intro._full_text
-			main.intro._stage.queue_redraw()
-		16:
-			_shot("02_anim_cutscene_shadow")
-			main.intro.stop_and_finish()
-			# Start a live Floor 6 run and stress-test HUD at 1059x662 (exact user bug resolution!)
-			DisplayServer.window_set_size(Vector2i(1059, 662))
-			run.start_run(42)
+		6:
+			# 1. Floor 7: Burrow Slink (ESC! + pilfered relic) + Gilded Herald + Flag Quiver HUD!
+			run.start_run(77)
 			run.choose_reward(0)
-			run.relics = [
-				"sharp_sword", "bomb_suit", "golden_chalice", "goblin_snare",
-				"frostbite_charm", "antidote_vial", "warhammer", "aegis_buckler",
-				"scanner", "lantern_echoes",
-			]
-			run.charges["aegis_buckler"] = 1
-			run.charges["scanner"] = 1
-			run.floor_index = 5
+			run.relics = ["sharp_sword", "bomb_suit", "flagsmith_belt", "aegis_buckler", "warhammer"]
+			run.upgraded_relics["sharp_sword"] = true
+			run.gold = 95
+			run.floor_index = 6
 			run.start_floor()
 			var b := run.board
 			main._on_cell_pressed(Vector2i(b.width / 2, b.height / 2), MOUSE_BUTTON_LEFT)
-			var bone_p := Vector2i(-1, -1)
+			var burrow_p := Vector2i(-1, -1)
 			for p in b.living_enemies():
 				run._wake_enemy(p)
 				var c := b.get_cell(p)
-				if c.is_slime() and c.slime_type == "bone":
-					bone_p = p
-			main._react_bg(Color("f5c542"), 0.85, 0.90, 0.55)
+				if c.is_goblin() and c.goblin_role == "burrower":
+					burrow_p = p
+					run._goblin_raid(p)
+					run._goblin_raid(p) # Raid 2 -> pilfers a relic + pulsing ESC! warning!
+				elif c.is_goblin() and c.goblin_role == "briber":
+					run._goblin_raid(p)
+			# Place 4 flags so Flag Quiver visibly updates!
+			var placed := 0
+			for p in b.all_positions():
+				var c := b.get_cell(p)
+				if not c.revealed and not c.is_living_enemy() and c.kind != Cell.Kind.LOCKED:
+					run.secondary_action(p)
+					placed += 1
+					if placed >= 4:
+						break
 			main._refresh()
-			if bone_p.x >= 0:
-				main._on_cell_hovered(bone_p)
-		26:
-			_shot("03_hud_stress_1059x662")
-			# Return to 1280x800 and capture Illustrated Journal (compact + expanded) and Monster Almanac!
-			DisplayServer.window_set_size(Vector2i(1280, 800))
-			run.discovered_traces = [
-				"company_veyra_ribbon", "search_torin_chalk",
-				"shadow_shard_1", "ancient_alchemy_slimes",
-			]
-			for tid in run.discovered_traces:
-				if not main._saved_traces.has(tid):
-					main._saved_traces.append(tid)
-			main._bestiary_stats["slime_cinder"] = {"seen": 4, "slain": 3, "cornered": 2, "stolen": 0}
-			main._bestiary_stats["slime_frost"] = {"seen": 3, "slain": 2, "cornered": 1, "stolen": 0}
-			main._bestiary_stats["slime_bone"] = {"seen": 2, "slain": 1, "cornered": 1, "stolen": 0}
-			main._bestiary_stats["goblin_tamer"] = {"seen": 3, "slain": 2, "cornered": 1, "stolen": 18}
-			main._bestiary_stats["goblin_exile"] = {"seen": 2, "slain": 2, "cornered": 1, "stolen": 6}
-			main._journal_scope = "run"
-			main._expanded_trace_id = ""
-			main._open_codex("journal")
-		34:
-			_shot("04_journal_compact")
-			main._expanded_trace_id = "company_veyra_ribbon"
-			main._rebuild_codex()
-		40:
-			_shot("05_journal_expanded")
+			if burrow_p.x >= 0:
+				main._on_cell_hovered(burrow_p)
+		16:
+			_shot("07_special_goblins_quiver")
+			# 2. Black Market Shop (entering Floor 5) with Merchant's Anvil +1 & Legendary Pedestal!
+			run.floor_index = 3
+			run.gold = 185
+			run.relics = ["sharp_sword", "bomb_suit", "golden_chalice", "goblin_snare", "flagsmith_belt"]
+			run.upgraded_relics["sharp_sword"] = true
+			run._open_shop()
+			main._refresh()
+		24:
+			_shot("08_black_market_anvil_shop")
+			# 3. Bestiary Almanac — Burrow Slink expanded page!
+			main._bestiary_stats["goblin_burrower"] = {"seen": 3, "slain": 2, "cornered": 1, "stolen": 49}
+			main._bestiary_stats["goblin_briber"] = {"seen": 2, "slain": 1, "cornered": 1, "stolen": 22}
 			main._codex_tab = "bestiary"
-			main._expanded_bestiary_id = "slime_cinder"
-			main._rebuild_codex()
-		46:
-			_shot("06_bestiary_expanded")
-			print("UI smoke (animated intro + 1059x662 HUD stress + Journal + Bestiary) OK")
+			main._expanded_bestiary_id = "goblin_burrower"
+			main._open_codex("bestiary")
+		32:
+			_shot("09_bestiary_burrow_slink")
+			print("UI smoke (Flag Quiver + Special Goblins + Black Market Anvil + Bestiary) OK")
 			return true
 	return false
 
