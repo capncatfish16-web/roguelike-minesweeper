@@ -16,7 +16,9 @@ func _init() -> void:
 	test_economy_and_shop()
 	test_goblins_and_symbiosis()
 	test_slime_variants()
+	test_new_relics()
 	test_lore_traces()
+	test_bestiary_events()
 	test_death()
 	test_full_runs()
 	print("%d checks, %d failures" % [checks, failures])
@@ -344,7 +346,88 @@ func test_slime_variants() -> void:
 	check(run.board.cornered_enemies().has(bone_pos), "once cracked, Bone Slime is immediately cornerable")
 
 
+func test_new_relics() -> void:
+	check(Relics.DEFS.size() == 23, "relic defs expanded to 21 relics + 2 fallbacks")
+	check(Relics.is_self_cast("aegis_buckler"), "aegis_buckler is a self-cast active relic")
+
+	# 1. Aegis Buckler absorbs next hit
+	var run := start_playing(401)
+	run.relics.append("aegis_buckler")
+	run.charges["aegis_buckler"] = 1
+	check(run.activate_self_ability("aegis_buckler"), "activating aegis_buckler raises barrier")
+	check(run.aegis_barrier, "aegis_barrier flag set")
+	var hp_pre := run.hp
+	run._damage(2, Vector2i.ZERO)
+	check(run.hp == hp_pre, "aegis_barrier absorbs incoming damage")
+	check(not run.aegis_barrier, "aegis_barrier consumed after absorbing hit")
+
+	# 2. Goblin Snare halves goblin steal and grants +12g bonus on slay
+	run.floor_index = 1
+	run.start_floor()
+	run.relics.append("goblin_snare")
+	run.gold = 40
+	var goblins := find_kind(run, Cell.Kind.GOBLIN)
+	var gp := goblins[0]
+	run.board.get_cell(gp).enemy_awake = true
+	run.board.get_cell(gp).enemy_timer = 1
+	run.board.generate(Vector2i(0, 0), 1)
+	run._tick_enemies()
+	check(run.gold == 37, "goblin_snare halves exile steal from 6g to 3g")
+	var before_slay := run.gold
+	run._slay(gp, [], false)
+	check(run.gold >= before_slay + 3 + 12, "goblin_snare returns stolen gold + 12g bonus bounty")
+
+	# 3. Warhammer shatters Bone Slime armor AND deals damage in one strike
+	run.floor_index = 5
+	run.start_floor()
+	run.relics.append("warhammer")
+	run.board.generate(Vector2i(0, 0), 1)
+	var bone_pos := Vector2i(-1, -1)
+	for p in find_kind(run, Cell.Kind.ENEMY):
+		if run.board.get_cell(p).slime_type == "bone":
+			bone_pos = p
+			break
+	var bc := run.board.get_cell(bone_pos)
+	var bone_max := bc.enemy_max_hp
+	run._attack_enemy(bone_pos, [])
+	check(not bc.armor_intact, "warhammer shatters Bone Slime armor")
+	check(bc.enemy_hp < bone_max, "warhammer deals HP damage on the armor-shattering blow")
+
+	# 4. Antidote Vial blocks Venom Spore Cloud
+	run.floor_index = 3
+	run.start_floor()
+	run.relics.append("antidote_vial")
+	run.board.generate(Vector2i(0, 0), 1)
+	var venom_pos := Vector2i(-1, -1)
+	for p in find_kind(run, Cell.Kind.ENEMY):
+		if run.board.get_cell(p).slime_type == "venom":
+			venom_pos = p
+			break
+	for q in run.board.neighbors(venom_pos):
+		var nc := run.board.get_cell(q)
+		if nc.is_clearable():
+			nc.revealed = true
+	run._wake_enemy(venom_pos)
+	check(run.board.get_cell(venom_pos).spore_target.x < 0, "antidote_vial prevents Venom Slime spore cloud")
+
+
 func test_lore_traces() -> void:
+	check(Lore.TRACES.size() == 24, "lore archive expanded to 24 illustrated entries")
+	for tid: String in Lore.TRACES:
+		var t: Dictionary = Lore.TRACES[tid]
+		check(FileAccess.file_exists("res://assets/journal/" + String(t["art"])), "journal art exists for %s" % tid)
+		check(not t.has("floor_hint"), "trace %s has no floor spoilers" % tid)
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 99
+	var seen: Array[String] = []
+	var batch1 := Lore.pick_random_for_floor(seen, rng)
+	check(batch1.size() >= 1 and batch1.size() <= 3, "randomized lore spawns 1-3 traces per floor")
+	seen.append_array(batch1)
+	var batch2 := Lore.pick_random_for_floor(seen, rng)
+	for tid in batch2:
+		check(not batch1.has(tid), "subsequent floor does not repeat already-found traces")
+
 	var run := start_playing(55)
 	run.board.generate(Vector2i(4, 4), 1)
 	var trace_pos := Vector2i(-1, -1)
@@ -357,6 +440,26 @@ func test_lore_traces() -> void:
 	run.primary_action(trace_pos)
 	check(run.discovered_traces.size() >= 1, "revealing trace tile records it in discovered_traces")
 	check(int(run.stats["traces_found"]) >= 1, "trace stat incremented")
+
+
+func test_bestiary_events() -> void:
+	check(Bestiary.ORDER.size() == 12, "bestiary defines all 12 creatures and hazards")
+	var events: Array = []
+	var run := start_playing(606)
+	run.bestiary_event.connect(func(eid: String, kind: String, amt: int) -> void:
+		events.append({"id": eid, "kind": kind, "amt": amt})
+	)
+	run.floor_index = 1
+	run.start_floor()
+	check(events.any(func(e: Dictionary) -> bool: return e["id"] == "goblin_exile" and e["kind"] == "seen"),
+			"starting floor 2 emits bestiary 'seen' for goblin_exile")
+	var gp := find_kind(run, Cell.Kind.GOBLIN)[0]
+	run.board.generate(Vector2i(0, 0), 1)
+	run._slay(gp, [], false, true)
+	check(events.any(func(e: Dictionary) -> bool: return e["id"] == "goblin_exile" and e["kind"] == "slain"),
+			"slaying goblin emits bestiary 'slain'")
+	check(events.any(func(e: Dictionary) -> bool: return e["id"] == "goblin_exile" and e["kind"] == "cornered"),
+			"corner-killing goblin emits bestiary 'cornered'")
 
 
 func test_death() -> void:

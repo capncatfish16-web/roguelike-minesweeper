@@ -1,6 +1,6 @@
 shader_type canvas_item;
-// Balatro-inspired hypnotic dungeon swirl backdrop.
-// Smoothly shifts color palette per floor and in the warm Merchant Camp.
+// Balatro-inspired hypnotic dungeon swirl backdrop that REACTS dynamically to
+// gameplay events: radial shockwave ripples, color flashes, and swirl surges!
 
 uniform vec4 color_1 : source_color = vec4(0.16, 0.11, 0.25, 1.0);
 uniform vec4 color_2 : source_color = vec4(0.28, 0.15, 0.36, 1.0);
@@ -10,15 +10,28 @@ uniform float swirl_amount = 1.65;
 uniform float contrast = 2.6;
 uniform float pixel_filter = 360.0;
 
+// Reactive impact uniforms driven by gameplay ("BANG!" moments)
+uniform vec4 pulse_color : source_color = vec4(1.0, 0.85, 0.35, 1.0);
+uniform float pulse_strength : hint_range(0.0, 1.0) = 0.0;
+uniform float shock_radius : hint_range(0.0, 1.5) = 0.0;
+uniform float shock_strength : hint_range(0.0, 1.0) = 0.0;
+uniform float swirl_phase = 0.0;
+
 void fragment() {
 	vec2 res = 1.0 / SCREEN_PIXEL_SIZE;
 	float pixel_size = max(1.0, length(res) / pixel_filter);
 	vec2 uv = (floor(FRAGCOORD.xy / pixel_size) * pixel_size - 0.5 * res) / length(res);
 	float uv_len = length(uv);
 
-	float t = TIME * spin_speed;
-	float angle = atan(uv.y, uv.x) + t - 0.45 * swirl_amount * uv_len;
-	vec2 mid = vec2(cos(angle), sin(angle)) * uv_len;
+	// Expanding shockwave ring warps the swirling fluid outward!
+	float ring_band = smoothstep(0.11, 0.0, abs(uv_len - shock_radius));
+	float warp = ring_band * shock_strength * 0.06;
+	vec2 warped_uv = uv * (1.0 + warp);
+	float w_len = length(warped_uv);
+
+	float t = TIME * spin_speed + swirl_phase;
+	float angle = atan(warped_uv.y, warped_uv.x) + t - 0.45 * swirl_amount * w_len;
+	vec2 mid = vec2(cos(angle), sin(angle)) * w_len;
 
 	vec2 p = mid * 14.0;
 	vec2 p2 = vec2(p.x + p.y);
@@ -34,8 +47,11 @@ void fragment() {
 	float c3p = 1.0 - min(1.0, c1p + c2p);
 
 	vec3 col = color_1.rgb * c1p + color_2.rgb * c2p + color_3.rgb * c3p;
-	// Soft dungeon torchlight vignette
+	// Blend reactive event pulse + bright shockwave crest!
+	col = mix(col, pulse_color.rgb, clamp(pulse_strength * 0.42, 0.0, 0.55));
+	col += pulse_color.rgb * ring_band * shock_strength * 0.55;
+
 	float vig = smoothstep(0.95, 0.15, uv_len * 1.15);
-	col *= mix(0.62, 1.08, vig);
+	col *= mix(0.60, 1.12 + pulse_strength * 0.25, vig);
 	COLOR = vec4(col, 1.0);
 }

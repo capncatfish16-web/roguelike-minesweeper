@@ -1,7 +1,8 @@
 class_name RunController
 extends RefCounted
 ## Owns one run: HP, 8 floors, 6 Slime variants, Goblin packs & symbiosis,
-## tighter gold economy, dungeon lore traces, relics, Merchant Shop, and turns.
+## 21 Relics (incl. Aegis Buckler), randomized Lore Traces, Bestiary tracking,
+## tighter gold economy, Merchant Shop, and turn processing.
 
 signal changed
 signal notified(text: String, pos: Vector2i, color: Color)
@@ -10,6 +11,7 @@ signal state_changed(state: int)
 signal sfx_event(kind: String, pos: Vector2i, meta: Dictionary)
 signal relic_triggered(id: String)
 signal trace_discovered(trace_id: String, pos: Vector2i)
+signal bestiary_event(entry_id: String, kind: String, amount: int)
 
 enum State { TITLE, PICK_START, PLAYING, REWARD, SHOP, GAME_OVER, VICTORY }
 
@@ -41,16 +43,15 @@ const FLOOR_NAMES := [
 	"Hollow Sanctum",
 ]
 
-## Curated 8-floor progression introducing all 6 Slime variants & Goblin tribes smoothly!
 const FLOORS := [
-	{"w": 9, "h": 9, "mines": 10, "traps": 0, "treasure": 2, "slimes": ["emerald"], "goblins": 0, "exile": false, "sym": 0, "sym_slimes": [], "locked": 0, "enemy_hp": 2, "traces": 2},
-	{"w": 10, "h": 10, "mines": 14, "traps": 1, "treasure": 2, "slimes": ["emerald"], "goblins": 0, "exile": true, "sym": 0, "sym_slimes": [], "locked": 1, "enemy_hp": 2, "traces": 2},
-	{"w": 11, "h": 11, "mines": 18, "traps": 2, "treasure": 2, "slimes": ["frost"], "goblins": 2, "exile": false, "sym": 0, "sym_slimes": [], "locked": 1, "enemy_hp": 2, "traces": 2},
-	{"w": 12, "h": 11, "mines": 22, "traps": 2, "treasure": 2, "slimes": ["venom"], "goblins": 0, "exile": false, "sym": 1, "sym_slimes": ["emerald"], "locked": 1, "enemy_hp": 2, "traces": 2},
-	{"w": 13, "h": 12, "mines": 27, "traps": 3, "treasure": 3, "slimes": ["cinder", "gilded"], "goblins": 2, "exile": false, "sym": 0, "sym_slimes": [], "locked": 2, "enemy_hp": 3, "traces": 2},
-	{"w": 14, "h": 12, "mines": 32, "traps": 3, "treasure": 3, "slimes": ["bone", "frost"], "goblins": 1, "exile": false, "sym": 1, "sym_slimes": ["venom"], "locked": 2, "enemy_hp": 3, "traces": 2},
-	{"w": 15, "h": 13, "mines": 38, "traps": 4, "treasure": 3, "slimes": ["cinder", "venom", "gilded"], "goblins": 3, "exile": false, "sym": 0, "sym_slimes": [], "locked": 2, "enemy_hp": 3, "traces": 2},
-	{"w": 16, "h": 14, "mines": 44, "traps": 5, "treasure": 4, "slimes": ["bone", "cinder", "frost"], "goblins": 0, "exile": false, "sym": 2, "sym_slimes": ["venom", "cinder"], "locked": 2, "enemy_hp": 3, "traces": 2},
+	{"w": 9, "h": 9, "mines": 10, "traps": 0, "treasure": 2, "slimes": ["emerald"], "goblins": 0, "exile": false, "sym": 0, "sym_slimes": [], "locked": 0, "enemy_hp": 2},
+	{"w": 10, "h": 10, "mines": 14, "traps": 1, "treasure": 2, "slimes": ["emerald"], "goblins": 0, "exile": true, "sym": 0, "sym_slimes": [], "locked": 1, "enemy_hp": 2},
+	{"w": 11, "h": 11, "mines": 18, "traps": 2, "treasure": 2, "slimes": ["frost"], "goblins": 2, "exile": false, "sym": 0, "sym_slimes": [], "locked": 1, "enemy_hp": 2},
+	{"w": 12, "h": 11, "mines": 22, "traps": 2, "treasure": 2, "slimes": ["venom"], "goblins": 0, "exile": false, "sym": 1, "sym_slimes": ["emerald"], "locked": 1, "enemy_hp": 2},
+	{"w": 13, "h": 12, "mines": 27, "traps": 3, "treasure": 3, "slimes": ["cinder", "gilded"], "goblins": 2, "exile": false, "sym": 0, "sym_slimes": [], "locked": 2, "enemy_hp": 3},
+	{"w": 14, "h": 12, "mines": 32, "traps": 3, "treasure": 3, "slimes": ["bone", "frost"], "goblins": 1, "exile": false, "sym": 1, "sym_slimes": ["venom"], "locked": 2, "enemy_hp": 3},
+	{"w": 15, "h": 13, "mines": 38, "traps": 4, "treasure": 3, "slimes": ["cinder", "venom", "gilded"], "goblins": 3, "exile": false, "sym": 0, "sym_slimes": [], "locked": 2, "enemy_hp": 3},
+	{"w": 16, "h": 14, "mines": 44, "traps": 5, "treasure": 4, "slimes": ["bone", "cinder", "frost"], "goblins": 0, "exile": false, "sym": 2, "sym_slimes": ["venom", "cinder"], "locked": 2, "enemy_hp": 3},
 ]
 
 var rng := RandomNumberGenerator.new()
@@ -67,7 +68,9 @@ var charges: Dictionary = {}
 var reward_options: Array[String] = []
 var board: Board
 var bomb_suit_ready := false
+var aegis_barrier := false
 var stats: Dictionary = {}
+## Lore traces discovered on THIS run (resets on new run; randomized every run!).
 var discovered_traces: Array[String] = []
 
 var floor_damage_taken := 0
@@ -98,7 +101,9 @@ func start_run(seed_value: int = -1) -> void:
 	turns = 0
 	relics.clear()
 	charges.clear()
+	discovered_traces.clear()
 	board = null
+	aegis_barrier = false
 	floor_damage_taken = 0
 	last_cashout.clear()
 	shop_relics.clear()
@@ -147,7 +152,7 @@ func start_floor() -> void:
 	var pbonus := 5 if has_relic("thick_skin") else 0
 	var period := ENEMY_PERIOD + pbonus
 	var gperiod := GOBLIN_PERIOD + (4 if has_relic("thick_skin") else 0)
-	var traces := Lore.pick_for_floor(floor_index, int(f.get("traces", 1)), discovered_traces, rng)
+	var traces := Lore.pick_random_for_floor(discovered_traces, rng)
 	var slimes_arr: Array = f.get("slimes", ["emerald"])
 	var sym_slimes_arr: Array = f.get("sym_slimes", [])
 	board.setup(
@@ -156,7 +161,26 @@ func start_floor() -> void:
 		int(f.get("goblins", 0)), bool(f.get("exile", false)), int(f.get("sym", 0)),
 		traces, gperiod, slimes_arr, sym_slimes_arr, pbonus
 	)
+	# Frostbite Charm slows Frost Slimes by +3 turns!
+	if has_relic("frostbite_charm"):
+		for p in board.living_enemies():
+			var ec := board.get_cell(p)
+			if ec.is_slime() and ec.slime_type == "frost":
+				ec.enemy_period += 3
+				ec.enemy_timer += 3
+
+	# Record Bestiary sightings for visible creatures & vaults on this floor!
+	for p in board.all_positions():
+		var c := board.get_cell(p)
+		if c.is_slime():
+			bestiary_event.emit("slime_" + c.slime_type, "seen", 1)
+		elif c.is_goblin():
+			bestiary_event.emit("goblin_" + c.goblin_role, "seen", 1)
+		elif c.kind == Cell.Kind.LOCKED:
+			bestiary_event.emit("hazard_vault", "seen", 1)
+
 	bomb_suit_ready = has_relic("bomb_suit")
+	aegis_barrier = false
 	floor_damage_taken = 0
 	active_scout_mines = next_floor_scout_mines
 	active_bonus_dmg = next_floor_bonus_dmg
@@ -434,6 +458,25 @@ func secondary_action(p: Vector2i) -> void:
 		changed.emit()
 
 
+## Instant self-cast active relic (e.g. Aegis Buckler).
+func activate_self_ability(id: String) -> bool:
+	if state != State.PLAYING or int(charges.get(id, 0)) <= 0:
+		return false
+	if id == "aegis_buckler":
+		if aegis_barrier:
+			_notify("Aegis Barrier is already active!", NO_POS, C_INFO)
+			sfx_event.emit("shop_nope", NO_POS, {})
+			return false
+		charges[id] = int(charges[id]) - 1
+		aegis_barrier = true
+		relic_triggered.emit(id)
+		_notify("Aegis Barrier raised! Next damage blocked.", NO_POS, C_GOLD)
+		sfx_event.emit("shield_block", NO_POS, {})
+		changed.emit()
+		return true
+	return false
+
+
 func use_ability(id: String, p: Vector2i) -> void:
 	if state != State.PLAYING or not board.in_bounds(p):
 		return
@@ -474,7 +517,7 @@ func _after_action(events: Array) -> void:
 		var more: Array = []
 		for q in cornered:
 			_notify("Cornered!", q, C_GOOD)
-			_slay(q, more, false)
+			_slay(q, more, false, true)
 		_process_events(more)
 		if state != State.PLAYING:
 			changed.emit()
@@ -494,6 +537,7 @@ func _process_events(events: Array) -> void:
 		match e["type"]:
 			"mine":
 				stats["mines_hit"] += 1
+				bestiary_event.emit("hazard_mine", "seen", 1)
 				if bomb_suit_ready:
 					bomb_suit_ready = false
 					relic_triggered.emit("bomb_suit")
@@ -505,6 +549,7 @@ func _process_events(events: Array) -> void:
 					_damage(1, pos)
 			"trap":
 				stats["traps_hit"] += 1
+				bestiary_event.emit("hazard_trap", "seen", 1)
 				_trigger_trap(pos)
 			"treasure":
 				_loot_treasure(pos)
@@ -512,8 +557,10 @@ func _process_events(events: Array) -> void:
 				_discover_trace(String(e["id"]), pos)
 			"vault":
 				stats["vaults_opened"] += 1
+				bestiary_event.emit("hazard_vault", "slain", 1)
 				_loot_vault(pos)
 			"defused":
+				bestiary_event.emit("hazard_mine", "seen", 1)
 				_notify("Defused!", pos, C_GOOD)
 				sfx_event.emit("defuse", pos, {})
 			"exposed":
@@ -532,17 +579,19 @@ func _tick_enemies() -> void:
 				_wake_enemy(p)
 			continue
 
-		# Venom Slime maintains an active Spore Cloud on an adjacent revealed number!
+		# Venom Slime maintains an active Spore Cloud (unless player holds Antidote Vial!)
 		if c.is_slime() and c.slime_type == "venom":
-			var valid := c.spore_target.x >= 0 and board.in_bounds(c.spore_target) \
-				and board.get_cell(c.spore_target).revealed and board.get_cell(c.spore_target).adjacent > 0
-			if not valid:
-				var target := board.pick_spore_target(p)
-				if target.x >= 0:
-					c.spore_target = target
-					sfx_event.emit("venom_spore", target, {})
+			if has_relic("antidote_vial"):
+				c.spore_target = Vector2i(-1, -1)
+			else:
+				var valid := c.spore_target.x >= 0 and board.in_bounds(c.spore_target) \
+					and board.get_cell(c.spore_target).revealed and board.get_cell(c.spore_target).adjacent > 0
+				if not valid:
+					var target := board.pick_spore_target(p)
+					if target.x >= 0:
+						c.spore_target = target
+						sfx_event.emit("venom_spore", target, {})
 
-		# Symbiotic Bonded Slime regenerates 1 HP if wounded while its Tamer lives!
 		if c.is_slime() and board.has_living_bond(p) and c.enemy_hp < c.enemy_max_hp and turns % 4 == 0:
 			c.enemy_hp += 1
 			_notify("Symbiosis: +1 Slime HP!", p, C_GOOD)
@@ -562,15 +611,18 @@ func _slime_turn_action(p: Vector2i) -> void:
 	var c := board.get_cell(p)
 	match c.slime_type:
 		"gilded":
-			# Treasure Rush expired — Mimic tunnels away with its hoard!
 			_notify("Gilded Mimic escaped!", p, C_GOLD)
 			sfx_event.emit("mimic_flee", p, {})
 			board.kill_enemy(p, [])
 		"frost":
 			stats["enemy_damage"] += c.enemy_damage
-			var frozen := board.freeze_nearby_tiles(p, 2)
-			sfx_event.emit("frost_freeze", p, {"frozen": frozen})
-			_notify("Permafrost! Froze %d tiles!" % frozen.size() if not frozen.is_empty() else "Frost Slime strikes!", p, C_INFO)
+			if has_relic("frostbite_charm"):
+				relic_triggered.emit("frostbite_charm")
+				_notify("Frostbite Charm: Permafrost resisted!", p, C_INFO)
+			else:
+				var frozen := board.freeze_nearby_tiles(p, 2)
+				sfx_event.emit("frost_freeze", p, {"frozen": frozen})
+				_notify("Permafrost! Froze %d tiles!" % frozen.size() if not frozen.is_empty() else "Frost Slime strikes!", p, C_INFO)
 			_damage(c.enemy_damage, p)
 		"cinder":
 			stats["enemy_damage"] += c.enemy_damage
@@ -579,9 +631,10 @@ func _slime_turn_action(p: Vector2i) -> void:
 			_damage(c.enemy_damage, p)
 		"venom":
 			stats["enemy_damage"] += c.enemy_damage
-			var target := board.pick_spore_target(p)
-			if target.x >= 0:
-				c.spore_target = target
+			if not has_relic("antidote_vial"):
+				var target := board.pick_spore_target(p)
+				if target.x >= 0:
+					c.spore_target = target
 			sfx_event.emit("venom_spore", p, {})
 			_notify("Venom Slime spits!", p, C_ARCANE)
 			_damage(c.enemy_damage, p)
@@ -618,7 +671,7 @@ func _wake_enemy(p: Vector2i) -> void:
 		else:
 			_notify("%s wakes up!" % sname, p, scol)
 		sfx_event.emit("slime_wake", p, {})
-		if c.slime_type == "venom":
+		if c.slime_type == "venom" and not has_relic("antidote_vial"):
 			var target := board.pick_spore_target(p)
 			if target.x >= 0:
 				c.spore_target = target
@@ -633,11 +686,15 @@ func _wake_enemy(p: Vector2i) -> void:
 func _goblin_raid(p: Vector2i) -> void:
 	var c := board.get_cell(p)
 	var steal_amt := 6 if c.goblin_role == "exile" else 8
+	if has_relic("goblin_snare"):
+		steal_amt = maxi(1, steal_amt / 2)
+		relic_triggered.emit("goblin_snare")
 	if gold > 0:
 		var taken := mini(gold, steal_amt)
 		gold -= taken
 		c.stolen_gold += taken
 		stats["gold_stolen"] += taken
+		bestiary_event.emit("goblin_" + c.goblin_role, "stolen", taken)
 		_notify("Goblin stole -%dg!" % taken, p, C_GOLD)
 		sfx_event.emit("goblin_steal", p, {"amount": taken})
 	else:
@@ -687,23 +744,31 @@ func _attack_enemy(p: Vector2i, events: Array) -> void:
 	if not c.enemy_awake:
 		_wake_enemy(p)
 
-	# Symbiotic Slime Shield: Tamer ignores direct melee while Bonded Slime lives!
+	# Symbiotic Slime Shield: Tamer ignores direct melee unless player wields Warhammer!
 	if c.is_goblin() and c.goblin_role == "tamer" and board.has_living_bond(p):
-		_notify("Slime Shield blocked! Corner the Slime!", p, C_BAD)
-		sfx_event.emit("shield_block", p, {})
-		_damage(1, c.bond_pos)
-		return
+		if has_relic("warhammer"):
+			relic_triggered.emit("warhammer")
+			_notify("Warhammer smashed Slime Shield!", p, C_GOLD)
+		else:
+			_notify("Slime Shield blocked! Corner the Slime!", p, C_BAD)
+			sfx_event.emit("shield_block", p, {})
+			_damage(1, c.bond_pos)
+			return
 
-	# Bone Slime Visor Shell: first melee hit cracks armor for 0 dmg!
+	# Bone Slime Visor Shell: Warhammer smashes armor AND deals damage in the same swing!
 	if c.is_slime() and c.armor_intact:
 		c.armor_intact = false
 		sfx_event.emit("bone_crack", p, {})
-		if board.all_safe_neighbors_open(p):
-			_notify("Visor shattered! Exposed!", p, C_GOOD)
+		if has_relic("warhammer"):
+			relic_triggered.emit("warhammer")
+			_notify("Warhammer crushed visor!", p, C_GOLD)
 		else:
-			_notify("Visor shattered! It bashes back!", p, C_INFO)
-			_damage(1, p)
-		return
+			if board.all_safe_neighbors_open(p):
+				_notify("Visor shattered! Exposed!", p, C_GOOD)
+			else:
+				_notify("Visor shattered! It bashes back!", p, C_INFO)
+				_damage(1, p)
+			return
 
 	var dmg := (2 if has_relic("sharp_sword") else 1) + active_bonus_dmg
 	if has_relic("sharp_sword"):
@@ -711,7 +776,7 @@ func _attack_enemy(p: Vector2i, events: Array) -> void:
 	c.enemy_hp -= dmg
 	if c.enemy_hp <= 0:
 		_notify("Slain!", p, C_GOOD)
-		_slay(p, events, true)
+		_slay(p, events, true, false)
 	else:
 		if c.is_goblin():
 			var mates := board.living_packmates(p)
@@ -721,6 +786,7 @@ func _attack_enemy(p: Vector2i, events: Array) -> void:
 					gold -= swiped
 					c.stolen_gold += swiped
 					stats["gold_stolen"] += swiped
+					bestiary_event.emit("goblin_" + c.goblin_role, "stolen", swiped)
 				_notify("Pack ambush! -%dg & -1 HP" % swiped, p, C_BAD)
 				sfx_event.emit("goblin_steal", p, {})
 				_damage(1, p)
@@ -737,13 +803,19 @@ func _attack_enemy(p: Vector2i, events: Array) -> void:
 			_damage(1, p)
 
 
-func _slay(p: Vector2i, events: Array, melee_kill: bool = false) -> void:
+func _slay(p: Vector2i, events: Array, melee_kill: bool = false, was_cornered: bool = false) -> void:
 	var c := board.get_cell(p)
 	var was_goblin := c.is_goblin()
-	var was_tamer := was_goblin and c.goblin_role == "tamer"
+	var g_role := c.goblin_role
+	var was_tamer := was_goblin and g_role == "tamer"
 	var stype := c.slime_type
 	var recovered := c.stolen_gold
 	var partner_pos := c.bond_pos
+
+	var entry_id := ("goblin_" + g_role) if was_goblin else ("slime_" + stype)
+	bestiary_event.emit(entry_id, "slain", 1)
+	if was_cornered:
+		bestiary_event.emit(entry_id, "cornered", 1)
 
 	board.kill_enemy(p, events)
 	stats["enemies_slain"] += 1
@@ -757,7 +829,10 @@ func _slay(p: Vector2i, events: Array, melee_kill: bool = false) -> void:
 				partner.enemy_timer += 4
 				_notify("Tether broken! Slime stunned +4t", partner_pos, C_INFO)
 		var mult := _gold_mult()
-		var bounty := rng.randi_range(6, 10) * mult
+		var snare_bonus := 12 if has_relic("goblin_snare") else 0
+		if snare_bonus > 0:
+			relic_triggered.emit("goblin_snare")
+		var bounty := (rng.randi_range(6, 10) + snare_bonus) * mult
 		var total_drop := recovered + bounty
 		gold += total_drop
 		stats["gold_earned"] += bounty
@@ -769,7 +844,6 @@ func _slay(p: Vector2i, events: Array, melee_kill: bool = false) -> void:
 		if mult > 1:
 			relic_triggered.emit("greed_idol")
 	else:
-		# Cinder Slime Volatile Core explodes if melee-slain (cornering avoids burn!)
 		if stype == "cinder" and melee_kill:
 			sfx_event.emit("cinder_burst", p, {})
 			_notify("Volatile Core! -1 burn HP", p, C_BAD)
@@ -779,7 +853,6 @@ func _slay(p: Vector2i, events: Array, melee_kill: bool = false) -> void:
 
 		var mult := _gold_mult()
 		if stype == "gilded":
-			# Huge Gilded Mimic Jackpot!
 			var jackpot := 25 * mult
 			gold += jackpot
 			keys += 1
@@ -802,6 +875,9 @@ func _slay(p: Vector2i, events: Array, melee_kill: bool = false) -> void:
 				_notify("+%dg" % g, p, C_GOLD)
 		if mult > 1:
 			relic_triggered.emit("greed_idol")
+		if stype == "venom" and has_relic("antidote_vial"):
+			relic_triggered.emit("antidote_vial")
+			_heal(1, "Antidote Vial", p)
 		if has_relic("vampire_fang"):
 			relic_triggered.emit("vampire_fang")
 			_heal(1, "Vampire Fang", p)
@@ -854,6 +930,13 @@ func _discover_trace(trace_id: String, pos: Vector2i) -> void:
 	var t: Dictionary = Lore.TRACES[trace_id]
 	var col := Lore.color_of_faction(String(t["faction"]))
 	_notify("Lore Trace!", pos, col)
+	if has_relic("lantern_echoes"):
+		relic_triggered.emit("lantern_echoes")
+		var bonus := 10 * _gold_mult()
+		gold += bonus
+		stats["gold_earned"] += bonus
+		_notify("Lantern of Echoes: +%dg!" % bonus, pos, C_GOLD)
+		sfx_event.emit("coin", pos, {"amount": bonus})
 	sfx_event.emit("trace_found", pos, {"id": trace_id})
 	trace_discovered.emit(trace_id, pos)
 
@@ -934,6 +1017,14 @@ func _ensure_generated(p: Vector2i, events: Array) -> void:
 		active_scout_mines = 0
 	if expose_count > 0:
 		board.expose_random_mines(expose_count, events)
+	if has_relic("lantern_echoes"):
+		# Reveal 1 random Lore Trace tile right away!
+		for q in board.all_positions():
+			var qc := board.get_cell(q)
+			if qc.trace_id != "" and not qc.revealed and qc.is_clearable():
+				board.reveal(q, events)
+				relic_triggered.emit("lantern_echoes")
+				break
 
 
 func _add_gold(amount: int, source: String) -> void:
@@ -944,6 +1035,12 @@ func _add_gold(amount: int, source: String) -> void:
 
 func _damage(amount: int, pos: Vector2i) -> void:
 	if state != State.PLAYING:
+		return
+	if aegis_barrier:
+		aegis_barrier = false
+		relic_triggered.emit("aegis_buckler")
+		_notify("Aegis Barrier blocked the blow!", pos, C_GOLD)
+		sfx_event.emit("shield_block", pos, {})
 		return
 	hp -= amount
 	floor_damage_taken += amount

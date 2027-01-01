@@ -1,8 +1,6 @@
 class_name Relics
 extends RefCounted
-## Static relic & shop supply database.
-## "active" relics have per-floor charges; "consumable" entries are one-shot
-## reward picks; SUPPLIES are items sold in the between-floor Merchant Shop.
+## Static relic & shop supply database (21 Relics + 6 Supplies!).
 
 const DEFS := {
 	"heart_locket": {
@@ -31,11 +29,11 @@ const DEFS := {
 	},
 	"thick_skin": {
 		"name": "Thick Skin", "color": "b59268", "cost": 28, "rarity": "Common",
-		"desc": "Slimes take 5 more turns between attacks.",
+		"desc": "Slimes take 5 more turns (and goblins 4 more) between actions.",
 	},
 	"greed_idol": {
 		"name": "Greed Idol", "color": "ffd166", "cost": 38, "rarity": "Uncommon",
-		"desc": "Treasure, slimes, floor clears & flawless bonuses give double gold.",
+		"desc": "Treasure, enemies, floor clears & flawless bonuses give double gold.",
 	},
 	"healing_herb": {
 		"name": "Healing Herb", "color": "4cd97b", "cost": 42, "rarity": "Rare",
@@ -47,7 +45,7 @@ const DEFS := {
 	},
 	"sharp_sword": {
 		"name": "Sharp Sword", "color": "c9d6ff", "cost": 32, "rarity": "Common",
-		"desc": "Your attacks deal 2 damage to slimes.",
+		"desc": "Your attacks deal 2 damage to enemies.",
 	},
 	"merchant_ledger": {
 		"name": "Merchant Ledger", "color": "f4a261", "cost": 34, "rarity": "Uncommon",
@@ -55,7 +53,27 @@ const DEFS := {
 	},
 	"golden_chalice": {
 		"name": "Golden Chalice", "color": "ffda55", "cost": 40, "rarity": "Rare",
-		"desc": "Earn +1g interest per 4g held (up to +20g cap instead of +10g).",
+		"desc": "Earn +1g interest per 4g held (up to +15g cap instead of +8g).",
+	},
+	"goblin_snare": {
+		"name": "Goblin Snare", "color": "9ee06e", "cost": 34, "rarity": "Uncommon",
+		"desc": "Goblins steal 50% less gold, and slaying a goblin grants +12g bonus bounty.",
+	},
+	"frostbite_charm": {
+		"name": "Frostbite Charm", "color": "7fd6ff", "cost": 32, "rarity": "Uncommon",
+		"desc": "Immune to Frost Slime Permafrost refreezing; Frost Slimes start +3t slower.",
+	},
+	"antidote_vial": {
+		"name": "Antidote Vial", "color": "66f092", "cost": 28, "rarity": "Common",
+		"desc": "Venom Spore Clouds never hide numbers, and slaying a Venom Slime heals 1 HP.",
+	},
+	"warhammer": {
+		"name": "Warhammer", "color": "d4ddf0", "cost": 44, "rarity": "Rare",
+		"desc": "Melee attacks smash through Bone Slime visors AND Goblin Slime Shields!",
+	},
+	"lantern_echoes": {
+		"name": "Lantern of Echoes", "color": "c78cff", "cost": 30, "rarity": "Uncommon",
+		"desc": "Gain +10g whenever you uncover a Lore Trace; reveals 1 safe tile on first click.",
 	},
 	"scanner": {
 		"name": "Scanner Orb", "color": "38b6ff", "active": true, "charges": 1, "cost": 44, "rarity": "Rare",
@@ -65,13 +83,17 @@ const DEFS := {
 		"name": "Defuser Kit", "color": "4fd6d6", "active": true, "charges": 2, "cost": 40, "rarity": "Uncommon",
 		"desc": "ACTIVE, 2/floor: probe a tile. A mine or trap there is defused safely.",
 	},
+	"aegis_buckler": {
+		"name": "Aegis Buckler", "color": "f5c542", "active": true, "self_cast": true, "charges": 1, "cost": 42, "rarity": "Rare",
+		"desc": "ACTIVE, 1/floor: raise a Barrier that blocks the next damage from ANY source.",
+	},
 	"bandage": {
 		"name": "Bandage", "color": "6ad38a", "consumable": true, "cost": 18, "rarity": "Instant",
 		"desc": "Heal 2 HP right now.",
 	},
 	"gold_pouch": {
 		"name": "Gold Pouch", "color": "ffd166", "consumable": true, "cost": 0, "rarity": "Instant",
-		"desc": "Gain 30 gold right now.",
+		"desc": "Gain 25 gold right now.",
 	},
 }
 
@@ -94,7 +116,7 @@ const SUPPLIES := {
 	},
 	"whetstone": {
 		"name": "Runed Whetstone", "color": "c9d6ff", "cost": 16,
-		"desc": "+1 attack damage against slimes on the next floor.",
+		"desc": "+1 attack damage against enemies on the next floor.",
 	},
 	"arcane_battery": {
 		"name": "Arcane Crystal", "color": "a675f5", "cost": 20,
@@ -105,6 +127,10 @@ const SUPPLIES := {
 
 static func is_active(id: String) -> bool:
 	return DEFS.has(id) and DEFS[id].get("active", false)
+
+
+static func is_self_cast(id: String) -> bool:
+	return DEFS.has(id) and DEFS[id].get("self_cast", false)
 
 
 static func is_consumable(id: String) -> bool:

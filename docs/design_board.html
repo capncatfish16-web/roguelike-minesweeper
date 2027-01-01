@@ -44,23 +44,68 @@
       </div>
       <div class="flex items-center gap-2 shrink-0 text-xs">
         <div class="px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-center">
-          <div class="font-bold text-base" id="keep-count">6 / 6</div>
-          <div class="text-[var(--muted-foreground)]">Slimes Shortlisted</div>
+          <div class="font-bold text-base text-[var(--success)]" id="keep-count">6 / 6</div>
+          <div class="text-[var(--muted-foreground)]">Slimes Approved</div>
+        </div>
+        <div class="px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--warning)] text-center">
+          <div class="font-bold text-base text-[var(--warning)]" id="mech-count">2 Votes</div>
+          <div class="text-[var(--muted-foreground)]">Pending Approval</div>
         </div>
       </div>
     </header>
 
     <!-- Tabs -->
     <nav class="flex gap-2 overflow-x-auto pb-1 whitespace-nowrap" role="tablist">
-      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="storyboard" data-active="true">1. Storyboard &amp; Cutscene</button>
-      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="slimes">2. Slime Proposals (Vote)</button>
+      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="mechanics" data-active="true">★ 6. Mechanics Lab (Vote!)</button>
+      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="storyboard">1. Storyboard &amp; Cutscene</button>
+      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="slimes">2. Slimes (6/6 Live)</button>
       <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="goblins">3. Goblins &amp; Symbiosis</button>
       <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="floors">4. 8 Floors &amp; Economy</button>
       <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="lore">5. Dungeon Traces &amp; Lore</button>
     </nav>
 
+    <!-- TAB 6: MECHANICS LAB (PENDING USER APPROVAL) -->
+    <section id="panel-mechanics" class="space-y-5">
+      <div class="bg-[var(--card)] border border-[var(--warning)] rounded-xl p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">AWAITING APPROVAL • NOT YET IN GAME</span>
+            <h2 class="text-xl font-bold mt-0.5">Proposal A — Flag Discipline &amp; Anti-Overreliance</h2>
+            <p class="text-sm text-[var(--muted-foreground)]">
+              Unlimited flags let players mark every mine and skip mental tracking. Pick your favorite rule (or combine two!) to make flagging a tactical decision.
+            </p>
+          </div>
+          <div class="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] shrink-0">
+            Selected: <span id="flag-pick-summary" class="font-bold text-[var(--primary)]">A1 (Recommended)</span>
+          </div>
+        </div>
+        <div id="flag-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--warning)] rounded-xl p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">AWAITING APPROVAL • NOT YET IN GAME</span>
+            <h2 class="text-xl font-bold mt-0.5">Proposal B — Anti-Ignore Goblin Escalation &amp; Late Gold Sinks (Floors 5–8)</h2>
+            <p class="text-sm text-[var(--muted-foreground)]">
+              Past Floor 5, wide boards flood players with hundreds of gold, making Goblin raids easy to ignore. Combine escalating Goblin threats with late-floor Gold Sinks!
+            </p>
+          </div>
+          <div class="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] shrink-0">
+            Selected: <span id="goblin-pick-summary" class="font-bold text-[var(--primary)]">B1 + B2 + C1 + C2</span>
+          </div>
+        </div>
+
+        <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)] pt-1">Part 1 — Punishing Ignored Goblins</h3>
+        <div id="goblin-esc-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+
+        <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)] pt-2">Part 2 — Late-Game Gold Economy &amp; Sinks (Floors 5–8)</h3>
+        <div id="sink-grid" class="grid grid-cols-1 md:grid-cols-3 gap-3.5"></div>
+      </div>
+    </section>
+
     <!-- TAB 1: STORYBOARD -->
-    <section id="panel-storyboard" class="space-y-5">
+    <section id="panel-storyboard" class="hidden space-y-5">
       <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
@@ -312,7 +357,7 @@
   <script>
     // Tabs
     const tabBtns = document.querySelectorAll('.tab-btn');
-    const panels = ['storyboard', 'slimes', 'goblins', 'floors', 'lore'];
+    const panels = ['mechanics', 'storyboard', 'slimes', 'goblins', 'floors', 'lore'];
     tabBtns.forEach(btn => {
       btn.addEventListener('click', () => {
         const target = btn.dataset.tab;
@@ -470,6 +515,117 @@
       tr.innerHTML = r.map((c, idx) => `<td class="py-2.5 pr-3 ${idx === 1 ? 'font-semibold' : ''}">${c}</td>`).join('');
       ft.appendChild(tr);
     });
+
+    // TAB 6: MECHANICS LAB (Interactive voting for Flag Discipline & Goblin Escalation + Gold Sinks)
+    const flagOptions = [
+      {
+        id: 'A1', badge: 'RECOMMENDED', name: 'Flag Quiver Cap (~75% of Mines)',
+        tag: 'Hard Limit + Reclaimable',
+        desc: 'Carry a finite iron-flag quiver per floor (e.g. 8 flags for 10 mines, scaling with depth). You MUST memorize the remaining 2–3 mines instead of flagging every tile blindly. Reclaim flags anytime, or buy a +2 Flag Belt relic in the Shop!'
+      },
+      {
+        id: 'A2', badge: 'PUNISHMENT', name: 'Cursed False-Flag Tax',
+        tag: 'Unlimited Flags, Real Cost',
+        desc: 'Unlimited flags stay allowed, but every wrong flag sitting on a safe tile when an enemy wakes or a floor ends drains −10g (or accelerates awake enemy timers by −1t). Removing a placed flag also ticks 1 turn ("hesitation").'
+      },
+      {
+        id: 'A3', badge: 'HYBRID', name: 'Flag Fatigue (Soft Cap + Turn Cost)',
+        tag: 'Free Up To 5, Then Ticks Timers',
+        desc: 'Your first 5 flags per floor are completely free. Every flag hammered in past 5 ticks all awake Slime & Goblin timers down by −1 turn — letting you over-flag in emergencies at real tempo cost.'
+      },
+      {
+        id: 'A4', badge: 'MEMORY', name: 'Fading Chalk Marks',
+        tag: 'Decay After 6 Turns',
+        desc: 'Instead of permanent iron flags, marks fade into faint ghosts after 6 turns unless re-staked. Forces true spatial memorization on larger late-floor boards!'
+      }
+    ];
+    const goblinEscOptions = [
+      {
+        id: 'B1', badge: 'RECOMMENDED', name: 'Escalating Heist + Relic Pilfer',
+        tag: '6g → 12g → 24g → Steals a Relic!',
+        desc: 'Every uncontested raid by the same Goblin doubles its haul (6g → 12g → 24g, or 10g → 20g → 40g for packs). On its 3rd ignored raid, it pilfers one of your owned Relics into its sack — kill it to recover your gear!'
+      },
+      {
+        id: 'B2', badge: 'RECOMMENDED', name: 'Tunnel Escape (Permanent Loss)',
+        tag: 'Flees Forever After 3 Raids',
+        desc: 'No more letting Goblins steal all floor and refunding 100% at the end. After 3 ignored raids, the Goblin laughs and burrows away PERMANENTLY with every coin (and pilfered relic) in its sack!'
+      },
+      {
+        id: 'B3', badge: 'SYNERGY', name: 'Greed Bribe (Slime Frenzy)',
+        tag: 'Accelerates Nearby Slimes',
+        desc: 'Each uncontested Goblin raid tosses gold dust to nearby monsters, waking sleepers and cutting all awake Slime timers by −2 turns. Ignoring Goblins gets you crushed by Cinder & Bone Slimes!'
+      },
+      {
+        id: 'B4', badge: 'SCALING', name: 'Percentage Cut (15% → 25% → 35%)',
+        tag: 'Scales With Hoarded Purse',
+        desc: 'Instead of flat 6g (tiny on Floor 7), Goblins steal max(6g, 15% of current gold), escalating to 25% and 35% on repeat raids so hoarding gold makes you a prime heist target.'
+      }
+    ];
+    const sinkOptions = [
+      {
+        id: 'C1', badge: 'RECOMMENDED', name: 'Tighter Floor 5–8 Tile Gold',
+        tag: 'Cap ~45–75g / Floor',
+        desc: 'Taper coin drop rates on huge 13×12–16×14 boards so Floors 5–8 no longer flood you with 120–160g passively. Every coin matters again!'
+      },
+      {
+        id: 'C2', badge: 'RECOMMENDED', name: 'Shop Relic Anvil (+1 Upgrades)',
+        tag: '55g–90g Late Gold Sink',
+        desc: 'Spend saved gold at the Merchant Anvil to forge owned relics into Masterwork +1 editions (e.g. Sharp Sword +1 = 3 dmg, Aegis +1 = 2 charges, Bomb Suit +1 = 2 blocks).'
+      },
+      {
+        id: 'C3', badge: 'HIGH-ROLLER', name: 'Black Market Legendary Shelf',
+        tag: '85g–130g Mythic Relics',
+        desc: 'Floors 5–8 Shops unlock a 3rd glowing Legendary Relic pedestal (Eclipse Crown, Wyrmfang Blade, Sovereign Hourglass) worth saving big gold for!'
+      }
+    ];
+
+    const pickedFlags = new Set(['A1']);
+    const pickedGoblins = new Set(['B1', 'B2', 'C1', 'C2']);
+
+    function renderChoiceGrid(containerId, items, pickSet, summaryElId, isFlag) {
+      const el = document.getElementById(containerId);
+      el.innerHTML = '';
+      items.forEach(opt => {
+        const active = pickSet.has(opt.id);
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `text-left p-4 rounded-xl border transition cursor-pointer space-y-2 ${active ? 'border-[var(--success)] bg-[var(--background)]' : 'border-[var(--border)] bg-[var(--background)]/60 opacity-80'}`;
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-[var(--card)] border border-[var(--border)]">${opt.id}</span>
+                <span class="text-[11px] font-bold uppercase tracking-wider ${opt.badge === 'RECOMMENDED' ? 'text-[var(--success)]' : 'text-[var(--muted-foreground)]'}">${opt.badge}</span>
+              </div>
+              <h4 class="font-bold text-sm mt-1.5">${opt.name}</h4>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-semibold border ${active ? 'border-[var(--success)] text-[var(--success)]' : 'border-[var(--border)] text-[var(--muted-foreground)]'} shrink-0">
+              ${active ? '✓ PICK' : '+ ADD'}
+            </span>
+          </div>
+          <div class="text-xs font-semibold text-[var(--primary)]">${opt.tag}</div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${opt.desc}</p>
+        `;
+        card.addEventListener('click', () => {
+          if (active && pickSet.size > 1) pickSet.delete(opt.id);
+          else if (active) pickSet.delete(opt.id);
+          else pickSet.add(opt.id);
+          renderAllMech();
+        });
+        el.appendChild(card);
+      });
+      if (summaryElId) {
+        const arr = Array.from(pickSet);
+        document.getElementById(summaryElId).textContent = arr.length ? arr.join(' + ') : 'None selected';
+      }
+    }
+
+    function renderAllMech() {
+      renderChoiceGrid('flag-grid', flagOptions, pickedFlags, 'flag-pick-summary', true);
+      renderChoiceGrid('goblin-esc-grid', goblinEscOptions, pickedGoblins, 'goblin-pick-summary', false);
+      renderChoiceGrid('sink-grid', sinkOptions, pickedGoblins, 'goblin-pick-summary', false);
+    }
+    renderAllMech();
   </script>
 </body>
 </html>

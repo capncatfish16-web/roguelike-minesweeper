@@ -1,7 +1,7 @@
 class_name AudioManager
 extends Node
-## Manages Zelda-inspired looping BGM crossfades (dungeon, shop, cutscene)
-## and Balatro-style pitch-escalating crunchy SFX.
+## Manages 8 unique per-floor Zelda-inspired OGG themes, Shop waltz, Cutscene
+## score, peaceful Journal/Bestiary solo harp theme, and pitch-escalating SFX.
 
 const AUDIO_DIR := "res://assets/audio/"
 const SFX_POOL_SIZE := 16
@@ -13,8 +13,11 @@ const DORIAN_PITCHES := [
 var music_enabled := true
 var sfx_enabled := true
 
-var _bgm_players: Dictionary = {}
+var _bgm_a: AudioStreamPlayer
+var _bgm_b: AudioStreamPlayer
+var _active_slot := 0
 var _current_bgm := ""
+var _paused_bgm := ""
 var _sfx_pool: Array[AudioStreamPlayer] = []
 var _sfx_idx := 0
 var _streams: Dictionary = {}
@@ -28,12 +31,12 @@ var _cascade_queue: Array[Dictionary] = []
 
 func _ready() -> void:
 	_load_all()
-	for k: String in ["dungeon", "shop", "cutscene"]:
-		var p := AudioStreamPlayer.new()
-		add_child(p)
-		_setup_looping_bgm(p, "bgm_" + k)
-		p.volume_db = -80.0
-		_bgm_players[k] = p
+	_bgm_a = AudioStreamPlayer.new()
+	_bgm_b = AudioStreamPlayer.new()
+	_bgm_a.volume_db = -80.0
+	_bgm_b.volume_db = -80.0
+	add_child(_bgm_a)
+	add_child(_bgm_b)
 	for i in SFX_POOL_SIZE:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -60,8 +63,23 @@ func _process(delta: float) -> void:
 
 
 func _load_all() -> void:
-	var names := [
-		"bgm_dungeon", "bgm_shop", "bgm_cutscene",
+	var bgms := [
+		"bgm_floor_1", "bgm_floor_2", "bgm_floor_3", "bgm_floor_4",
+		"bgm_floor_5", "bgm_floor_6", "bgm_floor_7", "bgm_floor_8",
+		"bgm_shop", "bgm_journal", "bgm_cutscene",
+	]
+	for b: String in bgms:
+		var ogg_p := AUDIO_DIR + b + ".ogg"
+		if ResourceLoader.exists(ogg_p):
+			var st: AudioStream = load(ogg_p)
+			if st is AudioStreamOggVorbis:
+				var ogg := st.duplicate() as AudioStreamOggVorbis
+				ogg.loop = true
+				_streams[b] = ogg
+			else:
+				_streams[b] = st
+
+	var sfxs := [
 		"sfx_tile_reveal", "sfx_cascade_pop", "sfx_flag_place", "sfx_flag_remove",
 		"sfx_coin", "sfx_treasure", "sfx_vault_open",
 		"sfx_slime_wake", "sfx_slime_hit", "sfx_slime_die",
@@ -74,51 +92,62 @@ func _load_all() -> void:
 		"sfx_relic_pop", "sfx_ui_hover", "sfx_ui_click",
 		"sfx_floor_clear", "sfx_victory", "sfx_gameover",
 	]
-	for n: String in names:
+	for n: String in sfxs:
 		var path := AUDIO_DIR + n + ".wav"
 		if ResourceLoader.exists(path):
 			_streams[n] = load(path)
 
 
-func _setup_looping_bgm(player: AudioStreamPlayer, key: String) -> void:
-	if not _streams.has(key):
-		return
-	var orig: AudioStream = _streams[key]
-	if orig is AudioStreamWAV:
-		var wav := orig.duplicate() as AudioStreamWAV
-		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		wav.loop_begin = 0
-		var bytes_per_sample := 2 if wav.format == AudioStreamWAV.FORMAT_16_BITS else 1
-		var channels := 2 if wav.stereo else 1
-		wav.loop_end = wav.data.size() / (bytes_per_sample * channels)
-		player.stream = wav
-	else:
-		player.stream = orig
+func play_floor_bgm(floor_idx: int) -> void:
+	play_bgm("floor_%d" % clampi(floor_idx + 1, 1, 8))
 
 
 func play_bgm(which: String) -> void:
-	if which == _current_bgm or not _bgm_players.has(which):
+	var key := "bgm_" + which if not which.begins_with("bgm_") else which
+	if key == "bgm_dungeon":
+		key = "bgm_floor_1"
+	if key == _current_bgm or not _streams.has(key):
 		return
-	_current_bgm = which
+	_current_bgm = key
 	if not music_enabled:
 		return
-	var target_vol := -7.5
-	var active: AudioStreamPlayer = _bgm_players[which]
-	if not active.playing and active.stream != null:
-		active.play()
+	var incoming := _bgm_a if _active_slot == 1 else _bgm_b
+	var outgoing := _bgm_b if _active_slot == 1 else _bgm_a
+	_active_slot = 0 if incoming == _bgm_a else 1
+	incoming.stream = _streams[key]
+	incoming.volume_db = -42.0
+	incoming.play()
+	var target_vol := -8.5 if key == "bgm_journal" else -7.0
 	var tw := create_tween().set_parallel(true)
-	for k in _bgm_players.keys():
-		var p: AudioStreamPlayer = _bgm_players[k]
-		tw.tween_property(p, "volume_db", target_vol if k == which else -50.0, 0.70)
+	tw.tween_property(incoming, "volume_db", target_vol, 0.70)
+	tw.tween_property(outgoing, "volume_db", -52.0, 0.65)
+	tw.chain().tween_callback(func() -> void:
+		if outgoing.volume_db <= -45.0:
+			outgoing.stop()
+	)
+
+
+## Smoothly switches to the calm Journal/Bestiary harp music while reading.
+func enter_codex_music() -> void:
+	if _current_bgm != "bgm_journal":
+		_paused_bgm = _current_bgm
+	play_bgm("journal")
+
+
+func exit_codex_music() -> void:
+	if _paused_bgm != "":
+		var restore := _paused_bgm
+		_paused_bgm = ""
+		play_bgm(restore)
 
 
 func toggle_music() -> bool:
 	music_enabled = not music_enabled
 	if not music_enabled:
-		for p: AudioStreamPlayer in _bgm_players.values():
-			p.volume_db = -80.0
+		_bgm_a.volume_db = -80.0
+		_bgm_b.volume_db = -80.0
 	else:
-		var want := _current_bgm if _current_bgm != "" else "dungeon"
+		var want := _current_bgm if _current_bgm != "" else "bgm_floor_1"
 		_current_bgm = ""
 		play_bgm(want)
 	return music_enabled
