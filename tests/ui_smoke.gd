@@ -1,6 +1,6 @@
 extends SceneTree
-## UI smoke test: boots the main scene, plays a few moves through the UI
-## code paths and optionally saves screenshots (when not run headless).
+## UI smoke test: boots the main scene, plays through title, starting relic,
+## floor 1, spoils cashout, Merchant Shop, floor 2, and game over.
 ## Run: godot --path . -s res://tests/ui_smoke.gd -- <out_dir>
 
 var main: Control
@@ -20,17 +20,17 @@ func _process(_delta: float) -> bool:
 	frame += 1
 	var run: RunController = main.run
 	match frame:
-		5:
+		6:
 			_shot("01_title")
 			run.start_run(42)
-		10:
+		12:
 			_shot("02_pick")
 			run.choose_reward(0)
-		14:
+		18:
 			var b := run.board
 			main._on_cell_pressed(Vector2i(b.width / 2, b.height / 2), MOUSE_BUTTON_LEFT)
-		16:
-			# Flag a few hidden dangers and reveal some safe tiles via the UI.
+		22:
+			# Flag a few hidden dangers and open a few safe tiles + hit 1 mine for VFX!
 			var b := run.board
 			var flagged := 0
 			var opened := 0
@@ -48,10 +48,10 @@ func _process(_delta: float) -> bool:
 				if b.get_cell(p).kind == Cell.Kind.MINE and not b.get_cell(p).revealed and not b.get_cell(p).flagged:
 					main._on_cell_pressed(p, MOUSE_BUTTON_LEFT)
 					break
-		24:
-			_shot("03_floor")
 		30:
-			# Finish the floor to see the reward screen.
+			_shot("03_floor")
+		36:
+			# Finish floor 1 to see the Spoils + Cash-Out screen.
 			var guard := 0
 			while run.state == RunController.State.PLAYING and guard < 500:
 				guard += 1
@@ -61,13 +61,18 @@ func _process(_delta: float) -> bool:
 					if not c.revealed and c.is_clearable() and not c.flagged:
 						main._on_cell_pressed(p, MOUSE_BUTTON_LEFT)
 						break
-		36:
+		44:
 			_shot("04_reward")
 			run.choose_reward(0)
-		40:
+		52:
+			# Now in the Merchant Shop! Give enough gold to show affordable & buyable state.
+			_shot("05_shop")
+			run.buy_shop_supply(0)
+			run.leave_shop()
+		58:
 			main._on_cell_pressed(Vector2i(run.board.width / 2, run.board.height / 2), MOUSE_BUTTON_LEFT)
-		44:
-			_shot("05_floor2")
+		64:
+			_shot("06_floor2")
 			run.bomb_suit_ready = false
 			for p in run.board.all_positions():
 				var c := run.board.get_cell(p)
@@ -76,8 +81,8 @@ func _process(_delta: float) -> bool:
 				if c.kind == Cell.Kind.MINE and not c.revealed:
 					c.flagged = false
 					main._on_cell_pressed(p, MOUSE_BUTTON_LEFT)
-		240:
-			_shot("06_gameover")
+		220:
+			_shot("07_gameover")
 			print("UI smoke OK, state=%d" % run.state)
 			return true
 	return false

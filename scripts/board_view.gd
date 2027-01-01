@@ -1,23 +1,31 @@
 class_name BoardView
 extends Control
-## Draws the board procedurally and turns mouse input into cell presses.
+## Renders the dungeon board using medieval pixel-art sprites, Balatro-style
+## cascade pop animations, particle bursts, screen shake, and floating text.
 
 signal cell_pressed(pos: Vector2i, button: int)
 
-const C_FRAME := Color("0f0b15")
-const C_STONE := Color("4b4360")
-const C_STONE_HI := Color("6a6084")
-const C_STONE_LO := Color("2b2539")
-const C_FLOOR := Color("231e2c")
-const C_EXPLODED := Color("7a1f2b")
-const C_DEFUSED := Color("1f4f57")
+const C_FRAME_OUTER := Color("0d0914")
+const C_FRAME_MID := Color("3b314f")
+const C_FRAME_BEVEL := Color("6a5c8a")
+const C_BRASS := Color("d9a441")
+const C_BRASS_HI := Color("fff0a6")
+const C_EXPLODED := Color("8a1e2e")
+const C_DEFUSED := Color("1d5460")
 const NUMBER_COLORS := [
-	Color.WHITE, Color("6fa8ff"), Color("6ad38a"), Color("ff6b6b"), Color("c38bff"),
-	Color("ffb347"), Color("4fd6d6"), Color("f0f0f0"), Color("a0a0a0"),
+	Color.WHITE,
+	Color("5bb8ff"), # 1 - Arcane Blue
+	Color("56e385"), # 2 - Emerald
+	Color("ff6363"), # 3 - Crimson
+	Color("c78cff"), # 4 - Amethyst
+	Color("ffb84d"), # 5 - Amber
+	Color("4be8e8"), # 6 - Cyan
+	Color("f7edf0"), # 7 - Ivory
+	Color("a6a1b5"), # 8 - Pewter
 ]
 
 var run: RunController
-## Active ability being aimed ("scanner", "defuser" or "").
+## Active ability being aimed ("scanner", "defuser", or "").
 var preview := ""
 var hover := Vector2i(-1, -1)
 
@@ -25,14 +33,54 @@ var _cell := 32.0
 var _origin := Vector2.ZERO
 var _shake := 0.0
 var _floats: Array = []
+var _particles: Array = []
+var _rings: Array = []
+## Maps Vector2i -> float progress (negative values act as stagger delay).
+var _reveal_anim: Dictionary = {}
 var _time := 0.0
 var _font: Font
+
+var _tex_stones: Array[Texture2D] = []
+var _tex_floors: Array[Texture2D] = []
+var _tex_mine: Texture2D
+var _tex_trap: Texture2D
+var _tex_flag: Texture2D
+var _tex_vault: Texture2D
+var _tex_slime_sleep: Texture2D
+var _tex_slime_awake: Texture2D
+var _tex_slime_angry: Texture2D
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_font = ThemeDB.fallback_font
+	_load_sprites()
 
+
+func _load_sprites() -> void:
+	for i in 4:
+		var sp := "res://assets/sprites/tile_stone_%d.png" % i
+		var fp := "res://assets/sprites/tile_floor_%d.png" % i
+		if ResourceLoader.exists(sp):
+			_tex_stones.append(load(sp))
+		if ResourceLoader.exists(fp):
+			_tex_floors.append(load(fp))
+	_tex_mine = _load_tex("mine.png")
+	_tex_trap = _load_tex("trap.png")
+	_tex_flag = _load_tex("flag.png")
+	_tex_vault = _load_tex("vault.png")
+	_tex_slime_sleep = _load_tex("slime_sleep.png")
+	_tex_slime_awake = _load_tex("slime_awake.png")
+	_tex_slime_angry = _load_tex("slime_angry.png")
+
+
+func _load_tex(filename: String) -> Texture2D:
+	var p := "res://assets/sprites/" + filename
+	return load(p) if ResourceLoader.exists(p) else null
+
+
+# --- Effects API -------------------------------------------------------------
 
 func shake(amount: float) -> void:
 	_shake = maxf(_shake, amount)
@@ -40,23 +88,128 @@ func shake(amount: float) -> void:
 
 func clear_effects() -> void:
 	_floats.clear()
+	_particles.clear()
+	_rings.clear()
+	_reveal_anim.clear()
 	_shake = 0.0
 
 
 func add_float(text: String, p: Vector2i, color: Color) -> void:
 	var stack := 0
 	for f: Dictionary in _floats:
-		if f["pos"] == p and float(f["t"]) < 0.4:
+		var fp: Vector2i = f["pos"]
+		if absi(fp.x - p.x) + absi(fp.y - p.y) <= 2 and float(f["t"]) < 0.55:
 			stack += 1
 	_floats.append({"text": text, "pos": p, "color": color, "t": 0.0, "stack": stack})
 
 
+func animate_reveal(positions: Array, origin: Vector2i) -> void:
+	for raw in positions:
+		var p: Vector2i = raw
+		var dist := absi(p.x - origin.x) + absi(p.y - origin.y)
+		_reveal_anim[p] = -minf(0.18, float(dist) * 0.018)
+		if positions.size() <= 14 or dist <= 3:
+			_spawn_burst(p, 4 if positions.size() <= 6 else 2, Color("8d80b0"), 55.0, 0.35)
+
+
+func trigger_vfx(kind: String, pos: Vector2i, meta: Dictionary) -> void:
+	if run == null or run.board == null:
+		return
+	match kind:
+		"reveal":
+			animate_reveal(meta.get("positions", []), meta.get("origin", pos))
+		"flag_place":
+			_spawn_burst(pos, 6, Color("fe5f55"), 65.0, 0.35)
+		"mine":
+			_spawn_burst(pos, 22, Color("ff7b35"), 155.0, 0.65)
+			_spawn_burst(pos, 12, Color("ffd166"), 110.0, 0.50)
+			_spawn_ring(pos, Color("ff5a45"), _cell * 2.1, 0.42)
+		"trap":
+			_spawn_burst(pos, 14, Color("fe5f55"), 115.0, 0.48)
+			_spawn_ring(pos, Color("fe5f55"), _cell * 1.6, 0.38)
+		"shield_block":
+			_spawn_burst(pos, 16, Color("7fd6ff"), 120.0, 0.48)
+			_spawn_ring(pos, Color("f5c542"), _cell * 1.5, 0.36)
+		"treasure", "coin":
+			if pos.x >= 0:
+				_spawn_burst(pos, 16, Color("ffd166"), 120.0, 0.58)
+				_spawn_ring(pos, Color("f5c542"), _cell * 1.4, 0.36)
+		"vault_open":
+			_spawn_burst(pos, 22, Color("ffe37a"), 145.0, 0.65)
+			_spawn_ring(pos, Color("f5c542"), _cell * 1.9, 0.45)
+		"slime_hit":
+			_spawn_burst(pos, 12, Color("66eb8a"), 105.0, 0.44)
+		"slime_die":
+			_spawn_burst(pos, 20, Color("50d890"), 135.0, 0.56)
+			_spawn_burst(pos, 10, Color("ffd166"), 105.0, 0.50)
+			_spawn_ring(pos, Color("66eb8a"), _cell * 1.7, 0.40)
+		"scan":
+			_spawn_ring(pos, Color("38b6ff"), _cell * 2.5, 0.50)
+			_spawn_burst(pos, 14, Color("7fd6ff"), 110.0, 0.48)
+		"defuse", "exposed":
+			_spawn_burst(pos, 12, Color("4fd6d6"), 95.0, 0.45)
+			_spawn_ring(pos, Color("4fd6d6"), _cell * 1.3, 0.32)
+		"heal":
+			if pos.x >= 0:
+				_spawn_burst(pos, 12, Color("56e385"), 90.0, 0.52)
+
+
+func _spawn_burst(pos: Vector2i, count: int, color: Color, speed: float, life: float) -> void:
+	if pos.x < 0:
+		return
+	var center := _origin + (Vector2(pos) + Vector2(0.5, 0.5)) * _cell
+	for i in count:
+		var ang := randf() * TAU
+		var spd := randf_range(speed * 0.35, speed)
+		_particles.append({
+			"p": center + Vector2(randf_range(-5, 5), randf_range(-5, 5)),
+			"v": Vector2.from_angle(ang) * spd + Vector2(0, -35.0),
+			"col": color.lightened(randf_range(-0.12, 0.25)),
+			"size": randf_range(3.0, 6.0),
+			"t": 0.0,
+			"life": life * randf_range(0.75, 1.15),
+		})
+
+
+func _spawn_ring(pos: Vector2i, color: Color, max_r: float, life: float) -> void:
+	if pos.x < 0:
+		return
+	var center := _origin + (Vector2(pos) + Vector2(0.5, 0.5)) * _cell
+	_rings.append({"p": center, "col": color, "max_r": max_r, "t": 0.0, "life": life})
+
+
+# --- Loop & Input ------------------------------------------------------------
+
 func _process(delta: float) -> void:
 	_time += delta
-	_shake = move_toward(_shake, 0.0, delta * 40.0)
+	_shake = move_toward(_shake, 0.0, delta * 42.0)
+
 	for f: Dictionary in _floats:
 		f["t"] = float(f["t"]) + delta
-	_floats = _floats.filter(func(f: Dictionary) -> bool: return float(f["t"]) < 1.4)
+	_floats = _floats.filter(func(f: Dictionary) -> bool: return float(f["t"]) < 1.35)
+
+	for pt: Dictionary in _particles:
+		pt["t"] = float(pt["t"]) + delta
+		var v: Vector2 = pt["v"]
+		v.y += 260.0 * delta
+		pt["v"] = v
+		pt["p"] = Vector2(pt["p"]) + v * delta
+	_particles = _particles.filter(func(pt: Dictionary) -> bool: return float(pt["t"]) < float(pt["life"]))
+
+	for rg: Dictionary in _rings:
+		rg["t"] = float(rg["t"]) + delta
+	_rings = _rings.filter(func(rg: Dictionary) -> bool: return float(rg["t"]) < float(rg["life"]))
+
+	var done_keys: Array[Vector2i] = []
+	for k in _reveal_anim.keys():
+		var v: float = float(_reveal_anim[k]) + delta * 5.2
+		if v >= 1.0:
+			done_keys.append(k)
+		else:
+			_reveal_anim[k] = v
+	for k in done_keys:
+		_reveal_anim.erase(k)
+
 	queue_redraw()
 
 
@@ -78,8 +231,8 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _layout(b: Board) -> void:
-	_cell = floorf(minf((size.x - 16.0) / b.width, (size.y - 16.0) / b.height))
-	_cell = clampf(_cell, 10.0, 60.0)
+	_cell = floorf(minf((size.x - 32.0) / b.width, (size.y - 32.0) / b.height))
+	_cell = clampf(_cell, 16.0, 58.0)
 	_origin = ((size - Vector2(b.width, b.height) * _cell) * 0.5).floor()
 
 
@@ -87,6 +240,8 @@ func _cell_at(pos: Vector2) -> Vector2i:
 	var rel := (pos - _origin) / _cell
 	return Vector2i(floori(rel.x), floori(rel.y))
 
+
+# --- Rendering ---------------------------------------------------------------
 
 func _draw() -> void:
 	if run == null or run.board == null:
@@ -96,156 +251,174 @@ func _draw() -> void:
 	var off := Vector2.ZERO
 	if _shake > 0.0:
 		off = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake
-	var frame := Rect2(_origin + off - Vector2(6, 6), Vector2(b.width, b.height) * _cell + Vector2(12, 12))
-	draw_rect(frame, C_FRAME)
+
+	_draw_board_frame(b, off)
+
 	var show_all := run.state == RunController.State.GAME_OVER
 	for y in b.height:
 		for x in b.width:
 			var p := Vector2i(x, y)
 			var r := Rect2(_origin + off + Vector2(x, y) * _cell, Vector2(_cell, _cell))
 			_draw_cell(b.get_cell(p), p, r, show_all)
+
 	_draw_preview(b, off)
+	_draw_rings(off)
+	_draw_particles(off)
 	_draw_floats(off)
 
 
+func _draw_board_frame(b: Board, off: Vector2) -> void:
+	var board_size := Vector2(b.width, b.height) * _cell
+	var pos := _origin + off
+	# Drop shadow beneath the dungeon slab
+	draw_rect(Rect2(pos - Vector2(8, 6) + Vector2(0, 8), board_size + Vector2(16, 18)), Color(0, 0, 0, 0.48))
+	# Ornate chiseled stone & iron frame
+	draw_rect(Rect2(pos - Vector2(10, 10), board_size + Vector2(20, 20)), C_FRAME_OUTER)
+	draw_rect(Rect2(pos - Vector2(8, 8), board_size + Vector2(16, 16)), C_FRAME_MID)
+	draw_rect(Rect2(pos - Vector2(8, 8), board_size + Vector2(16, 16)), C_FRAME_BEVEL, false, 2.0)
+	draw_rect(Rect2(pos - Vector2(3, 3), board_size + Vector2(6, 6)), C_FRAME_OUTER)
+	# Corner brass rivets
+	var corners := [
+		pos - Vector2(5, 5),
+		pos + Vector2(board_size.x + 5, -5),
+		pos + Vector2(-5, board_size.y + 5),
+		pos + board_size + Vector2(5, 5),
+	]
+	for cp: Vector2 in corners:
+		draw_circle(cp, 3.2, C_BRASS)
+		draw_circle(cp + Vector2(-0.8, -0.8), 1.2, C_BRASS_HI)
+
+
 func _draw_cell(c: Cell, p: Vector2i, r: Rect2, show_all: bool) -> void:
-	var inner := r.grow(-1.0)
-	var center := r.get_center()
-	var s := _cell
+	var variant := (p.x * 37 + p.y * 91) & 3
 	var hovered := p == hover and run.state == RunController.State.PLAYING
+	var s := _cell
+
+	# Check staggered pop-in animation for freshly revealed cells
+	var anim_t := 1.0
+	if _reveal_anim.has(p):
+		anim_t = float(_reveal_anim[p])
+
 	if c.is_living_enemy():
-		draw_rect(inner, C_FLOOR)
-		_draw_slime(c, p, r)
-	elif c.kind == Cell.Kind.LOCKED:
-		_draw_stone(inner, hovered)
-		_draw_lock(center, s)
-	elif not c.revealed:
-		_draw_stone(inner, hovered)
+		_draw_floor_tile(r, variant)
+		_draw_slime(c, p, r, hovered)
+		return
+
+	if c.kind == Cell.Kind.LOCKED:
+		_draw_stone_tile(r, variant, hovered)
+		var inset := r.grow(-s * 0.08)
+		if hovered:
+			inset.position.y -= 2.0
+		if _tex_vault != null:
+			draw_texture_rect(_tex_vault, inset, false)
+		return
+
+	if not c.revealed or anim_t < 0.0:
+		_draw_stone_tile(r, variant, hovered)
 		if c.flagged:
-			_draw_flag(center, s)
+			var fr := r.grow(-s * 0.06)
+			if _tex_flag != null:
+				draw_texture_rect(_tex_flag, fr, false)
 			if show_all and not c.is_danger():
-				_draw_cross(center, s)
+				_draw_cross(r.get_center(), s)
 		elif show_all and c.is_danger():
-			_draw_danger(c, center, s, 0.6)
+			var dr := r.grow(-s * 0.08)
+			var tex := _tex_trap if c.kind == Cell.Kind.TRAP else _tex_mine
+			if tex != null:
+				draw_texture_rect(tex, dr, false, Color(1, 1, 1, 0.65))
+		return
+
+	# Revealed floor cell (with spring scale-pop when freshly opened!)
+	var pop_rect := r
+	if anim_t < 1.0:
+		var scale_f := 0.78 + 0.28 * sin(minf(1.0, anim_t) * PI * 0.85)
+		var sz := r.size * scale_f
+		pop_rect = Rect2(r.get_center() - sz * 0.5, sz)
+
+	if c.exploded:
+		draw_rect(pop_rect.grow(-1.0), C_EXPLODED)
+	elif c.defused:
+		draw_rect(pop_rect.grow(-1.0), C_DEFUSED)
 	else:
-		if c.exploded:
-			draw_rect(inner, C_EXPLODED)
-		elif c.defused:
-			draw_rect(inner, C_DEFUSED)
-		else:
-			draw_rect(inner, C_FLOOR)
-		if c.is_danger():
-			_draw_danger(c, center, s, 1.0)
-		elif c.adjacent > 0:
-			_draw_number(c.adjacent, r)
+		_draw_floor_tile(pop_rect, variant)
+		if hovered and c.adjacent > 0:
+			draw_rect(pop_rect.grow(-1.5), Color(1, 1, 1, 0.08))
+
+	if c.is_danger():
+		var tex := _tex_trap if c.kind == Cell.Kind.TRAP else _tex_mine
+		if tex != null:
+			draw_texture_rect(tex, pop_rect.grow(-s * 0.06), false)
+	elif c.adjacent > 0:
+		_draw_number(c.adjacent, pop_rect)
 
 
-func _draw_stone(r: Rect2, hovered: bool) -> void:
-	var bevel := maxf(2.0, _cell * 0.09)
-	draw_rect(r, C_STONE_LO)
-	draw_rect(Rect2(r.position, r.size - Vector2(bevel, bevel)), C_STONE_HI)
-	var face := Rect2(r.position + Vector2(bevel, bevel), r.size - Vector2(bevel, bevel) * 2.0)
-	draw_rect(face, C_STONE.lightened(0.15) if hovered else C_STONE)
+func _draw_stone_tile(r: Rect2, variant: int, hovered: bool) -> void:
+	var draw_r := r
+	if hovered:
+		draw_r.position.y -= 1.5
+	if not _tex_stones.is_empty():
+		var mod := Color(1.18, 1.14, 1.24, 1.0) if hovered else Color.WHITE
+		draw_texture_rect(_tex_stones[variant % _tex_stones.size()], draw_r, false, mod)
+	else:
+		draw_rect(draw_r.grow(-1.0), Color("5b5078") if hovered else Color("4b4360"))
+	if hovered:
+		draw_rect(draw_r.grow(-1.0), Color("f5c542", 0.75), false, 1.8)
+
+
+func _draw_floor_tile(r: Rect2, variant: int) -> void:
+	if not _tex_floors.is_empty():
+		draw_texture_rect(_tex_floors[variant % _tex_floors.size()], r, false)
+	else:
+		draw_rect(r.grow(-1.0), Color("231e2c"))
 
 
 func _draw_number(n: int, r: Rect2) -> void:
-	var fs := int(_cell * 0.6)
+	var fs := int(r.size.y * 0.62)
 	var col: Color = NUMBER_COLORS[clampi(n, 0, 8)]
 	var baseline := r.get_center().y + (_font.get_ascent(fs) - _font.get_descent(fs)) * 0.5
-	draw_string(_font, Vector2(r.position.x, baseline), str(n), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, col)
-
-
-func _draw_danger(c: Cell, center: Vector2, s: float, alpha: float) -> void:
-	if c.kind == Cell.Kind.TRAP:
-		_draw_trap(center, s, alpha)
-	else:
-		_draw_mine(center, s, alpha)
-
-
-func _draw_mine(c: Vector2, s: float, alpha: float) -> void:
-	var dark := Color(0.08, 0.07, 0.1, alpha)
-	for i in 8:
-		var d := Vector2.from_angle(TAU * i / 8.0)
-		draw_line(c + d * s * 0.1, c + d * s * 0.31, dark, maxf(2.0, s * 0.07))
-	draw_circle(c, s * 0.21, dark)
-	draw_circle(c + Vector2(-s * 0.07, -s * 0.07), s * 0.05, Color(1, 1, 1, 0.75 * alpha))
-
-
-func _draw_trap(c: Vector2, s: float, alpha: float) -> void:
-	var base_y := c.y + s * 0.24
-	for i in 3:
-		var x0 := c.x - s * 0.33 + i * s * 0.22
-		var tip := Vector2(x0 + s * 0.11, c.y - s * 0.26)
-		draw_colored_polygon(PackedVector2Array([Vector2(x0, base_y), Vector2(x0 + s * 0.22, base_y), tip]),
-				Color(0.78, 0.78, 0.84, alpha))
-		draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-s * 0.04, s * 0.12), tip + Vector2(s * 0.04, s * 0.12)]),
-				Color(0.85, 0.2, 0.25, alpha))
-	draw_rect(Rect2(c.x - s * 0.36, base_y, s * 0.72, s * 0.07), Color(0.42, 0.4, 0.48, alpha))
-
-
-func _draw_flag(c: Vector2, s: float) -> void:
-	var pole_x := c.x - s * 0.08
-	var pole := Color("d8d0e0")
-	draw_line(Vector2(pole_x, c.y - s * 0.28), Vector2(pole_x, c.y + s * 0.24), pole, maxf(1.5, s * 0.06))
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(pole_x, c.y - s * 0.3), Vector2(c.x + s * 0.25, c.y - s * 0.16), Vector2(pole_x, c.y - s * 0.02),
-	]), Color("ff4d5e"))
-	draw_rect(Rect2(c.x - s * 0.22, c.y + s * 0.22, s * 0.3, s * 0.07), pole)
+	var pos := Vector2(r.position.x, baseline)
+	draw_string_outline(_font, pos + Vector2(0, 1.5), str(n), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, 5, Color(0.05, 0.03, 0.08, 0.9))
+	draw_string(_font, pos, str(n), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, col)
 
 
 func _draw_cross(c: Vector2, s: float) -> void:
-	var w := maxf(2.0, s * 0.07)
-	var k := s * 0.3
-	draw_line(c + Vector2(-k, -k), c + Vector2(k, k), Color("ff3040"), w)
-	draw_line(c + Vector2(k, -k), c + Vector2(-k, k), Color("ff3040"), w)
+	var w := maxf(2.0, s * 0.08)
+	var k := s * 0.28
+	draw_line(c + Vector2(-k, -k), c + Vector2(k, k), Color("ff384c"), w)
+	draw_line(c + Vector2(k, -k), c + Vector2(-k, k), Color("ff384c"), w)
 
 
-func _draw_lock(c: Vector2, s: float) -> void:
-	var gold := Color("e3b341")
-	draw_arc(Vector2(c.x, c.y - s * 0.06), s * 0.14, PI, TAU, 16, gold.darkened(0.25), maxf(2.0, s * 0.07))
-	draw_rect(Rect2(c.x - s * 0.21, c.y - s * 0.06, s * 0.42, s * 0.32), gold)
-	var hole := Color("3a2a10")
-	draw_circle(Vector2(c.x, c.y + s * 0.06), s * 0.05, hole)
-	draw_rect(Rect2(c.x - s * 0.018, c.y + s * 0.06, s * 0.036, s * 0.11), hole)
-
-
-func _draw_slime(c: Cell, p: Vector2i, r: Rect2) -> void:
+func _draw_slime(c: Cell, p: Vector2i, r: Rect2, hovered: bool) -> void:
 	var s := _cell
-	var center := r.get_center()
-	var bob := sin(_time * 3.0 + float(p.x * 7 + p.y * 3)) * s * 0.03
-	var base_y := center.y + s * 0.3
-	var rx := s * 0.37
-	var ry := s * 0.48 + bob
-	var pts := PackedVector2Array()
-	for i in 17:
-		var a := PI + PI * i / 16.0
-		pts.append(Vector2(center.x + cos(a) * rx, base_y + sin(a) * ry))
 	var angry := c.enemy_awake and c.enemy_timer <= 2
-	var body := Color("e0903a") if angry else (Color("4fc46a") if c.enemy_awake else Color("3f9a7e"))
-	draw_colored_polygon(pts, body)
-	draw_circle(Vector2(center.x - rx * 0.45, base_y - ry * 0.7), s * 0.05, Color(1, 1, 1, 0.5))
-	var eye_y := base_y - ry * 0.5
-	for dx: float in [-0.12, 0.12]:
-		var e := Vector2(center.x + s * dx, eye_y)
-		if c.enemy_awake:
-			draw_circle(e, s * 0.065, Color.WHITE)
-			draw_circle(e + Vector2(0, s * 0.015), s * 0.032, Color("101010"))
-		else:
-			draw_line(e - Vector2(s * 0.06, 0), e + Vector2(s * 0.06, 0), Color("102018"), maxf(1.5, s * 0.04))
-	# HP pips along the top.
-	var pip := maxf(3.0, s * 0.09)
-	var gap := pip * 0.4
+	var tex := _tex_slime_angry if angry else (_tex_slime_awake if c.enemy_awake else _tex_slime_sleep)
+	# Organic squash-and-stretch breathing
+	var speed := 5.5 if angry else (3.6 if c.enemy_awake else 1.8)
+	var wave := sin(_time * speed + float(p.x * 5 + p.y * 3))
+	var sx := 1.0 + wave * (0.06 if angry else 0.04)
+	var sy := 1.0 - wave * (0.06 if angry else 0.04)
+	var draw_sz := Vector2(s * 0.92 * sx, s * 0.92 * sy)
+	var bottom := Vector2(r.get_center().x, r.end.y - s * 0.04)
+	var sr := Rect2(bottom.x - draw_sz.x * 0.5, bottom.y - draw_sz.y, draw_sz.x, draw_sz.y)
+	if hovered:
+		draw_rect(r.grow(-1.0), Color("fe5f55", 0.7), false, 2.0)
+	if tex != null:
+		draw_texture_rect(tex, sr, false)
+	# HP pips along top
+	var pip := maxf(4.0, s * 0.11)
+	var gap := pip * 0.45
 	var total := c.enemy_max_hp * pip + (c.enemy_max_hp - 1) * gap
-	var x0 := center.x - total * 0.5
+	var x0 := r.get_center().x - total * 0.5
 	for i in c.enemy_max_hp:
-		var col := Color("ff5a6a") if i < c.enemy_hp else Color("3a3344")
-		draw_rect(Rect2(x0 + i * (pip + gap), r.position.y + s * 0.06, pip, pip), col)
-	# Attack countdown (or snoring), bottom-right.
-	var fs := maxi(10, int(s * 0.3))
+		var pr := Rect2(x0 + i * (pip + gap), r.position.y + s * 0.05, pip, pip)
+		draw_rect(pr.grow(1.0), Color("120d1a"))
+		draw_rect(pr, Color("fe5f55") if i < c.enemy_hp else Color("3a3344"))
+	# Countdown badge (bottom-right)
+	var fs := maxi(11, int(s * 0.32))
 	var txt := str(c.enemy_timer) if c.enemy_awake else "z"
-	var pos := Vector2(r.position.x, r.end.y - s * 0.06)
-	var tcol := Color("ff6b6b") if angry else (Color("ffd166") if c.enemy_awake else Color("b8c4ff"))
-	draw_string_outline(_font, pos, txt, HORIZONTAL_ALIGNMENT_RIGHT, s - s * 0.08, fs, 4, Color.BLACK)
+	var pos := Vector2(r.position.x, r.end.y - s * 0.05)
+	var tcol := Color("ff5a5a") if angry else (Color("ffd166") if c.enemy_awake else Color("9ec5ff"))
+	draw_string_outline(_font, pos, txt, HORIZONTAL_ALIGNMENT_RIGHT, s - s * 0.08, fs, 5, Color("0d0914"))
 	draw_string(_font, pos, txt, HORIZONTAL_ALIGNMENT_RIGHT, s - s * 0.08, fs, tcol)
 
 
@@ -253,22 +426,42 @@ func _draw_preview(b: Board, off: Vector2) -> void:
 	if preview == "" or not b.in_bounds(hover) or run.state != RunController.State.PLAYING:
 		return
 	var radius := 1 if preview == "scanner" else 0
-	var col := Color("7fd6ff")
+	var col := Color("38b6ff") if preview == "scanner" else Color("4fd6d6")
 	var tl := Vector2(hover - Vector2i(radius, radius))
 	var rect := Rect2(_origin + off + tl * _cell, Vector2.ONE * _cell * (radius * 2 + 1))
-	draw_rect(rect, Color(col, 0.18))
-	draw_rect(rect, col, false, 2.0)
+	var pulse := 0.16 + 0.08 * sin(_time * 6.0)
+	draw_rect(rect, Color(col, pulse))
+	draw_rect(rect, col, false, 2.5)
+
+
+func _draw_rings(off: Vector2) -> void:
+	for rg: Dictionary in _rings:
+		var prog := float(rg["t"]) / float(rg["life"])
+		var rad := lerpf(_cell * 0.25, float(rg["max_r"]), 1.0 - pow(1.0 - prog, 2.0))
+		var col: Color = rg["col"]
+		col.a = (1.0 - prog) * 0.85
+		draw_arc(Vector2(rg["p"]) + off, rad, 0.0, TAU, 28, col, maxf(1.5, 4.0 * (1.0 - prog)))
+
+
+func _draw_particles(off: Vector2) -> void:
+	for pt: Dictionary in _particles:
+		var prog := float(pt["t"]) / float(pt["life"])
+		var col: Color = pt["col"]
+		col.a = clampf(1.0 - prog, 0.0, 1.0)
+		var sz := float(pt["size"]) * (1.0 - prog * 0.45)
+		var pos := Vector2(pt["p"]) + off
+		draw_rect(Rect2(pos - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), col)
 
 
 func _draw_floats(off: Vector2) -> void:
-	var fs := int(clampf(_cell * 0.45, 14.0, 22.0))
+	var fs := int(clampf(_cell * 0.44, 15.0, 22.0))
 	for f: Dictionary in _floats:
-		var t: float = f["t"]
+		var t: float = float(f["t"])
 		var p: Vector2i = f["pos"]
 		var center := _origin + off + (Vector2(p) + Vector2(0.5, 0.5)) * _cell
-		var pos := center + Vector2(-120.0, -_cell * 0.25 - t * 38.0 - float(f["stack"]) * fs)
+		var pos := center + Vector2(-130.0, -_cell * 0.30 - t * 42.0 - float(f["stack"]) * fs)
 		var col: Color = f["color"]
-		col.a = clampf(1.7 - t * 1.4, 0.0, 1.0)
+		col.a = clampf(1.65 - t * 1.35, 0.0, 1.0)
 		var text: String = f["text"]
-		draw_string_outline(_font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, 240.0, fs, 5, Color(0, 0, 0, col.a))
-		draw_string(_font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, 240.0, fs, col)
+		draw_string_outline(_font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, 260.0, fs, 5, Color(0.05, 0.03, 0.08, col.a))
+		draw_string(_font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, 260.0, fs, col)

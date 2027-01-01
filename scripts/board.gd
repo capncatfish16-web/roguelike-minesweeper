@@ -18,6 +18,8 @@ var height := 0
 var cells: Array[Cell] = []
 var generated := false
 var rng: RandomNumberGenerator
+## Safe tiles revealed during the latest action (for cascade juice & SFX).
+var last_revealed: Array[Vector2i] = []
 
 var _mine_count := 0
 var _trap_count := 0
@@ -312,6 +314,7 @@ func _flood(start: Vector2i, events: Array) -> void:
 			continue
 		if not c.revealed:
 			c.revealed = true
+			last_revealed.append(p)
 			if c.kind == Cell.Kind.TREASURE:
 				c.kind = Cell.Kind.EMPTY
 				events.append({"type": "treasure", "pos": p})

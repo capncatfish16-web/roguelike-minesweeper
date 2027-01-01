@@ -1,0 +1,223 @@
+class_name AudioManager
+extends Node
+## Manages Zelda-inspired looping BGM crossfades and pitch-escalating crunchy SFX.
+
+const AUDIO_DIR := "res://assets/audio/"
+const SFX_POOL_SIZE := 14
+
+## Pitch ratios along a D Dorian / pentatonic run for Balatro-style escalation.
+const DORIAN_PITCHES := [
+	1.000, 1.122, 1.189, 1.335, 1.498, 1.682, 1.782, 2.000, 2.245, 2.378, 2.670,
+]
+
+var music_enabled := true
+var sfx_enabled := true
+
+var _bgm_dungeon: AudioStreamPlayer
+var _bgm_shop: AudioStreamPlayer
+var _current_bgm := ""
+var _sfx_pool: Array[AudioStreamPlayer] = []
+var _sfx_idx := 0
+var _streams: Dictionary = {}
+
+var _reveal_streak := 0
+var _reveal_cooldown := 0.0
+var _relic_streak := 0
+var _relic_cooldown := 0.0
+var _cascade_queue: Array[Dictionary] = []
+
+
+func _ready() -> void:
+	_load_all()
+	_bgm_dungeon = AudioStreamPlayer.new()
+	_bgm_shop = AudioStreamPlayer.new()
+	add_child(_bgm_dungeon)
+	add_child(_bgm_shop)
+	_setup_looping_bgm(_bgm_dungeon, "bgm_dungeon")
+	_setup_looping_bgm(_bgm_shop, "bgm_shop")
+	_bgm_dungeon.volume_db = -80.0
+	_bgm_shop.volume_db = -80.0
+	for i in SFX_POOL_SIZE:
+		var p := AudioStreamPlayer.new()
+		add_child(p)
+		_sfx_pool.append(p)
+
+
+func _process(delta: float) -> void:
+	if _reveal_cooldown > 0.0:
+		_reveal_cooldown -= delta
+		if _reveal_cooldown <= 0.0:
+			_reveal_streak = 0
+	if _relic_cooldown > 0.0:
+		_relic_cooldown -= delta
+		if _relic_cooldown <= 0.0:
+			_relic_streak = 0
+	var i := _cascade_queue.size() - 1
+	while i >= 0:
+		var item := _cascade_queue[i]
+		item["delay"] = float(item["delay"]) - delta
+		if float(item["delay"]) <= 0.0:
+			play_sfx(String(item["name"]), float(item["pitch"]), float(item["vol"]))
+			_cascade_queue.remove_at(i)
+		i -= 1
+
+
+func _load_all() -> void:
+	var names := [
+		"bgm_dungeon", "bgm_shop",
+		"sfx_tile_reveal", "sfx_cascade_pop", "sfx_flag_place", "sfx_flag_remove",
+		"sfx_coin", "sfx_treasure", "sfx_vault_open",
+		"sfx_slime_wake", "sfx_slime_hit", "sfx_slime_die",
+		"sfx_mine_boom", "sfx_trap_alarm", "sfx_shield_block",
+		"sfx_heal", "sfx_scan", "sfx_defuse",
+		"sfx_shop_buy", "sfx_shop_sell", "sfx_reroll", "sfx_shop_nope",
+		"sfx_relic_pop", "sfx_ui_hover", "sfx_ui_click",
+		"sfx_floor_clear", "sfx_victory", "sfx_gameover",
+	]
+	for n: String in names:
+		var path := AUDIO_DIR + n + ".wav"
+		if ResourceLoader.exists(path):
+			_streams[n] = load(path)
+
+
+func _setup_looping_bgm(player: AudioStreamPlayer, key: String) -> void:
+	if not _streams.has(key):
+		return
+	var orig: AudioStream = _streams[key]
+	if orig is AudioStreamWAV:
+		var wav := orig.duplicate() as AudioStreamWAV
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		var bytes_per_sample := 2 if wav.format == AudioStreamWAV.FORMAT_16_BITS else 1
+		var channels := 2 if wav.stereo else 1
+		wav.loop_end = wav.data.size() / (bytes_per_sample * channels)
+		player.stream = wav
+	else:
+		player.stream = orig
+
+
+func play_bgm(which: String) -> void:
+	if which == _current_bgm:
+		return
+	_current_bgm = which
+	if not music_enabled:
+		return
+	var target_vol := -7.5
+	if which == "dungeon":
+		if not _bgm_dungeon.playing and _bgm_dungeon.stream != null:
+			_bgm_dungeon.play()
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(_bgm_dungeon, "volume_db", target_vol, 0.75)
+		tw.tween_property(_bgm_shop, "volume_db", -50.0, 0.65)
+	elif which == "shop":
+		if not _bgm_shop.playing and _bgm_shop.stream != null:
+			_bgm_shop.play()
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(_bgm_shop, "volume_db", target_vol, 0.65)
+		tw.tween_property(_bgm_dungeon, "volume_db", -50.0, 0.65)
+
+
+func toggle_music() -> bool:
+	music_enabled = not music_enabled
+	if not music_enabled:
+		_bgm_dungeon.volume_db = -80.0
+		_bgm_shop.volume_db = -80.0
+	else:
+		var want := _current_bgm if _current_bgm != "" else "dungeon"
+		_current_bgm = ""
+		play_bgm(want)
+	return music_enabled
+
+
+func play_sfx(name: String, pitch: float = 1.0, vol_db: float = -2.0) -> void:
+	if not sfx_enabled or not _streams.has(name):
+		return
+	var p := _sfx_pool[_sfx_idx]
+	_sfx_idx = (_sfx_idx + 1) % _sfx_pool.size()
+	p.stream = _streams[name]
+	p.pitch_scale = clampf(pitch, 0.5, 2.8)
+	p.volume_db = vol_db
+	p.play()
+
+
+func play_ui_hover() -> void:
+	play_sfx("sfx_ui_hover", randf_range(0.96, 1.05), -8.0)
+
+
+func play_ui_click() -> void:
+	play_sfx("sfx_ui_click", randf_range(0.97, 1.04), -4.0)
+
+
+func play_relic_pop() -> void:
+	var idx := mini(_relic_streak, DORIAN_PITCHES.size() - 1)
+	play_sfx("sfx_relic_pop", DORIAN_PITCHES[idx] * 0.92, -2.5)
+	_relic_streak = mini(_relic_streak + 1, DORIAN_PITCHES.size() - 1)
+	_relic_cooldown = 1.1
+
+
+func handle_game_event(kind: String, meta: Dictionary) -> void:
+	match kind:
+		"reveal":
+			var positions: Array = meta.get("positions", [])
+			var pitch_idx := mini(_reveal_streak, DORIAN_PITCHES.size() - 1)
+			var base_pitch: float = DORIAN_PITCHES[pitch_idx]
+			play_sfx("sfx_tile_reveal", base_pitch * randf_range(0.98, 1.02), -2.5)
+			_reveal_streak = mini(_reveal_streak + 1, DORIAN_PITCHES.size() - 1)
+			_reveal_cooldown = 1.25
+			# Big flood-fill cascade -> ascending Dorian harp/marimba ripple!
+			if positions.size() >= 3:
+				var notes := mini(9, positions.size() - 1)
+				for i in notes:
+					var p_i := mini(i, DORIAN_PITCHES.size() - 1)
+					_cascade_queue.append({
+						"name": "sfx_cascade_pop",
+						"pitch": DORIAN_PITCHES[p_i],
+						"vol": -5.5 - float(i) * 0.25,
+						"delay": 0.032 * float(i + 1),
+					})
+		"flag_place":
+			play_sfx("sfx_flag_place", randf_range(0.97, 1.04), -2.5)
+		"flag_remove":
+			play_sfx("sfx_flag_remove", randf_range(0.95, 1.03), -3.5)
+		"mine":
+			_reveal_streak = 0
+			play_sfx("sfx_mine_boom", randf_range(0.94, 1.04), 0.0)
+		"trap":
+			_reveal_streak = 0
+			play_sfx("sfx_trap_alarm", 1.0, -1.5)
+		"shield_block":
+			play_sfx("sfx_shield_block", randf_range(0.97, 1.04), -1.0)
+		"treasure":
+			play_sfx("sfx_treasure", 1.0, -1.5)
+		"coin":
+			play_sfx("sfx_coin", randf_range(0.97, 1.05), -2.5)
+		"vault_open":
+			play_sfx("sfx_vault_open", 1.0, -1.0)
+		"heal":
+			play_sfx("sfx_heal", 1.0, -2.0)
+		"slime_wake":
+			play_sfx("sfx_slime_wake", randf_range(0.93, 1.08), -2.5)
+		"slime_hit":
+			play_sfx("sfx_slime_hit", randf_range(0.94, 1.06), -1.0)
+		"slime_die":
+			play_sfx("sfx_slime_die", randf_range(0.95, 1.06), -1.0)
+		"scan":
+			play_sfx("sfx_scan", 1.0, -1.5)
+		"defuse":
+			play_sfx("sfx_defuse", 1.0, -1.5)
+		"exposed":
+			play_sfx("sfx_defuse", 1.18, -4.0)
+		"shop_buy":
+			play_sfx("sfx_shop_buy", randf_range(0.98, 1.04), -1.5)
+		"shop_sell":
+			play_sfx("sfx_shop_sell", randf_range(0.98, 1.04), -2.0)
+		"shop_reroll":
+			play_sfx("sfx_reroll", randf_range(0.96, 1.05), -2.0)
+		"shop_nope":
+			play_sfx("sfx_shop_nope", 1.0, -3.5)
+		"floor_clear":
+			play_sfx("sfx_floor_clear", 1.0, -1.0)
+		"victory":
+			play_sfx("sfx_victory", 1.0, -0.5)
+		"game_over":
+			play_sfx("sfx_gameover", 1.0, -1.0)

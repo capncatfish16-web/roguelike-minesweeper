@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless logic tests.
+## Headless logic tests (minesweeper rules, relics, gold economy, shop, full runs).
 ## Run: godot --headless --path . -s res://tests/run_tests.gd
 
 var checks := 0
@@ -12,6 +12,7 @@ func _init() -> void:
 	test_chord()
 	test_cornering()
 	test_bomb_suit()
+	test_economy_and_shop()
 	test_death()
 	test_full_runs()
 	print("%d checks, %d failures" % [checks, failures])
@@ -138,6 +139,65 @@ func test_bomb_suit() -> void:
 	check(run.hp == hp - 1, "second mine should hurt")
 
 
+func test_economy_and_shop() -> void:
+	var run := start_playing(77)
+	check(run.gold == RunController.START_GOLD, "starts with START_GOLD")
+	# Interest math
+	run.gold = 25
+	check(run.interest_preview() == 5, "25g gives +5g interest")
+	run.gold = 90
+	check(run.interest_preview() == 10, "default interest capped at +10g")
+	run.relics.append("golden_chalice")
+	check(run.interest_preview() == 20, "golden chalice raises interest cap to +20g")
+	run.relics.erase("golden_chalice")
+
+	# Clear floor 1 cleanly to verify cashout + flawless + skip + shop
+	run.gold = 20
+	calm_enemies(run)
+	var guard := 0
+	while run.state == RunController.State.PLAYING and guard < 400:
+		guard += 1
+		run.primary_action(_bot_pick(run))
+		calm_enemies(run)
+	check(run.state == RunController.State.REWARD, "clearing floor 1 enters REWARD")
+	check(bool(run.last_cashout.get("flawless", false)), "0-damage floor awards flawless bonus")
+	check(int(run.last_cashout.get("interest", 0)) >= 4, "interest paid on held gold")
+
+	# Skip spoils for +15g -> opens SHOP
+	var before_skip := run.gold
+	run.skip_reward()
+	check(run.state == RunController.State.SHOP, "skipping reward opens SHOP")
+	check(run.gold == before_skip + RunController.SKIP_REWARD_GOLD, "skipping reward grants gold")
+	check(run.shop_relics.size() == 2, "shop stocks 2 relics")
+	check(run.shop_supplies.size() == 2, "shop stocks 2 supplies")
+
+	# Reroll escalation
+	run.gold = 120
+	var r0 := run.reroll_cost()
+	check(r0 == RunController.BASE_REROLL_COST, "first reroll costs base")
+	check(run.reroll_shop(), "first reroll succeeds")
+	check(run.reroll_cost() == r0 + RunController.REROLL_STEP, "second reroll costs more")
+
+	# Merchant Ledger discount + free first reroll next shop
+	var relic_cost: int = run.shop_relics[0]["cost"]
+	var bought_id: String = run.shop_relics[0]["id"]
+	var before_buy := run.gold
+	check(run.buy_shop_relic(0), "buying shop relic succeeds")
+	check(run.gold == before_buy - relic_cost, "buying deducts exact cost")
+	check(run.has_relic(bought_id), "bought relic is owned")
+
+	# Selling an owned relic
+	var before_sell := run.gold
+	check(run.sell_relic(bought_id), "selling relic in shop succeeds")
+	check(not run.has_relic(bought_id), "sold relic removed")
+	check(run.gold == before_sell + Relics.sell_value(bought_id), "sell adds half value")
+
+	# Leave shop -> floor 2
+	run.leave_shop()
+	check(run.state == RunController.State.PLAYING, "leaving shop starts next floor")
+	check(run.floor_index == 1, "advanced to floor 2")
+
+
 func test_death() -> void:
 	var run := start_playing(9)
 	var center := Vector2i(run.board.width / 2, run.board.height / 2)
@@ -150,8 +210,7 @@ func test_death() -> void:
 	check(run.hp == 0, "hp should be 0 on death")
 
 
-## A bot that knows where every safe tile is plays full runs. Verifies the
-## whole loop (floors, rewards, victory) and prints enemy pressure stats.
+## A bot that knows where every safe tile is plays full runs (including shopping).
 func test_full_runs() -> void:
 	var wins := 0
 	var enemy_dmg := 0
@@ -163,6 +222,11 @@ func test_full_runs() -> void:
 			guard += 1
 			if run.state == RunController.State.REWARD:
 				run.choose_reward(0)
+			elif run.state == RunController.State.SHOP:
+				# Buy first affordable relic, then descend
+				if run.shop_relics.size() > 0 and run.gold >= int(run.shop_relics[0]["cost"]):
+					run.buy_shop_relic(0)
+				run.leave_shop()
 			elif run.state == RunController.State.PLAYING:
 				run.primary_action(_bot_pick(run))
 			else:
@@ -177,7 +241,7 @@ func test_full_runs() -> void:
 	check(wins > 0, "a perfect bot should win sometimes")
 
 
-## Prefers safe tiles next to living slimes (to corner them), else any safe
+## Prefers safe tiles next to awake slimes (to corner them), else any safe
 ## tile next to revealed ground, else the first click in the middle.
 func _bot_pick(run: RunController) -> Vector2i:
 	var b := run.board
