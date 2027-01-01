@@ -1,7 +1,8 @@
 extends SceneTree
-## UI smoke test: captures screenshots of the animated Intro Cutscene (ambush
-## scene!), Title, Floor 2 Exiled Goblin + Lore Trace Toast, Floor 4 Symbiotic
-## Tamer + Slime Tether, Peddler's Shop, and Dungeon Journal Codex.
+## UI smoke test capturing the new Slime variants in live gameplay:
+## Floor 5 (Cinder + Gilded Mimic + Pack Goblins) and Floor 6 (Armored Bone
+## Slime + Frost Slime with Permafrost tiles + Symbiotic Venom Slime with '?'
+## Spore Cloud + live Hover Enemy Inspector!).
 ## Run: godot --path . -s res://tests/ui_smoke.gd -- <out_dir>
 
 var main: Control
@@ -22,53 +23,46 @@ func _process(_delta: float) -> bool:
 	var run: RunController = main.run
 	match frame:
 		6:
-			_shot("01_title")
-			# Launch the animated intro cutscene and jump to Scene 3 (Shadowy Ambush!)
-			main._begin_with_intro(true)
-		14:
-			main.intro._show_scene(2)
-			main.intro._handle_continue()
-		24:
-			_shot("02_cutscene_shadow")
-			main.intro.stop_and_finish()
-		30:
+			run.start_run(42)
 			run.choose_reward(0)
-			# Jump to Floor 2 to showcase Exiled Goblin + Lore Trace Toast!
-			run.floor_index = 1
+			# Jump to Floor 5 (Cinder Forge): Cinder Slime + Gilded Mimic + Goblin Pack!
+			run.floor_index = 4
 			run.start_floor()
 			var b := run.board
 			main._on_cell_pressed(Vector2i(b.width / 2, b.height / 2), MOUSE_BUTTON_LEFT)
-			# Uncover one trace tile explicitly so the parchment toast appears!
-			for p in b.all_positions():
+			for p in b.living_enemies():
+				run._wake_enemy(p)
 				var c := b.get_cell(p)
-				if c.trace_id != "" and not c.revealed:
-					main._on_cell_pressed(p, MOUSE_BUTTON_LEFT)
-					break
-		42:
-			_shot("03_floor2_exile_trace")
-		46:
-			# Jump to Floor 4 (Fungal Warren) to showcase Symbiotic Goblin Tamer + Bonded Slime tether!
-			run.floor_index = 3
-			run.start_floor()
-			var b := run.board
-			main._on_cell_pressed(Vector2i(b.width / 2, b.height / 2), MOUSE_BUTTON_LEFT)
-			# Wake the tamer & reveal a few tiles
-			for p in b.all_positions():
-				var c := b.get_cell(p)
-				if c.is_goblin():
-					run._wake_enemy(p)
-					c.stolen_gold = 8
-					break
+				if c.is_slime() and c.slime_type == "cinder":
+					main._on_cell_hovered(p)
 			main._refresh()
-		56:
-			_shot("04_floor4_symbiosis")
-		60:
-			# Open the Dungeon Journal Codex!
-			main._toggle_journal()
-		66:
-			_shot("05_journal")
-			main._toggle_journal()
-			print("UI smoke OK, floors=%d, traces=%d" % [run.floor_count(), run.discovered_traces.size()])
+		16:
+			_shot("06_floor5_cinder_gilded")
+		20:
+			# Jump to Floor 6 (Sunken Ossuary): Bone Slime + Frost Slime (Permafrost!) + Symbiotic Venom (Spore Cloud!)
+			run.floor_index = 5
+			run.start_floor()
+			var b := run.board
+			main._on_cell_pressed(Vector2i(b.width / 2, b.height / 2), MOUSE_BUTTON_LEFT)
+			var bone_p := Vector2i(-1, -1)
+			for p in b.living_enemies():
+				var c := b.get_cell(p)
+				for q in b.neighbors(p):
+					var nc := b.get_cell(q)
+					if nc.is_clearable():
+						nc.revealed = true
+				run._wake_enemy(p)
+				if c.is_slime() and c.slime_type == "frost":
+					var frozen := b.freeze_nearby_tiles(p, 2)
+					main.board_view.trigger_vfx("frost_freeze", p, {"frozen": frozen})
+				elif c.is_slime() and c.slime_type == "bone":
+					bone_p = p
+			main._refresh()
+			if bone_p.x >= 0:
+				main._on_cell_hovered(bone_p)
+		30:
+			_shot("07_floor6_bone_frost_venom")
+			print("UI smoke (6 slimes) OK, floors=%d" % run.floor_count())
 			return true
 	return false
 

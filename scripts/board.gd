@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## Mutating calls append event dictionaries ({"type": String, "pos": Vector2i})
 ## to an `events` array; RunController turns those into HP, gold, loot, etc.
-## Visible specials (slimes, goblins, locked vaults) are placed in setup();
+## Visible specials (6 slime variants, goblins, vaults) are placed in setup();
 ## hidden dangers, treasure, and lore traces are placed on the first click so it
 ## is always safe.
 
@@ -92,7 +92,15 @@ func has_living_bond(p: Vector2i) -> bool:
 	return get_cell(c.bond_pos).is_living_enemy()
 
 
-## Hidden mines/traps minus flags: the classic "mines left" counter.
+## True if any living, awake Venom Slime is currently masking tile `p` with spores.
+func is_tile_spored(p: Vector2i) -> bool:
+	for q in living_enemies():
+		var e := get_cell(q)
+		if e.is_slime() and e.slime_type == "venom" and e.enemy_awake and e.spore_target == p:
+			return true
+	return false
+
+
 func dangers_left() -> int:
 	if not generated:
 		return _mine_count + _trap_count
@@ -115,22 +123,28 @@ func is_cleared() -> bool:
 	return true
 
 
-## Living enemies (slimes & goblins) whose safe neighbours have all been revealed.
+func all_safe_neighbors_open(p: Vector2i) -> bool:
+	var has_safe := false
+	for q in neighbors(p):
+		var n := get_cell(q)
+		if n.is_clearable():
+			has_safe = true
+			if not n.revealed:
+				return false
+	return has_safe
+
+
+## Living enemies whose safe neighbours have all been revealed (excluding
+## Bone Slimes whose Visor Shell hasn't been cracked yet!).
 func cornered_enemies() -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	if not generated:
 		return out
 	for p in living_enemies():
-		var has_safe := false
-		var all_open := true
-		for q in neighbors(p):
-			var n := get_cell(q)
-			if n.is_clearable():
-				has_safe = true
-				if not n.revealed:
-					all_open = false
-					break
-		if has_safe and all_open:
+		var c := get_cell(p)
+		if c.is_slime() and c.armor_intact:
+			continue
+		if all_safe_neighbors_open(p):
 			out.append(p)
 	return out
 
@@ -140,7 +154,9 @@ func cornered_enemies() -> Array[Vector2i]:
 func setup(mines: int, traps: int, treasures: int, enemies: int, locked: int,
 		enemy_hp: int, enemy_period: int,
 		goblins: int = 0, goblin_exile: bool = false, symbiotic_pairs: int = 0,
-		trace_ids: Array[String] = [], goblin_period: int = 9) -> void:
+		trace_ids: Array[String] = [], goblin_period: int = 9,
+		slime_types: Array = [], sym_slime_types: Array = [],
+		period_bonus: int = 0) -> void:
 	_mine_count = mines
 	_trap_count = traps
 	_treasure_count = treasures
@@ -172,12 +188,9 @@ func setup(mines: int, traps: int, treasures: int, enemies: int, locked: int,
 		gc.enemy_timer = goblin_period
 		gc.bond_pos = sp
 
+		var stype := String(sym_slime_types[i]) if i < sym_slime_types.size() else "emerald"
 		var sc := get_cell(sp)
-		sc.kind = Cell.Kind.ENEMY
-		sc.enemy_hp = enemy_hp
-		sc.enemy_max_hp = enemy_hp
-		sc.enemy_period = maxi(5, enemy_period - 2) # Tamer Surge: bonded slime ticks faster!
-		sc.enemy_timer = sc.enemy_period
+		_configure_slime(sc, stype, enemy_hp, enemy_period, period_bonus, true)
 		sc.bond_pos = gp
 
 	# 2. Exiled Goblin (solo intro) OR Goblin Pack (clustered group sharing pack_id)
@@ -216,17 +229,14 @@ func setup(mines: int, traps: int, treasures: int, enemies: int, locked: int,
 				gc.enemy_period = goblin_period
 				gc.enemy_timer = goblin_period
 
-	# 3. Standard Slimes
-	for i in enemies:
+	# 3. Slimes (using explicit variant roster when supplied, else classic emerald)
+	var slime_count := slime_types.size() if not slime_types.is_empty() else enemies
+	for i in slime_count:
 		var p := _pick_spot(func(q: Vector2i) -> bool: return not _on_edge(q) and not _special_near(q, 2))
 		if p.x < 0:
 			break
-		var c := get_cell(p)
-		c.kind = Cell.Kind.ENEMY
-		c.enemy_hp = enemy_hp
-		c.enemy_max_hp = enemy_hp
-		c.enemy_period = enemy_period
-		c.enemy_timer = enemy_period
+		var stype := String(slime_types[i]) if i < slime_types.size() else "emerald"
+		_configure_slime(get_cell(p), stype, enemy_hp, enemy_period, period_bonus, false)
 
 	# 4. Locked Vaults
 	for i in locked:
@@ -237,8 +247,25 @@ func setup(mines: int, traps: int, treasures: int, enemies: int, locked: int,
 	recompute_all()
 
 
-## Places hidden dangers, treasure, and worldbuilding lore traces while keeping
-## a square of `radius` around `center` free of dangers.
+func _configure_slime(c: Cell, stype: String, floor_hp: int, fallback_period: int, period_bonus: int, bonded: bool) -> void:
+	var def := Slimes.get_def(stype)
+	c.kind = Cell.Kind.ENEMY
+	c.slime_type = stype
+	var base_hp := int(def["hp"])
+	# Emerald scales gently with floor HP; specialist slimes use their distinct tuned HP.
+	c.enemy_hp = maxi(base_hp, floor_hp) if stype == "emerald" else base_hp
+	c.enemy_max_hp = c.enemy_hp
+	c.enemy_damage = int(def["damage"])
+	c.armor_intact = bool(def["armor"])
+	c.spore_target = Vector2i(-1, -1)
+	var base_p := int(def["period"]) if stype != "emerald" else fallback_period
+	var p_val := base_p + (period_bonus if stype != "emerald" else 0)
+	if bonded:
+		p_val = maxi(5, p_val - 2) # Tamer Surge!
+	c.enemy_period = p_val
+	c.enemy_timer = p_val
+
+
 func generate(center: Vector2i, radius: int) -> void:
 	var needed := _mine_count + _trap_count
 	var r := radius
@@ -269,7 +296,6 @@ func generate(center: Vector2i, radius: int) -> void:
 		get_cell(pool[idx]).kind = Cell.Kind.TREASURE
 		idx += 1
 
-	# Place worldbuilding traces on safe EMPTY tiles (excluding the exact first-click tile)
 	if not _trace_ids.is_empty():
 		var safe_pool: Array[Vector2i] = []
 		for p in all_positions():
@@ -288,7 +314,41 @@ func recompute_all() -> void:
 		_recompute(p)
 
 
-# --- Player actions --------------------------------------------------------
+# --- Slime variant board abilities -------------------------------------------
+
+## Frost Slime Permafrost Seal: refreezes up to `count` nearby revealed safe tiles.
+func freeze_nearby_tiles(center: Vector2i, count: int) -> Array[Vector2i]:
+	var candidates: Array[Vector2i] = []
+	for p in all_positions():
+		if _cheb(p, center) >= 1 and _cheb(p, center) <= 2:
+			var c := get_cell(p)
+			if c.revealed and c.is_clearable():
+				candidates.append(p)
+	_shuffle(candidates)
+	var frozen: Array[Vector2i] = []
+	for i in mini(count, candidates.size()):
+		var q := candidates[i]
+		var c := get_cell(q)
+		c.revealed = false
+		c.frosted = true
+		c.flagged = false
+		frozen.append(q)
+	return frozen
+
+
+## Venom Slime Spore Cloud: picks an adjacent revealed numbered tile to mask as '?'.
+func pick_spore_target(center: Vector2i) -> Vector2i:
+	var candidates: Array[Vector2i] = []
+	for q in neighbors(center):
+		var c := get_cell(q)
+		if c.revealed and c.is_clearable() and c.adjacent > 0:
+			candidates.append(q)
+	if candidates.is_empty():
+		return Vector2i(-1, -1)
+	return candidates[rng.randi_range(0, candidates.size() - 1)]
+
+
+# --- Player actions ----------------------------------------------------------
 
 func reveal(p: Vector2i, events: Array) -> void:
 	if not in_bounds(p):
@@ -304,10 +364,9 @@ func reveal(p: Vector2i, events: Array) -> void:
 	_flood(p, events)
 
 
-## Clicking a revealed number whose flags match reveals the other neighbours.
 func chord(p: Vector2i, events: Array) -> bool:
 	var c := get_cell(p)
-	if not c.revealed or not c.is_clearable() or c.adjacent == 0:
+	if not c.revealed or not c.is_clearable() or c.adjacent == 0 or is_tile_spored(p):
 		return false
 	var known := 0
 	var hidden: Array[Vector2i] = []
@@ -334,13 +393,16 @@ func toggle_flag(p: Vector2i) -> bool:
 
 func kill_enemy(p: Vector2i, events: Array) -> void:
 	var c := get_cell(p)
-	# Sever symbiotic bond cleanly
 	if c.bond_pos.x >= 0 and in_bounds(c.bond_pos):
 		var partner := get_cell(c.bond_pos)
 		partner.bond_pos = Vector2i(-1, -1)
 	c.bond_pos = Vector2i(-1, -1)
 	c.kind = Cell.Kind.EMPTY
+	c.slime_type = "emerald"
 	c.enemy_hp = 0
+	c.enemy_damage = 1
+	c.armor_intact = false
+	c.spore_target = Vector2i(-1, -1)
 	c.goblin_role = ""
 	c.pack_id = -1
 	c.stolen_gold = 0
@@ -348,7 +410,6 @@ func kill_enemy(p: Vector2i, events: Array) -> void:
 	_recompute(p)
 	for q in neighbors(p):
 		_recompute(q)
-	# Neighbouring numbers dropped; open up anything that became a zero.
 	_flood(p, events)
 	for q in neighbors(p):
 		var n := get_cell(q)
@@ -364,7 +425,6 @@ func open_locked(p: Vector2i, events: Array) -> void:
 	_flood(p, events)
 
 
-## Scanner Orb: dangers in the square get flagged, safe tiles get revealed.
 func scan(center: Vector2i, radius: int, events: Array) -> void:
 	for dy in range(-radius, radius + 1):
 		for dx in range(-radius, radius + 1):
@@ -382,7 +442,6 @@ func scan(center: Vector2i, radius: int, events: Array) -> void:
 	events.append({"type": "scan", "pos": center})
 
 
-## Defuser Kit: a danger is neutralised; a safe tile is revealed normally.
 func defuse(p: Vector2i, events: Array) -> bool:
 	var c := get_cell(p)
 	if c.revealed or c.is_living_enemy() or c.kind == Cell.Kind.LOCKED:
@@ -418,7 +477,7 @@ func flag_all_dangers() -> void:
 			c.flagged = true
 
 
-# --- Internals -------------------------------------------------------------
+# --- Internals ---------------------------------------------------------------
 
 func _flood(start: Vector2i, events: Array) -> void:
 	var stack: Array[Vector2i] = [start]
@@ -433,6 +492,7 @@ func _flood(start: Vector2i, events: Array) -> void:
 			continue
 		if not c.revealed:
 			c.revealed = true
+			c.frosted = false
 			last_revealed.append(p)
 			if c.kind == Cell.Kind.TREASURE:
 				c.kind = Cell.Kind.EMPTY

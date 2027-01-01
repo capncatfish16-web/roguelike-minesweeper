@@ -15,6 +15,7 @@ func _init() -> void:
 	test_bomb_suit()
 	test_economy_and_shop()
 	test_goblins_and_symbiosis()
+	test_slime_variants()
 	test_lore_traces()
 	test_death()
 	test_full_runs()
@@ -238,6 +239,109 @@ func test_goblins_and_symbiosis() -> void:
 	run._attack_enemy(tp, [])
 	check(tc.enemy_hp == tc.enemy_max_hp, "slime shield blocks direct melee hit on tamer")
 	check(run.hp == hp_before - 1, "bonded slime retaliates against blocked hit")
+
+
+func test_slime_variants() -> void:
+	# 1. Frost Slime (Floor 3): refreezes nearby revealed tiles on attack
+	var run := start_playing(301)
+	run.floor_index = 2
+	run.start_floor()
+	var frost_pos := Vector2i(-1, -1)
+	for p in find_kind(run, Cell.Kind.ENEMY):
+		if run.board.get_cell(p).slime_type == "frost":
+			frost_pos = p
+			break
+	check(frost_pos.x >= 0, "floor 3 spawns Frost Slime")
+	run.board.generate(Vector2i(0, 0), 1)
+	# Reveal safe neighbours around frost slime, then trigger its attack
+	for q in run.board.neighbors(frost_pos):
+		var nc := run.board.get_cell(q)
+		if nc.is_clearable():
+			nc.revealed = true
+	run.hp = 5
+	run.max_hp = 5
+	run.board.get_cell(frost_pos).enemy_awake = true
+	run.board.get_cell(frost_pos).enemy_timer = 1
+	run._tick_enemies()
+	var frosted_count := 0
+	for c in run.board.cells:
+		if c.frosted and not c.revealed:
+			frosted_count += 1
+	check(frosted_count >= 1, "Frost Slime Permafrost refroze nearby revealed tiles")
+
+	# 2. Venom Slime (Floor 4): masks adjacent revealed number with '?' and blocks chord
+	run.floor_index = 3
+	run.start_floor()
+	var venom_pos := Vector2i(-1, -1)
+	for p in find_kind(run, Cell.Kind.ENEMY):
+		if run.board.get_cell(p).slime_type == "venom":
+			venom_pos = p
+			break
+	check(venom_pos.x >= 0, "floor 4 spawns Venom Slime")
+	run.board.generate(Vector2i(0, 0), 1)
+	for q in run.board.neighbors(venom_pos):
+		var nc := run.board.get_cell(q)
+		if nc.is_clearable():
+			nc.revealed = true
+	run._wake_enemy(venom_pos)
+	var sp := run.board.get_cell(venom_pos).spore_target
+	check(sp.x >= 0 and run.board.is_tile_spored(sp), "Venom Slime creates Spore Cloud on adjacent numbered tile")
+	check(not run.board.chord(sp, []), "spored tile cannot be chorded")
+	run._slay(venom_pos, [], false)
+	check(not run.board.is_tile_spored(sp), "slaying Venom Slime clears Spore Cloud")
+
+	# 3. Cinder Slime & Gilded Mimic (Floor 5): 2 dmg + Volatile Core burn + Mimic jackpot/flee
+	run.floor_index = 4
+	run.start_floor()
+	var cinder_pos := Vector2i(-1, -1)
+	var gilded_pos := Vector2i(-1, -1)
+	for p in find_kind(run, Cell.Kind.ENEMY):
+		var st := run.board.get_cell(p).slime_type
+		if st == "cinder":
+			cinder_pos = p
+		elif st == "gilded":
+			gilded_pos = p
+	check(cinder_pos.x >= 0 and gilded_pos.x >= 0, "floor 5 spawns Cinder Slime and Gilded Mimic")
+	run.board.generate(Vector2i(0, 0), 1)
+	run.hp = 6
+	run.max_hp = 6
+	run.board.get_cell(cinder_pos).enemy_awake = true
+	run.board.get_cell(cinder_pos).enemy_timer = 1
+	run._slime_turn_action(cinder_pos)
+	check(run.hp == 4, "Cinder Slime deals 2 HP damage")
+	# Volatile Core burn on melee kill!
+	run.board.get_cell(cinder_pos).enemy_hp = 1
+	run._attack_enemy(cinder_pos, [])
+	check(run.hp == 3, "melee-killing Cinder Slime triggers 1 HP Volatile Core burn")
+	# Gilded Mimic jackpot on slay
+	var g_before := run.gold
+	var k_before := run.keys
+	run._slay(gilded_pos, [], false)
+	check(run.gold >= g_before + 25 and run.keys == k_before + 1, "slaying Gilded Mimic drops 25g + 1 Key jackpot")
+
+	# 4. Bone Slime (Floor 6): Visor Shell blocks corner-kill & absorbs 1st hit
+	run.floor_index = 5
+	run.start_floor()
+	var bone_pos := Vector2i(-1, -1)
+	for p in find_kind(run, Cell.Kind.ENEMY):
+		if run.board.get_cell(p).slime_type == "bone":
+			bone_pos = p
+			break
+	check(bone_pos.x >= 0, "floor 6 spawns Bone Slime")
+	run.board.generate(Vector2i(0, 0), 1)
+	var bc := run.board.get_cell(bone_pos)
+	check(bc.armor_intact, "Bone Slime starts with Visor Shell intact")
+	for q in run.board.neighbors(bone_pos):
+		var nc := run.board.get_cell(q)
+		if nc.is_clearable():
+			nc.revealed = true
+	check(not run.board.cornered_enemies().has(bone_pos), "armored Bone Slime cannot be corner-killed")
+	var hp_pre_crack := run.hp
+	run._attack_enemy(bone_pos, [])
+	check(not bc.armor_intact, "first melee hit shatters Bone Slime visor")
+	check(bc.enemy_hp == bc.enemy_max_hp, "armor-cracking hit deals 0 HP damage")
+	check(run.hp == hp_pre_crack, "cracking an already-cornered Bone Slime deals no unfair retaliation")
+	check(run.board.cornered_enemies().has(bone_pos), "once cracked, Bone Slime is immediately cornerable")
 
 
 func test_lore_traces() -> void:

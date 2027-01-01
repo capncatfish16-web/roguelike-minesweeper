@@ -65,6 +65,7 @@ func _load_all() -> void:
 		"sfx_tile_reveal", "sfx_cascade_pop", "sfx_flag_place", "sfx_flag_remove",
 		"sfx_coin", "sfx_treasure", "sfx_vault_open",
 		"sfx_slime_wake", "sfx_slime_hit", "sfx_slime_die",
+		"sfx_frost_freeze", "sfx_cinder_burst", "sfx_venom_spore", "sfx_bone_crack", "sfx_mimic_flee",
 		"sfx_goblin_wake", "sfx_goblin_steal", "sfx_goblin_die",
 		"sfx_trace_found", "sfx_cutscene_ambush", "sfx_cutscene_heartbeat", "sfx_typewriter_tick",
 		"sfx_mine_boom", "sfx_trap_alarm", "sfx_shield_block",
@@ -194,6 +195,16 @@ func handle_game_event(kind: String, meta: Dictionary) -> void:
 			play_sfx("sfx_slime_hit", randf_range(0.94, 1.06), -1.0)
 		"slime_die":
 			play_sfx("sfx_slime_die", randf_range(0.95, 1.06), -1.0)
+		"frost_freeze":
+			play_sfx("sfx_frost_freeze", randf_range(0.96, 1.05), -1.5)
+		"cinder_burst":
+			play_sfx("sfx_cinder_burst", randf_range(0.94, 1.05), -0.5)
+		"venom_spore":
+			play_sfx("sfx_venom_spore", randf_range(0.95, 1.06), -2.5)
+		"bone_crack":
+			play_sfx("sfx_bone_crack", randf_range(0.96, 1.05), -1.0)
+		"mimic_flee":
+			play_sfx("sfx_mimic_flee", 1.0, -1.5)
 		"goblin_wake":
 			play_sfx("sfx_goblin_wake", randf_range(0.94, 1.08), -2.0)
 		"goblin_steal":

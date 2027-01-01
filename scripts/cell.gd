@@ -13,14 +13,22 @@ var adjacent := 0
 var exploded := false
 ## A mine/trap that was neutralised safely (Defuser Kit, Metal Detector).
 var defused := false
+## Refrozen by a Frost Slime's Permafrost Seal (hides number until re-opened).
+var frosted := false
 
 ## Optional worldbuilding trace hidden on a safe tile (e.g. fallen note, shard).
 var trace_id := ""
 var trace_read := false
 
-# Enemy / Goblin fields
+# Enemy / Goblin / Slime variant fields
+var slime_type := "emerald"
 var enemy_hp := 0
 var enemy_max_hp := 0
+var enemy_damage := 1
+## Bone Slime visor shell: blocks corner-kill & absorbs 1st melee hit until cracked.
+var armor_intact := false
+## Venom Slime spore cloud: hides the number on this adjacent tile while awake.
+var spore_target := Vector2i(-1, -1)
 ## Enemies sleep until a neighbouring tile is revealed (or a trap/pack alerts them).
 var enemy_awake := false
 ## Turns until this enemy acts (only counts down while awake).
@@ -36,7 +44,6 @@ var bond_pos := Vector2i(-1, -1)
 var stolen_gold := 0
 
 
-## Hidden dangers placed lazily after the first click.
 func is_danger() -> bool:
 	return kind == Kind.MINE or kind == Kind.TRAP
 
@@ -53,11 +60,9 @@ func is_living_enemy() -> bool:
 	return (kind == Kind.ENEMY or kind == Kind.GOBLIN) and enemy_hp > 0
 
 
-## Whether this tile contributes to neighbouring Minesweeper numbers.
 func counts_as_danger() -> bool:
 	return is_danger() or is_living_enemy()
 
 
-## Safe tiles the player must reveal to clear the floor.
 func is_clearable() -> bool:
 	return kind == Kind.EMPTY or kind == Kind.TREASURE

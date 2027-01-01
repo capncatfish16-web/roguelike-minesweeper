@@ -21,7 +21,13 @@ A medieval dungeon roguelike take on Minesweeper, built with **Godot 4.8** (GDSc
 ### Core Rules & Enemies
 - **8 Escalating Floors:** *Amethyst Crypt → Mossy Catacomb → Flooded Vaults → Fungal Warren → Cinder Forge → Sunken Ossuary → Eclipse Gallery → Hollow Sanctum*.
 - **Numbers** count mines, traps, living slimes **and** living goblins. Your first click each floor is always safe.
-- **Slimes:** Sleep until you reveal a neighbour, then strike for HP every 10 turns. Corner by revealing every safe neighbour to slay for free, or attack directly (they hit back).
+- **6 Slime Variants** *(hover any enemy to inspect stats & abilities in-game!)*:
+  - **Emerald Ooze** *(2 HP, 10t, 1 dmg):* Classic sleeper. Corner by revealing all safe neighbours to slay free.
+  - **Frost Slime** *(2 HP, 12t, 1 dmg):* **Permafrost Seal** — attacks and refreezes 2 nearby revealed tiles into icy stone.
+  - **Cinder Slime** *(2 HP, 8t, 2 dmg):* **Volatile Core** — fast & heavy! Explodes for 1 burn dmg if melee-slain; corner it safely.
+  - **Venom Slime** *(2 HP, 9t, 1 dmg):* **Spore Cloud** — masks an adjacent revealed number as `?` (blocking chords) until slain.
+  - **Bone Slime** *(3 HP, 11t, 1 dmg):* **Visor Shell** — armored! First melee hit shatters its visor (0 dmg); cannot be corner-killed until cracked.
+  - **Gilded Mimic** *(3 HP, 7t, 0 dmg):* **Treasure Rush** — flees if its timer hits 0! Slay or corner it fast for a **25g + 1 Key** jackpot.
 - **Goblins (Gold Raiders):**
   - **Exiled Goblin (Floor 2 solo intro):** Steals `6g` into its loot sack every 9 turns (slashes for 1 HP if you have `0g`). Slaying or cornering it recovers **100% of stolen gold + bounty**!
   - **Goblin Packs (Floors 3–8):** Spawn in tight groups of 2–3. Waking one alerts the whole pack, and attacking a goblin with living packmates triggers a Pack Ambush (`-5g` & `-1 HP`). Corner pack members cleanly — the last remaining goblin panics and loses its counter-attack!

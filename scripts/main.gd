@@ -95,6 +95,7 @@ func _ready() -> void:
 
 	board_view.run = run
 	board_view.cell_pressed.connect(_on_cell_pressed)
+	board_view.cell_hovered.connect(_on_cell_hovered)
 	run.changed.connect(_refresh)
 	run.notified.connect(_on_notified)
 	run.damaged.connect(_on_damaged)
@@ -203,6 +204,36 @@ func _on_cell_pressed(p: Vector2i, button: int) -> void:
 		MOUSE_BUTTON_MIDDLE:
 			run.primary_action(p)
 	_refresh()
+
+
+func _on_cell_hovered(p: Vector2i) -> void:
+	if run.board == null or run.state != RunController.State.PLAYING or not run.board.in_bounds(p):
+		return
+	var c := run.board.get_cell(p)
+	if c.is_slime():
+		var def := Slimes.get_def(c.slime_type)
+		var extra := " • ARMORED" if c.armor_intact else (" • FLEES!" if bool(def["flees"]) else (" • %d DMG" % c.enemy_damage))
+		var t_str := "%dt" % c.enemy_timer if c.enemy_awake else "sleeping"
+		_set_message("%s [%d/%d HP • %s%s] — %s" % [
+			String(def["name"]), c.enemy_hp, c.enemy_max_hp, t_str, extra, String(def["desc"])
+		], Slimes.color_of(c.slime_type))
+	elif c.is_goblin():
+		var role_name := "Exiled Goblin" if c.goblin_role == "exile" else ("Goblin Tamer" if c.goblin_role == "tamer" else "Goblin Raider")
+		var extra := ""
+		if c.goblin_role == "tamer" and run.board.has_living_bond(p):
+			extra = " • SLIME SHIELD (corner Slime first!)"
+		elif not run.board.living_packmates(p).is_empty():
+			extra = " • PACK COURAGE (corner to avoid ambush!)"
+		elif c.goblin_role == "raider":
+			extra = " • PANICKED (no counter!)"
+		if c.stolen_gold > 0:
+			extra += " • Carrying %dg!" % c.stolen_gold
+		var t_str := "%dt" % c.enemy_timer if c.enemy_awake else "sleeping"
+		_set_message("%s [%d/%d HP • %s%s]" % [role_name, c.enemy_hp, c.enemy_max_hp, t_str, extra], GOLD)
+	elif c.frosted and not c.revealed:
+		_set_message("Permafrost Tile — refrozen by a Frost Slime. Click to crack it back open!", CYAN)
+	elif run.board.is_tile_spored(p):
+		_set_message("Spore Cloud — obscured by a Venom Slime! Slay or corner it to reveal the number.", ACCENT)
 
 
 func _on_ability_pressed(id: String) -> void:

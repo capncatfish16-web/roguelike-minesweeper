@@ -1,10 +1,12 @@
 class_name BoardView
 extends Control
 ## Renders the dungeon board using medieval pixel-art sprites, Balatro-style
-## cascade pop animations, particle bursts, Goblin packs, glowing Slime-Tamer
-## symbiosis tethers, and worldbuilding lore trace relics.
+## cascade pop animations, particle bursts, all 6 Slime variants (plus Frost
+## ice glaze & Venom '?' spore clouds), Goblin packs, Symbiosis tethers, and
+## worldbuilding lore trace relics.
 
 signal cell_pressed(pos: Vector2i, button: int)
+signal cell_hovered(pos: Vector2i)
 
 const C_FRAME_OUTER := Color("0d0914")
 const C_FRAME_MID := Color("3b314f")
@@ -48,6 +50,14 @@ var _tex_vault: Texture2D
 var _tex_slime_sleep: Texture2D
 var _tex_slime_awake: Texture2D
 var _tex_slime_angry: Texture2D
+var _tex_slime_frost: Texture2D
+var _tex_slime_cinder: Texture2D
+var _tex_slime_venom: Texture2D
+var _tex_slime_bone_armored: Texture2D
+var _tex_slime_bone_cracked: Texture2D
+var _tex_slime_gilded: Texture2D
+var _tex_overlay_frost: Texture2D
+var _tex_overlay_spore: Texture2D
 var _tex_goblin_exile: Texture2D
 var _tex_goblin_raider: Texture2D
 var _tex_goblin_tamer: Texture2D
@@ -76,6 +86,14 @@ func _load_sprites() -> void:
 	_tex_slime_sleep = _load_tex("slime_sleep.png")
 	_tex_slime_awake = _load_tex("slime_awake.png")
 	_tex_slime_angry = _load_tex("slime_angry.png")
+	_tex_slime_frost = _load_tex("slime_frost.png")
+	_tex_slime_cinder = _load_tex("slime_cinder.png")
+	_tex_slime_venom = _load_tex("slime_venom.png")
+	_tex_slime_bone_armored = _load_tex("slime_bone_armored.png")
+	_tex_slime_bone_cracked = _load_tex("slime_bone_cracked.png")
+	_tex_slime_gilded = _load_tex("slime_gilded.png")
+	_tex_overlay_frost = _load_tex("overlay_frost.png")
+	_tex_overlay_spore = _load_tex("overlay_spore.png")
 	_tex_goblin_exile = _load_tex("goblin_exile.png")
 	_tex_goblin_raider = _load_tex("goblin_raider.png")
 	_tex_goblin_tamer = _load_tex("goblin_tamer.png")
@@ -151,6 +169,24 @@ func trigger_vfx(kind: String, pos: Vector2i, meta: Dictionary) -> void:
 			_spawn_burst(pos, 20, Color("50d890"), 135.0, 0.56)
 			_spawn_burst(pos, 10, Color("ffd166"), 105.0, 0.50)
 			_spawn_ring(pos, Color("66eb8a"), _cell * 1.7, 0.40)
+		"frost_freeze":
+			_spawn_ring(pos, Color("7fd6ff"), _cell * 2.2, 0.48)
+			_spawn_burst(pos, 16, Color("a8ecff"), 120.0, 0.52)
+			for fp in meta.get("frozen", []):
+				_spawn_burst(fp, 10, Color("7fd6ff"), 85.0, 0.45)
+		"cinder_burst":
+			_spawn_ring(pos, Color("ff7b29"), _cell * 2.2, 0.45)
+			_spawn_burst(pos, 22, Color("ff6e26"), 155.0, 0.58)
+			_spawn_burst(pos, 12, Color("ffd166"), 115.0, 0.45)
+		"venom_spore":
+			_spawn_ring(pos, Color("b255f5"), _cell * 1.4, 0.38)
+			_spawn_burst(pos, 12, Color("86eb52"), 90.0, 0.48)
+		"bone_crack":
+			_spawn_ring(pos, Color("d8d4e8"), _cell * 1.6, 0.36)
+			_spawn_burst(pos, 18, Color("ede4d3"), 135.0, 0.50)
+		"mimic_flee":
+			_spawn_ring(pos, Color("f5c542"), _cell * 1.8, 0.42)
+			_spawn_burst(pos, 20, Color("ffe066"), 135.0, 0.55)
 		"goblin_steal":
 			_spawn_burst(pos, 14, Color("f5c542"), 115.0, 0.46)
 			_spawn_ring(pos, Color("f5c542"), _cell * 1.4, 0.34)
@@ -234,13 +270,17 @@ func _process(delta: float) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_MOUSE_EXIT:
 		hover = Vector2i(-1, -1)
+		cell_hovered.emit(hover)
 
 
 func _gui_input(event: InputEvent) -> void:
 	if run == null or run.board == null:
 		return
 	if event is InputEventMouseMotion:
-		hover = _cell_at(event.position)
+		var next := _cell_at(event.position)
+		if next != hover:
+			hover = next
+			cell_hovered.emit(hover)
 	elif event is InputEventMouseButton and event.pressed:
 		var p := _cell_at(event.position)
 		if run.board.in_bounds(p):
@@ -325,7 +365,7 @@ func _draw_cell(c: Cell, p: Vector2i, r: Rect2, show_all: bool) -> void:
 		return
 
 	if c.kind == Cell.Kind.LOCKED:
-		_draw_stone_tile(r, variant, hovered)
+		_draw_stone_tile(r, variant, hovered, false)
 		var inset := r.grow(-s * 0.08)
 		if hovered:
 			inset.position.y -= 2.0
@@ -334,7 +374,7 @@ func _draw_cell(c: Cell, p: Vector2i, r: Rect2, show_all: bool) -> void:
 		return
 
 	if not c.revealed or anim_t < 0.0:
-		_draw_stone_tile(r, variant, hovered)
+		_draw_stone_tile(r, variant, hovered, c.frosted)
 		if c.flagged:
 			var fr := r.grow(-s * 0.06)
 			if _tex_flag != null:
@@ -368,11 +408,23 @@ func _draw_cell(c: Cell, p: Vector2i, r: Rect2, show_all: bool) -> void:
 		if tex != null:
 			draw_texture_rect(tex, pop_rect.grow(-s * 0.06), false)
 	else:
-		# Draw subtle physical lore trace relic on revealed trace tiles!
 		if c.trace_id != "" and Lore.TRACES.has(c.trace_id):
 			_draw_trace_pip(c.trace_id, pop_rect, c.adjacent > 0)
-		if c.adjacent > 0:
+		if run.board.is_tile_spored(p):
+			_draw_spore_mask(pop_rect)
+		elif c.adjacent > 0:
 			_draw_number(c.adjacent, pop_rect)
+
+
+func _draw_spore_mask(r: Rect2) -> void:
+	var pulse := 0.82 + 0.18 * sin(_time * 4.5)
+	if _tex_overlay_spore != null:
+		draw_texture_rect(_tex_overlay_spore, r.grow(-1.0), false, Color(1, 1, 1, pulse))
+	var fs := int(r.size.y * 0.62)
+	var baseline := r.get_center().y + (_font.get_ascent(fs) - _font.get_descent(fs)) * 0.5
+	var pos := Vector2(r.position.x, baseline)
+	draw_string_outline(_font, pos, "?", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, 5, Color("1a0826"))
+	draw_string(_font, pos, "?", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, Color("9cff57"))
 
 
 func _draw_trace_pip(trace_id: String, r: Rect2, has_number: bool) -> void:
@@ -382,17 +434,15 @@ func _draw_trace_pip(trace_id: String, r: Rect2, has_number: bool) -> void:
 		return
 	var pulse := 0.75 + 0.25 * sin(_time * 3.0)
 	if has_number:
-		# Small gleaming relic tucked into top-left corner so number stays crisp
 		var sz := r.size.x * 0.42
 		draw_texture_rect(tex, Rect2(r.position + Vector2(2, 2), Vector2(sz, sz)), false, Color(1, 1, 1, 0.85 * pulse))
 	else:
-		# Centered atmospheric dungeon trace!
 		var glow := Lore.color_of_faction(faction)
 		draw_circle(r.get_center(), r.size.x * 0.34, Color(glow, 0.14 * pulse))
 		draw_texture_rect(tex, r.grow(-r.size.x * 0.16), false, Color(1, 1, 1, 0.95))
 
 
-func _draw_stone_tile(r: Rect2, variant: int, hovered: bool) -> void:
+func _draw_stone_tile(r: Rect2, variant: int, hovered: bool, frosted: bool) -> void:
 	var draw_r := r
 	if hovered:
 		draw_r.position.y -= 1.5
@@ -401,8 +451,10 @@ func _draw_stone_tile(r: Rect2, variant: int, hovered: bool) -> void:
 		draw_texture_rect(_tex_stones[variant % _tex_stones.size()], draw_r, false, mod)
 	else:
 		draw_rect(draw_r.grow(-1.0), Color("5b5078") if hovered else Color("4b4360"))
+	if frosted and _tex_overlay_frost != null:
+		draw_texture_rect(_tex_overlay_frost, draw_r, false)
 	if hovered:
-		draw_rect(draw_r.grow(-1.0), Color("f5c542", 0.75), false, 1.8)
+		draw_rect(draw_r.grow(-1.0), Color("7fd6ff" if frosted else "f5c542", 0.8), false, 1.8)
 
 
 func _draw_floor_tile(r: Rect2, variant: int) -> void:
@@ -428,22 +480,62 @@ func _draw_cross(c: Vector2, s: float) -> void:
 	draw_line(c + Vector2(k, -k), c + Vector2(-k, k), Color("ff384c"), w)
 
 
+func _slime_texture(c: Cell, angry: bool) -> Texture2D:
+	match c.slime_type:
+		"frost":
+			return _tex_slime_frost
+		"cinder":
+			return _tex_slime_cinder
+		"venom":
+			return _tex_slime_venom
+		"bone":
+			return _tex_slime_bone_armored if c.armor_intact else _tex_slime_bone_cracked
+		"gilded":
+			return _tex_slime_gilded
+		_:
+			return _tex_slime_angry if angry else (_tex_slime_awake if c.enemy_awake else _tex_slime_sleep)
+
+
 func _draw_slime(c: Cell, p: Vector2i, r: Rect2, hovered: bool) -> void:
 	var s := _cell
 	var angry := c.enemy_awake and c.enemy_timer <= 2
-	var tex := _tex_slime_angry if angry else (_tex_slime_awake if c.enemy_awake else _tex_slime_sleep)
-	var speed := 5.5 if angry else (3.6 if c.enemy_awake else 1.8)
+	var tex := _slime_texture(c, angry)
+	var speed := 6.0 if angry else (3.8 if c.enemy_awake else 1.8)
 	var wave := sin(_time * speed + float(p.x * 5 + p.y * 3))
 	var sx := 1.0 + wave * (0.06 if angry else 0.04)
 	var sy := 1.0 - wave * (0.06 if angry else 0.04)
 	var draw_sz := Vector2(s * 0.92 * sx, s * 0.92 * sy)
 	var bottom := Vector2(r.get_center().x, r.end.y - s * 0.04)
 	var sr := Rect2(bottom.x - draw_sz.x * 0.5, bottom.y - draw_sz.y, draw_sz.x, draw_sz.y)
+
+	# Variant status auras!
+	if c.slime_type == "bone" and c.armor_intact:
+		draw_arc(r.get_center(), s * 0.44, 0.0, TAU, 24, Color("c9d6ff", 0.72), 2.0)
+	elif c.slime_type == "gilded" and c.enemy_awake:
+		var pulse := 0.55 + 0.45 * sin(_time * 7.0)
+		draw_arc(r.get_center(), s * 0.44, 0.0, TAU, 24, Color("ffd166", pulse), 2.2)
+	elif angry and c.slime_type != "emerald":
+		draw_arc(r.get_center(), s * 0.44, 0.0, TAU, 24, Color("ff5a5a", 0.75), 2.0)
+
 	if hovered:
-		draw_rect(r.grow(-1.0), Color("fe5f55", 0.7), false, 2.0)
+		draw_rect(r.grow(-1.0), Slimes.color_of(c.slime_type), false, 2.0)
 	if tex != null:
-		draw_texture_rect(tex, sr, false)
+		var mod := Color(0.76, 0.76, 0.86) if (not c.enemy_awake and c.slime_type != "emerald") else Color.WHITE
+		draw_texture_rect(tex, sr, false, mod)
 	_draw_enemy_overlay(c, r, angry)
+
+	# Subtle bottom-left danger/ability glyph for instant readability!
+	var fs := maxi(9, int(s * 0.25))
+	var bpos := Vector2(r.position.x + s * 0.06, r.end.y - s * 0.05)
+	if c.slime_type == "cinder":
+		draw_string_outline(_font, bpos, "2!", HORIZONTAL_ALIGNMENT_LEFT, s, fs, 4, Color("0d0914"))
+		draw_string(_font, bpos, "2!", HORIZONTAL_ALIGNMENT_LEFT, s, fs, Color("ff7b29"))
+	elif c.slime_type == "bone" and c.armor_intact:
+		draw_string_outline(_font, bpos, "SH", HORIZONTAL_ALIGNMENT_LEFT, s, fs, 4, Color("0d0914"))
+		draw_string(_font, bpos, "SH", HORIZONTAL_ALIGNMENT_LEFT, s, fs, Color("c9d6ff"))
+	elif c.slime_type == "gilded":
+		draw_string_outline(_font, bpos, "$$", HORIZONTAL_ALIGNMENT_LEFT, s, fs, 4, Color("0d0914"))
+		draw_string(_font, bpos, "$$", HORIZONTAL_ALIGNMENT_LEFT, s, fs, Color("ffe066"))
 
 
 func _draw_goblin(c: Cell, p: Vector2i, r: Rect2, hovered: bool) -> void:
@@ -454,20 +546,17 @@ func _draw_goblin(c: Cell, p: Vector2i, r: Rect2, hovered: bool) -> void:
 		tex = _tex_goblin_exile
 	elif c.goblin_role == "tamer":
 		tex = _tex_goblin_tamer
-	# Energetic mischievous bounce when awake!
 	var bob := absf(sin(_time * (5.2 if c.enemy_awake else 1.6) + float(p.x * 3 + p.y * 7))) * (s * 0.06 if c.enemy_awake else s * 0.02)
 	var gr := r.grow(-s * 0.05)
 	gr.position.y -= bob
 	if hovered:
 		draw_rect(r.grow(-1.0), Color("f5c542", 0.8), false, 2.0)
-	# Subtle emerald shield ring around a Symbiotic Tamer while its Slime lives!
 	if c.goblin_role == "tamer" and run.board.has_living_bond(p):
 		draw_arc(r.get_center(), s * 0.44, 0.0, TAU, 24, Color("4be89c", 0.75), 2.0)
 	if tex != null:
 		var mod := Color(0.82, 0.82, 0.90) if not c.enemy_awake else Color.WHITE
 		draw_texture_rect(tex, gr, false, mod)
 	_draw_enemy_overlay(c, r, angry)
-	# Stolen gold loot sack badge (bottom-left)!
 	if c.stolen_gold > 0:
 		var fs := maxi(9, int(s * 0.26))
 		var gpos := Vector2(r.position.x + s * 0.06, r.end.y - s * 0.05)
@@ -494,7 +583,6 @@ func _draw_enemy_overlay(c: Cell, r: Rect2, angry: bool) -> void:
 	draw_string(_font, pos, txt, HORIZONTAL_ALIGNMENT_RIGHT, s - s * 0.08, fs, tcol)
 
 
-## Draws animated glowing emerald symbiosis tethers connecting Goblin Tamers to Bonded Slimes.
 func _draw_symbiosis_tethers(b: Board, off: Vector2) -> void:
 	for p in b.all_positions():
 		var c := b.get_cell(p)
@@ -504,7 +592,6 @@ func _draw_symbiosis_tethers(b: Board, off: Vector2) -> void:
 			var pulse := 0.55 + 0.35 * sin(_time * 4.5)
 			draw_line(a, d, Color("2be084", 0.35 * pulse), 5.0)
 			draw_line(a, d, Color("9effcb", 0.85 * pulse), 2.0)
-			# Travelling symbiosis orb along the tether
 			var frac := fmod(_time * 0.85, 1.0)
 			draw_circle(a.lerp(d, frac), 3.2, Color("d8ffea", 0.95))
 
