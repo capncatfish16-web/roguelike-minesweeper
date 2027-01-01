@@ -20,6 +20,8 @@ func _init() -> void:
 	test_goblin_escalation_and_specials()
 	test_economy_anvil_and_black_market()
 	test_new_relics()
+	test_item_lore_codex()
+	test_autosave_roundtrip()
 	test_lore_traces()
 	test_bestiary_events()
 	test_death()
@@ -551,6 +553,73 @@ func test_new_relics() -> void:
 			nc.revealed = true
 	run._wake_enemy(venom_pos)
 	check(run.board.get_cell(venom_pos).spore_target.x < 0, "antidote_vial prevents Venom Slime spore cloud")
+
+
+func test_item_lore_codex() -> void:
+	check(Relics.codex_relic_ids().size() == 25, "Item Vault tracks all 25 Relics (22 standard + 3 legendaries)")
+	check(Relics.codex_supply_ids().size() == 6, "Item Vault tracks all 6 Supplies")
+	for rid in Relics.codex_relic_ids():
+		var lore_txt := String(Relics.DEFS[rid].get("lore", ""))
+		check(lore_txt.length() >= 30, "relic %s has rich Item Lore" % rid)
+	for sid in Relics.codex_supply_ids():
+		var lore_txt := String(Relics.SUPPLIES[sid].get("lore", ""))
+		check(lore_txt.length() >= 30, "supply %s has rich Item Lore" % sid)
+
+
+func test_autosave_roundtrip() -> void:
+	var tmp_save := "user://test_autosave_roundtrip.json"
+	SaveManager.clear_save(tmp_save)
+
+	# Build a complex mid-floor run (Floor 6, Masterwork +1 relic, flags, pilfered relic, awake enemy!)
+	var r1 := start_playing(888)
+	r1.relics = ["sharp_sword", "flagsmith_belt", "aegis_buckler"]
+	r1.upgraded_relics["sharp_sword"] = true
+	r1.hp = 2
+	r1.max_hp = 4
+	r1.keys = 2
+	r1.gold = 142
+	r1.floor_index = 5
+	r1.start_floor()
+	r1.primary_action(Vector2i(r1.board.width / 2, r1.board.height / 2))
+	var bp := Vector2i(-1, -1)
+	for p in r1.board.living_enemies():
+		var c := r1.board.get_cell(p)
+		if c.is_goblin() and c.goblin_role == "burrower":
+			bp = p
+			r1._goblin_raid(p)
+			r1._goblin_raid(p) # Pilfers a relic!
+			break
+	check(SaveManager.save_run(r1, tmp_save), "atomic SaveManager.save_run succeeds")
+	check(SaveManager.has_save(tmp_save), "save file exists on disk")
+	var sum := SaveManager.get_summary(tmp_save)
+	check(int(sum["floor_index"]) == 5 and int(sum["gold"]) == r1.gold, "save summary matches floor & gold")
+
+	# Load into a brand-new RunController (simulating reopening after laptop freeze!)
+	var r2 := RunController.new()
+	check(SaveManager.load_run(r2, tmp_save), "SaveManager.load_run restores full mid-run state")
+	check(r2.state == RunController.State.PLAYING, "restored state is PLAYING")
+	check(r2.floor_index == 5 and r2.hp == r1.hp and r2.max_hp == r1.max_hp and r2.gold == r1.gold and r2.keys == 2,
+			"restored floor, HP, gold, and keys match exactly")
+	check(r2.is_upgraded("sharp_sword"), "restored Masterwork +1 upgrade preserved")
+	check(r2.board != null and r2.board.width == r1.board.width and r2.board.generated == r1.board.generated,
+			"restored board dimensions and generation state match")
+	if bp.x >= 0:
+		var c1 := r1.board.get_cell(bp)
+		var c2 := r2.board.get_cell(bp)
+		check(c2.goblin_raids == c1.goblin_raids and c2.stolen_gold == c1.stolen_gold and c2.stolen_relic == c1.stolen_relic,
+				"restored Burrow Slink raid count, stolen gold & pilfered relic match exactly")
+
+	# Also test mid-shop auto-save roundtrip!
+	r1.floor_index = 3
+	r1.gold = 210
+	r1._open_shop()
+	check(SaveManager.save_run(r1, tmp_save), "mid-shop save succeeds")
+	var r3 := RunController.new()
+	check(SaveManager.load_run(r3, tmp_save), "mid-shop load succeeds")
+	check(r3.state == RunController.State.SHOP and not r3.shop_legendary.is_empty(),
+			"restored mid-shop preserves SHOP state & Black Market Legendary")
+	SaveManager.clear_save(tmp_save)
+	check(not SaveManager.has_save(tmp_save), "clear_save removes save cleanly")
 
 
 func test_lore_traces() -> void:

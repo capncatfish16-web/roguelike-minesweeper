@@ -1,0 +1,203 @@
+name: Build, Test & Deploy Delvesweeper (Web + Desktop)
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+env:
+  GODOT_VERSION: "4.8"
+  GODOT_STATUS: "stable"
+  GODOT_TAG: "4.8-stable"
+  GODOT_TEMPLATE_DIR: "4.8.stable"
+
+jobs:
+  build:
+    name: Test & Export (Web, Windows, Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache Godot ${{ env.GODOT_TAG }} & export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/bin/godot
+            ~/.local/share/godot/export_templates/4.8.stable
+          key: godot-${{ env.GODOT_TAG }}-linux-x86_64-templates-v1
+
+      - name: Install Godot ${{ env.GODOT_TAG }} & export templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin" "$HOME/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR}"
+
+          GODOT_BIN_ZIP="Godot_v${GODOT_TAG}_linux.x86_64.zip"
+          TEMPLATES_TPZ="Godot_v${GODOT_TAG}_export_templates.tpz"
+          RELEASE_BASE="https://github.com/godotengine/godot/releases/download/${GODOT_TAG}"
+
+          curl -fSL "${RELEASE_BASE}/${GODOT_BIN_ZIP}" -o "/tmp/${GODOT_BIN_ZIP}"
+          unzip -q -o "/tmp/${GODOT_BIN_ZIP}" -d /tmp/godot-bin
+          mv "/tmp/godot-bin/Godot_v${GODOT_TAG}_linux.x86_64" "$HOME/.local/bin/godot"
+          chmod +x "$HOME/.local/bin/godot"
+          rm -rf "/tmp/${GODOT_BIN_ZIP}" /tmp/godot-bin
+
+          curl -fSL "${RELEASE_BASE}/${TEMPLATES_TPZ}" -o "/tmp/${TEMPLATES_TPZ}"
+          unzip -q -o "/tmp/${TEMPLATES_TPZ}" -d /tmp/godot-templates
+          mv /tmp/godot-templates/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR}/"
+          rm -rf "/tmp/${TEMPLATES_TPZ}" /tmp/godot-templates
+
+      - name: Add Godot to PATH & verify installation
+        run: |
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/godot" --version
+          ls -la "$HOME/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR}/"
+
+      - name: Import project resources headlessly
+        run: |
+          godot --headless --path . --import
+
+      - name: Run headless test suite
+        run: |
+          godot --headless --path . -s res://tests/run_tests.gd
+
+      - name: Export Web (HTML5 single-threaded for GitHub Pages)
+        run: |
+          set -euo pipefail
+          mkdir -p build/web
+          godot --headless --path . --export-release "Web" build/web/index.html
+          test -f build/web/index.html
+          test -f build/web/index.wasm
+          test -f build/web/index.pck
+
+      - name: Bundle design/art/sound boards for GitHub Pages
+        run: |
+          set -euo pipefail
+          mkdir -p build/web/boards build/web/assets
+
+          for board in docs/design_board.html docs/art_board.html docs/sound_board.html; do
+            if [ -f "$board" ]; then
+              cp "$board" build/web/boards/
+            fi
+          done
+
+          for subdir in concept_art screenshots; do
+            if [ -d "docs/$subdir" ]; then
+              cp -r "docs/$subdir" "build/web/boards/$subdir"
+            fi
+          done
+
+          for asset_dir in audio sprites journal; do
+            if [ -d "assets/$asset_dir" ]; then
+              mkdir -p "build/web/assets/$asset_dir"
+              cp -r "assets/$asset_dir/." "build/web/assets/$asset_dir/"
+              find "build/web/assets/$asset_dir" -name '*.import' -delete
+            fi
+          done
+
+          touch build/web/.nojekyll
+
+      - name: Export Windows Desktop (.zip)
+        run: |
+          set -euo pipefail
+          mkdir -p build/windows build/releases
+          godot --headless --path . --export-release "Windows Desktop" build/windows/Delvesweeper.exe
+          test -f build/windows/Delvesweeper.exe
+          (cd build/windows && zip -r ../releases/Delvesweeper-Windows-x86_64.zip .)
+
+      - name: Export Linux (.tar.gz)
+        run: |
+          set -euo pipefail
+          mkdir -p build/linux build/releases
+          godot --headless --path . --export-release "Linux" build/linux/Delvesweeper.x86_64
+          test -f build/linux/Delvesweeper.x86_64
+          chmod +x build/linux/Delvesweeper.x86_64
+          tar -czf build/releases/Delvesweeper-Linux-x86_64.tar.gz -C build/linux .
+
+      - name: Upload GitHub Pages artifact
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+      - name: Upload Windows build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Delvesweeper-Windows-x86_64
+          path: build/releases/Delvesweeper-Windows-x86_64.zip
+          if-no-files-found: error
+
+      - name: Upload Linux build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Delvesweeper-Linux-x86_64
+          path: build/releases/Delvesweeper-Linux-x86_64.tar.gz
+          if-no-files-found: error
+
+  deploy-pages:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Windows build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Delvesweeper-Windows-x86_64
+          path: release-assets
+
+      - name: Download Linux build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Delvesweeper-Linux-x86_64
+          path: release-assets
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+          PAGES_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+        run: |
+          set -euo pipefail
+          ls -la release-assets/
+          if gh release view "${TAG_NAME}" --repo "${REPO}" >/dev/null 2>&1; then
+            gh release upload "${TAG_NAME}" \
+              release-assets/Delvesweeper-Windows-x86_64.zip \
+              release-assets/Delvesweeper-Linux-x86_64.tar.gz \
+              --repo "${REPO}" --clobber
+          else
+            gh release create "${TAG_NAME}" \
+              release-assets/Delvesweeper-Windows-x86_64.zip \
+              release-assets/Delvesweeper-Linux-x86_64.tar.gz \
+              --repo "${REPO}" \
+              --title "Delvesweeper ${TAG_NAME}" \
+              --notes "Play instantly in your browser (no install required): ${PAGES_URL}" \
+              --generate-notes
+          fi

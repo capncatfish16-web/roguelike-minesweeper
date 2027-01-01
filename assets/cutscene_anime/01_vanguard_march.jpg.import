@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b0ykloqkrl1wt"
-path="res://.godot/imported/bren_shield.png-9e913526a958798973ff57f3c4eca387.ctex"
+uid="uid://vsw6acu30cy7"
+path="res://.godot/imported/01_vanguard_march.jpg-60d49e71adfd7bfad066e5d8b26b99c6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/cutscene_rig/bren_shield.png"
-dest_files=["res://.godot/imported/bren_shield.png-9e913526a958798973ff57f3c4eca387.ctex"]
+source_file="res://assets/cutscene_anime/01_vanguard_march.jpg"
+dest_files=["res://.godot/imported/01_vanguard_march.jpg-60d49e71adfd7bfad066e5d8b26b99c6.ctex"]
 
 [params]
 

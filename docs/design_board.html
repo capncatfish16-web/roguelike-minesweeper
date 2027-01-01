@@ -57,9 +57,18 @@
       </div>
     </header>
 
+    <!-- Studio Wall Cross-Links -->
+    <div class="flex flex-wrap items-center gap-2 text-xs">
+      <span class="text-[var(--muted-foreground)] font-semibold uppercase tracking-wider">Studio Boards:</span>
+      <span class="px-3 py-1 rounded-full border border-[var(--primary)] bg-[var(--card)] font-bold text-[var(--primary)]">📐 Design Board (Current)</span>
+      <a href="./art_board.html" class="px-3 py-1 rounded-full border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] transition">🎨 Art Direction Board →</a>
+      <a href="./sound_board.html" class="px-3 py-1 rounded-full border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] transition">🎵 Sound Design Board (55 Tracks) →</a>
+    </div>
+
     <!-- Tabs -->
     <nav class="flex gap-2 overflow-x-auto pb-1 whitespace-nowrap" role="tablist">
-      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="nextsteps" data-active="true">★ 7. Next Steps (Vote!)</button>
+      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="boss_ui" data-active="true">★ 8. Bosses (N1) &amp; UI Readability (Vote!)</button>
+      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="nextsteps">7. Next Steps</button>
       <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="mechanics">6. Mechanics Lab (Shipped ✓)</button>
       <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="storyboard">1. Storyboard &amp; Cutscene</button>
       <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="slimes">2. Slimes (6/6 Live)</button>
@@ -68,8 +77,83 @@
       <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="lore">5. Dungeon Traces &amp; Lore</button>
     </nav>
 
-    <!-- TAB 7: NEXT STEPS ROADMAP (VOTE FOR OUR NEXT SPRINT!) -->
-    <section id="panel-nextsteps" class="space-y-5">
+    <!-- TAB 8: BOSS FIGHTS (N1) & READABILITY / ICONOGRAPHY PROPOSALS (AWAITING APPROVAL) -->
+    <section id="panel-boss_ui" class="space-y-5">
+      <!-- PROPOSAL 1: BOSS FIGHTS FOR ROGUELIKE MINESWEEPER -->
+      <div class="bg-[var(--card)] border border-[var(--warning)] rounded-xl p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">PROPOSAL N1 • AWAITING YOUR FINAL DECISION</span>
+            <h2 class="text-xl font-bold mt-0.5">Boss Fights in Roguelike Minesweeper</h2>
+            <p class="text-sm text-[var(--muted-foreground)]">
+              Researched from <strong>Balatro</strong> (Boss Blinds), <strong>DemonCrawl</strong>, <strong>Desktop Dungeons</strong>, <strong>Into the Breach</strong>, <strong>Inscryption</strong> &amp; <strong>Slay the Spire</strong>: bosses amplify core Minesweeper deduction rather than turning into HP sponges or 50/50 coin flips.
+            </p>
+          </div>
+          <div class="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] shrink-0">
+            Boss Picks: <span id="boss-pick-summary" class="font-bold text-[var(--primary)]">V1 + S1 + S3</span>
+          </div>
+        </div>
+
+        <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--warning)] pt-1">Floor 4 Mid-Boss — Vaelkor, the Crystal-Horned Wyrm</h3>
+        <div id="vaelkor-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+
+        <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--primary)] pt-2">Floor 8 Final Boss — The Hollow Sovereign</h3>
+        <div id="sovereign-grid" class="grid grid-cols-1 md:grid-cols-3 gap-3.5"></div>
+      </div>
+
+      <!-- PROPOSAL 2: UI READABILITY, ICONOGRAPHY & HOVER / RIGHT-CLICK PROGRESSIVE DISCLOSURE -->
+      <div class="bg-[var(--card)] border border-[var(--primary)] rounded-xl p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">UI READABILITY PROPOSAL • AWAITING APPROVAL</span>
+            <h2 class="text-xl font-bold mt-0.5">Bigger Text + Universal Icons + Short Cards + Hover / Right-Click Inspector</h2>
+            <p class="text-sm text-[var(--muted-foreground)]">
+              Fixes cramped <code>11px</code> card descriptions by enforcing a <code>14px</code> body floor, 12 universal pixel symbols, ultra-short 1–2 line cards, and styled <strong>Hover Popover + Right-Click Expanded Inspector</strong> (showing Masterwork <code>+1</code> diff &amp; full Item Lore!).
+            </p>
+          </div>
+          <div class="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] shrink-0">
+            UI Picks: <span id="ui-pick-summary" class="font-bold text-[var(--primary)]">UI-1 + UI-2 + UI-3</span>
+          </div>
+        </div>
+
+        <!-- Visual Before vs After Comparison Mockup -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-2 opacity-80">
+            <div class="text-xs font-bold uppercase tracking-wider text-[var(--error)]">✕ BEFORE (Current 11px Prose Wall)</div>
+            <div class="p-3 rounded-lg border border-[var(--border)] bg-[var(--card)] text-center space-y-1.5 max-w-xs mx-auto">
+              <div class="text-[10px] text-[var(--muted-foreground)] uppercase">LEGENDARY</div>
+              <div class="font-bold text-sm text-[var(--primary)]">Eclipse Crown</div>
+              <p class="text-[11px] leading-tight text-[var(--muted-foreground)]">LEGENDARY: All enemies start +4t slower; cornering ANY enemy triggers a free 3x3 safe shockwave reveal!</p>
+              <div class="inline-block px-2.5 py-0.5 rounded bg-[var(--background)] text-xs font-bold text-[var(--warning)]">110g</div>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-xl border border-[var(--success)] bg-[var(--background)] space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wider text-[var(--success)]">✓ AFTER (14px Icon-Driven Card + Hover / Right-Click)</div>
+            <div class="p-3.5 rounded-lg border-2 border-[var(--warning)] bg-[var(--card)] text-center space-y-2 max-w-xs mx-auto">
+              <div class="flex items-center justify-between text-[11px] font-bold">
+                <span class="text-[var(--warning)]">★ LEGENDARY</span>
+                <span class="text-[var(--muted-foreground)]">PASSIVE</span>
+              </div>
+              <div class="font-bold text-base text-[var(--warning)]">Eclipse Crown</div>
+              <div class="text-sm font-medium leading-snug space-y-1">
+                <div><span class="text-[var(--primary)] font-bold">⏱ +4t</span> all enemies</div>
+                <div><span class="text-[var(--success)] font-bold">⌖ Corner-Kill</span> → 3×3 Safe Reveal</div>
+              </div>
+              <div class="flex items-center justify-between pt-1 border-t border-[var(--border)]">
+                <span class="text-[11px] text-[var(--muted-foreground)]">Hover / RMB: +1 &amp; Lore</span>
+                <span class="px-2.5 py-0.5 rounded bg-[var(--background)] text-sm font-bold text-[var(--warning)]">🪙 110g</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="ui-grid" class="grid grid-cols-1 md:grid-cols-3 gap-3.5"></div>
+      </div>
+    </section>
+
+    <!-- TAB 7: NEXT STEPS ROADMAP -->
+    <section id="panel-nextsteps" class="hidden space-y-5">
       <div class="bg-[var(--card)] border border-[var(--primary)] rounded-xl p-5 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
@@ -431,7 +515,7 @@
   <script>
     // Tabs
     const tabBtns = document.querySelectorAll('.tab-btn');
-    const panels = ['nextsteps', 'mechanics', 'storyboard', 'slimes', 'goblins', 'floors', 'lore'];
+    const panels = ['boss_ui', 'nextsteps', 'mechanics', 'storyboard', 'slimes', 'goblins', 'floors', 'lore'];
     tabBtns.forEach(btn => {
       btn.addEventListener('click', () => {
         const target = btn.dataset.tab;
@@ -699,6 +783,7 @@
       renderChoiceGrid('goblin-esc-grid', goblinEscOptions, pickedGoblins, 'goblin-pick-summary');
       renderChoiceGrid('sink-grid', sinkOptions, pickedGoblins, 'goblin-pick-summary');
       if (typeof renderNextSteps === 'function') renderNextSteps();
+      if (typeof renderBossAndUI === 'function') renderBossAndUI();
     }
     renderAllMech();
 
@@ -741,15 +826,77 @@
     }
     renderNextSteps();
 
+    // TAB 8: BOSS FIGHTS (N1) & UI READABILITY PROPOSALS
+    const vaelkorOpts = [
+      {
+        id: 'V1', badge: 'RECOMMENDED', name: 'The Chained Colossus (2×2 Wyrm + 3 Dwarven Anchors)',
+        tag: 'Inscryption Moon × Desktop Dungeons',
+        desc: 'Vaelkor occupies a 2×2 center block with 3 Crystal Shields tethered to 3 Anchor Pylons. Corner each Anchor via pure Minesweeper logic to snap its chain (+3×3 free reveal & stun!). Telegraphs full-lane Amethyst Breath 3t ahead. Once unchained, melee or perimeter-corner Vaelkor!'
+      },
+      {
+        id: 'V2', badge: 'AGGRESSIVE', name: 'Shedding Scales & Flag-Detonation (1×1 Wyrm)',
+        tag: 'Slay the Spire Slime Boss × Flag Ammo',
+        desc: 'Flag 3 confirmed mines inside Vaelkor’s 5×5 Crystal Zone to arm a zero-retaliation Harmonic Shatter blast (consuming 1 flag to defuse a mine & hit for 2 DMG + 4t stun!). Splits into 2 Shard Slimes at 50% HP.'
+      }
+    ];
+    const sovereignOpts = [
+      {
+        id: 'S1', badge: 'RECOMMENDED', name: 'The Eclipse Architect (3-Phase Balatro Boss Blinds)',
+        tag: '33% / 66% / 90% Board Clear Seals',
+        desc: 'Clearing safe tiles shatters 3 Eclipse Seals (directly honoring Lore Trace #4!). Phase 1: Shroud Mist + Eclipses 1 random passive Relic. Phase 2: Quiver Tithe (drains 1 flag or 20g) + Eclipse Phantom. Phase 3: All Relics burst back online for a mortal 5 HP final duel!'
+      },
+      {
+        id: 'S2', badge: 'CEREBRAL', name: 'The Counterfeit Sovereign (Rule-Bound Mirror Zones)',
+        tag: 'DemonCrawl × Deterministic Logic Twist',
+        desc: 'Projects two glowing 4×4 Mirror Rings where stone numbers obey a clearly shown rule (+1 Phantom Echo or ODD/EVEN Parity Veil). Flag 2 mines inside a ring to shatter the mirror for 2 DMG and restore honest digits.'
+      },
+      {
+        id: 'S3', badge: 'BEST STORY PAYOFF', name: 'Collector of Unfinished Heroes (Vanguard Echoes & Soul-Vaults)',
+        tag: 'Pairs Great With S1! • Mercy vs. Steel',
+        desc: 'Sovereign locks 2 of your Relics in Violet Soul-Vaults and summons corrupted echoes of Bren, Mira & Veyra. Melee kills them — but CORNER-KILLING an Echo frees your fallen companion’s spirit for a huge heroic boon (Aegis, Heal, +4 Flags)!'
+      }
+    ];
+    const uiOpts = [
+      {
+        id: 'UI-1', badge: 'RECOMMENDED', name: '14px Floor + 12 Universal Pixel Icons',
+        tag: 'Zero Squinting • Balatro Color Coding',
+        desc: 'Raise card descriptions from 11px to 14px RichTextLabel with color-coded numbers and 16×16 icons (⚔ DMG, ⏱ Turns, 🛡 Armor, ⌖ Corner, 🚩 Flags, 🪙 Gold, ⚡ Charges, ⚒ +1). Trim card faces to 1–2 crisp lines.'
+      },
+      {
+        id: 'UI-2', badge: 'RECOMMENDED', name: 'Hover Popover + Right-Click Expanded Inspector',
+        tag: 'Slay the Spire Progressive Disclosure',
+        desc: 'Hovering for 0.15s shows a clean floating card (replacing the clipped bottom bar!) + auto-attached side Keyword boxes. Right-clicking ANY Shop/Spoils/HUD/Board item opens a zoomed Inspector with Masterwork +1 diff & full Item Lore!'
+      },
+      {
+        id: 'UI-3', badge: 'RECOMMENDED', name: 'Compact 40×40 Icon Relic Dock',
+        tag: 'Fits 20 Relics Without Scrolling',
+        desc: 'Shrink wide bottom-bar relic text pills into crisp 40×40 framed pixel icons (with ★ gold corner badge for +1 Masterwork & cyan charge pip). Full details appear on hover or right-click!'
+      }
+    ];
+
+    const pickedBosses = new Set(['V1', 'S1', 'S3']);
+    const pickedUI = new Set(['UI-1', 'UI-2', 'UI-3']);
+
+    function renderBossAndUI() {
+      renderChoiceGrid('vaelkor-grid', vaelkorOpts, pickedBosses, 'boss-pick-summary');
+      renderChoiceGrid('sovereign-grid', sovereignOpts, pickedBosses, 'boss-pick-summary');
+      renderChoiceGrid('ui-grid', uiOpts, pickedUI, 'ui-pick-summary');
+    }
+    renderBossAndUI();
+
     // 1-Click Copy My Picks button so clicking cards translates straight into a chat paste!
     const copyBtn = document.getElementById('copy-votes-btn');
     const copyToast = document.getElementById('copy-toast');
     if (copyBtn) {
       copyBtn.addEventListener('click', () => {
-        const nextArr = Array.from(pickedNext);
-        const msg = nextArr.length
-          ? `My Next Step picks from the Design Board: ${nextArr.join(' + ')}`
-          : 'No Next Step cards selected yet — click cards on Tab 7 first!';
+        const bArr = Array.from(pickedBosses);
+        const uArr = Array.from(pickedUI);
+        const nArr = Array.from(pickedNext);
+        const parts = [];
+        if (bArr.length) parts.push(`Bosses: ${bArr.join(' + ')}`);
+        if (uArr.length) parts.push(`UI: ${uArr.join(' + ')}`);
+        if (nArr.length) parts.push(`Next: ${nArr.join(' + ')}`);
+        const msg = parts.length ? `My Design Board picks — ${parts.join(' | ')}` : 'Click cards first to build your vote!';
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(msg).catch(() => {});
         }

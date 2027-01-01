@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delvesweeper — Studio Art Direction Board</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  
+  <script>
+    // Apply Delvesweeper dark-fantasy defaults only if opened standalone without host CSS tokens
+    (function () {
+      const root = document.documentElement;
+      const cs = getComputedStyle(root);
+      if (!cs.getPropertyValue('--background').trim()) {
+        const defaults = {
+          '--background': '#0e0a18',
+          '--card': '#191326',
+          '--border': '#322847',
+          '--primary': '#a675f5',
+          '--primary-foreground': '#0c0714',
+          '--foreground': '#f3edf9',
+          '--muted-foreground': '#a59bb8',
+          '--success': '#50d890',
+          '--warning': '#f5c542',
+          '--error': '#fe5f55',
+        };
+        for (const [k, v] of Object.entries(defaults)) root.style.setProperty(k, v);
+      }
+    })();
+  </script>
+
+  <style>
+
+    /* Dark-fantasy fallback tokens ONLY if host viewer didn't inject them */
+    .tab-list {
+      display: flex;
+      gap: 0.5rem;
+      overflow-x: auto;
+      padding-bottom: 0.35rem;
+      scroll-snap-type: inline proximity;
+      scrollbar-width: thin;
+    }
+    .tab-btn {
+      position: relative;
+      flex: none;
+      scroll-snap-align: start;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .tab-btn[aria-selected="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    /* Non-color shape indicator (WCAG 1.4.1 / Forced Colors safe) */
+    .tab-btn[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 0.6rem -1px 0.6rem;
+      border-block-end: 3px solid currentColor;
+      border-radius: 999px;
+    }
+    .pixel-art {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    .sprite-stage {
+      background-image:
+        linear-gradient(45deg, rgba(255,255,255,0.035) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(255,255,255,0.035) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(255,255,255,0.035) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(255,255,255,0.035) 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+    .art-card {
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .art-card:hover {
+      transform: translateY(-2px);
+    }
+    /* Native modal dialog light-dismiss + scroll containment */
+    dialog:modal {
+      overscroll-behavior: contain;
+      max-width: min(94vw, 1080px);
+      max-height: 92vh;
+      margin: auto;
+      padding: 0;
+      border-radius: 1rem;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--foreground);
+    }
+    dialog::backdrop {
+      overflow: hidden;
+      overscroll-behavior: contain;
+      background: rgba(6, 4, 14, 0.84);
+      backdrop-filter: blur(4px);
+    }
+    /* Rating pills */
+    .rate-pill[data-selected="true"][data-rating="keep"] {
+      border-color: var(--success);
+      color: var(--success);
+      background: color-mix(in srgb, var(--success) 16%, transparent);
+    }
+    .rate-pill[data-selected="true"][data-rating="tweak"] {
+      border-color: var(--warning);
+      color: var(--warning);
+      background: color-mix(in srgb, var(--warning) 16%, transparent);
+    }
+    .rate-pill[data-selected="true"][data-rating="redo"] {
+      border-color: var(--error);
+      color: var(--error);
+      background: color-mix(in srgb, var(--error) 16%, transparent);
+    }
+    /* Playing state equalizer bars */
+    @keyframes eqBounce {
+      0%, 100% { transform: scaleY(0.28); }
+      50% { transform: scaleY(1); }
+    }
+    .eq-bar {
+      display: inline-block;
+      width: 3px;
+      height: 12px;
+      border-radius: 2px;
+      background: var(--primary);
+      transform-origin: bottom;
+    }
+    .is-playing .eq-bar:nth-child(1) { animation: eqBounce 0.55s ease-in-out infinite; }
+    .is-playing .eq-bar:nth-child(2) { animation: eqBounce 0.42s ease-in-out 0.12s infinite; }
+    .is-playing .eq-bar:nth-child(3) { animation: eqBounce 0.62s ease-in-out 0.24s infinite; }
+    .track-card[data-playing="true"] {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent);
+    }
+    input[type="range"] {
+      accent-color: var(--primary);
+    }
+
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
+  <div class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+    <!-- Header -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div class="space-y-1.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--border)] text-[var(--muted-foreground)]">DELVESWEEPER • ART DIRECTION WALL</span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--primary)] text-[var(--primary)]">6 Live Anime Keyframes</span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--success)] text-[var(--success)]">100 ASSETS WIRED</span>
+        </div>
+        <h1 class="text-2xl font-bold tracking-tight">Delvesweeper — Studio Art Board &amp; Asset Gallery</h1>
+        <p class="text-sm text-[var(--muted-foreground)]">
+          Concept art &amp; anime intro keyframes, crisp pixel-art enemy &amp; tile spritesheets, all 27 relics + 6 supplies, 16 parchment journal illustrations, and 8-floor biome palettes. Click any image to inspect full-size.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 shrink-0 text-xs">
+        <div class="px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-center">
+          <div class="font-bold text-base text-[var(--primary)]" id="art-review-count">0</div>
+          <div class="text-[var(--muted-foreground)]">Notes / Flags</div>
+        </div>
+        <div class="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]" title="Pixel sprite display scale">
+          <span class="text-[var(--muted-foreground)] px-1">Zoom:</span>
+          <button type="button" class="zoom-btn px-2 py-1 rounded text-xs font-semibold cursor-pointer border border-transparent" data-scale="2">2×</button>
+          <button type="button" class="zoom-btn px-2 py-1 rounded text-xs font-semibold cursor-pointer border border-[var(--primary)] text-[var(--primary)]" data-scale="3">3×</button>
+          <button type="button" class="zoom-btn px-2 py-1 rounded text-xs font-semibold cursor-pointer border border-transparent" data-scale="4">4×</button>
+        </div>
+        <button id="copy-art-notes-btn" type="button" class="px-3.5 py-2.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-xs cursor-pointer shrink-0">
+          📋 Copy Art Notes for Chat
+        </button>
+      </div>
+    </header>
+
+    <!-- Copy Toast & Fallback Drawer -->
+    <div id="art-copy-toast" class="hidden rounded-xl border border-[var(--success)] bg-[var(--card)] p-3.5 text-xs space-y-2" role="status" aria-live="polite">
+      <div class="flex items-center justify-between gap-2">
+        <span id="art-copy-msg" class="font-semibold text-[var(--success)]"></span>
+        <button type="button" id="art-copy-close" class="px-2 py-0.5 rounded border border-[var(--border)] text-[var(--muted-foreground)] cursor-pointer">Dismiss</button>
+      </div>
+      <textarea id="art-copy-preview" readonly rows="4" class="hidden w-full rounded-lg bg-[var(--background)] border border-[var(--border)] p-2 font-mono text-[11px] text-[var(--foreground)]"></textarea>
+    </div>
+
+    <!-- Accessible Single-Row Tablist -->
+    <div class="tab-list" role="tablist" focusgroup="tablist nomemory" aria-label="Art board sections">
+      <button type="button" role="tab" id="tab-concepts" aria-selected="true" focusgroupstart
+              class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer"
+              data-tab="concepts">🎨 1. Concept Art &amp; Keyframes (13)</button>
+      <button type="button" role="tab" id="tab-enemies" aria-selected="false"
+              class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer"
+              data-tab="enemies">👾 2. Enemies, Hazards &amp; Tiles (38)</button>
+      <button type="button" role="tab" id="tab-relics" aria-selected="false"
+              class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer"
+              data-tab="relics">🗡️ 3. Relics &amp; Supplies (33)</button>
+      <button type="button" role="tab" id="tab-journal" aria-selected="false"
+              class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer"
+              data-tab="journal">📜 4. Field Journal (16)</button>
+      <button type="button" role="tab" id="tab-biomes" aria-selected="false"
+              class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer"
+              data-tab="biomes">🌈 5. 8-Floor Biomes &amp; Palettes (8)</button>
+    </div>
+
+    <!-- PANEL 1: CONCEPT ART & KEYFRAMES -->
+    <section id="panel-concepts" role="tabpanel" aria-labelledby="tab-concepts">
+      <div class="space-y-6">
+        <!-- Anime Keyframes -->
+        <div class="bg-[var(--card)] border border-[var(--primary)]/50 rounded-xl p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">ANIME INTRO CUTSCENE • KEYFRAME SEQUENCE</span>
+              <h2 class="text-lg font-bold mt-0.5">Anime Cutscene Keyframes (Act 1 – Act 4)</h2>
+              <p class="text-sm text-[var(--muted-foreground)]">
+                Auto-discovered by <code>tools/build_boards.py</code>. Click any keyframe for full-screen Lightbox inspection and leave shot-specific art direction notes below.
+              </p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-semibold border border-[var(--primary)] text-[var(--primary)] shrink-0">6 / 6 Active</span>
+          </div>
+          <div id="anime-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+
+        <!-- Core Concept Art & Storyboards -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">PRE-PRODUCTION &amp; VISUAL DEVELOPMENT</span>
+              <h2 class="text-lg font-bold mt-0.5">Core Concept Art &amp; Storyboards (7)</h2>
+              <p class="text-sm text-[var(--muted-foreground)]">
+                Foundational concept paintings defining the Ironclad Vanguard, Vaelkor, the Hollow Sovereign, Slime &amp; Goblin rosters, and Dungeon Trace mood.
+              </p>
+            </div>
+          </div>
+          <div id="concept-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+
+        <div id="section-note-concepts"></div>
+      </div>
+    </section>
+
+    <!-- PANEL 2: ENEMY SPRITESHEET SHOWCASE -->
+    <section id="panel-enemies" role="tabpanel" aria-labelledby="tab-enemies" hidden="until-found">
+      <div class="space-y-6">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-[var(--success)]">6 VARIANTS • 9 SPRITE STATES</span>
+              <h2 class="text-lg font-bold mt-0.5">Slime Roster Spritesheet</h2>
+              <p class="text-sm text-[var(--muted-foreground)]">
+                Rendered with crisp <code>image-rendering: pixelated</code>. Includes Emerald sleep/awake/angry states, Frost, Venom, Cinder, Armored &amp; Cracked Bone, and Gilded Mimic.
+              </p>
+            </div>
+          </div>
+          <div id="slime-sprite-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">5 ARCHETYPES • PACKS, SYMBIOSIS &amp; SPECIALISTS</span>
+            <h2 class="text-lg font-bold mt-0.5">Goblin Tribe Spritesheet (5)</h2>
+            <p class="text-sm text-[var(--muted-foreground)]">
+              Exiled Goblin, Pack Raider, Slime-Tamer, Burrow Slink, and Gilded Herald — crisp 32×32 pixel silhouettes designed for instant readability at 16×14 board scale.
+            </p>
+          </div>
+          <div id="goblin-sprite-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">BOARD READABILITY KIT • 24 SPRITES</span>
+            <h2 class="text-lg font-bold mt-0.5">Hazards, Overlays, Flagstones, Lore Traces &amp; HUD Icons</h2>
+            <p class="text-sm text-[var(--muted-foreground)]">
+              Mines, Alarm Traps, Gilded Vaults, Flags, Permafrost &amp; Spore overlays, 8 stone/floor tile variants, 4 faction trace tokens, and HUD icons.
+            </p>
+          </div>
+          <div id="world-sprite-sections" class="space-y-5"></div>
+        </div>
+
+        <div id="section-note-enemies"></div>
+      </div>
+    </section>
+
+    <!-- PANEL 3: ITEMS & RELICS GALLERY -->
+    <section id="panel-relics" role="tabpanel" aria-labelledby="tab-relics" hidden="until-found">
+      <div class="space-y-5">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">27 RELICS + 6 SUPPLIES</span>
+              <h2 class="text-lg font-bold mt-0.5">Items, Relics &amp; Shop Supplies Gallery</h2>
+              <p class="text-sm text-[var(--muted-foreground)]">
+                All 22 Standard Relics, 3 Black Market Legendaries, 2 Instant Reward Fallbacks, and 6 Peddler Shop Supplies with Masterwork +1 Anvil upgrade previews.
+              </p>
+            </div>
+            <input id="relic-search" type="search" placeholder="Filter relics or supplies..."
+                   class="px-3 py-2 rounded-lg text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] w-full md:w-60" />
+          </div>
+          <div class="flex flex-wrap gap-2 text-xs" id="relic-filters">
+            <button type="button" class="relic-filter px-3 py-1.5 rounded-full border border-[var(--primary)] text-[var(--primary)] font-semibold cursor-pointer" data-filter="all">All (33)</button>
+            <button type="button" class="relic-filter px-3 py-1.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold cursor-pointer" data-filter="standard">Standard Relics (22)</button>
+            <button type="button" class="relic-filter px-3 py-1.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold cursor-pointer" data-filter="legendary">★ Legendaries (3)</button>
+            <button type="button" class="relic-filter px-3 py-1.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold cursor-pointer" data-filter="instant">Instant Rewards (2)</button>
+            <button type="button" class="relic-filter px-3 py-1.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold cursor-pointer" data-filter="supply">Shop Supplies (6)</button>
+          </div>
+          <div id="relic-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </div>
+
+        <div id="section-note-relics"></div>
+      </div>
+    </section>
+
+    <!-- PANEL 4: FIELD JOURNAL ILLUSTRATIONS -->
+    <section id="panel-journal" role="tabpanel" aria-labelledby="tab-journal" hidden="until-found">
+      <div class="space-y-5">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">PARCHMENT &amp; INK CODEX • 16 ILLUSTRATIONS</span>
+            <h2 class="text-lg font-bold mt-0.5">Field Journal Illustrations (160×104 Pixel Inkwork)</h2>
+            <p class="text-sm text-[var(--muted-foreground)]">
+              Illustrated ink sketches displayed inside the <code>[J]</code> Field Journal across all 4 lore factions (Ironclad Company, Search Party, Long-Lost Delvers, Hollow Sovereign Victims).
+            </p>
+          </div>
+          <div id="journal-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </div>
+
+        <div id="section-note-journal"></div>
+      </div>
+    </section>
+
+    <!-- PANEL 5: 8-FLOOR BIOME PALETTES -->
+    <section id="panel-biomes" role="tabpanel" aria-labelledby="tab-biomes" hidden="until-found">
+      <div class="space-y-5">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">SWIRL SHADER &amp; ATMOSPHERIC PROGRESSION</span>
+            <h2 class="text-lg font-bold mt-0.5">8-Floor Biome Palettes &amp; Visual Direction</h2>
+            <p class="text-sm text-[var(--muted-foreground)]">
+              Exact 3-stop shader palettes from <code>scripts/main.gd</code> (Primary Swirl, Secondary Glow, Deep Void). Click any color chip to copy its <code>#HEX</code> code!
+            </p>
+          </div>
+          <div id="biome-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">CAMP &amp; INTERFACE SYSTEM</span>
+            <h2 class="text-lg font-bold mt-0.5">Shop Hearth &amp; Core UI Semantic Swatches</h2>
+          </div>
+          <div id="extra-palette-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+
+        <div id="section-note-biomes"></div>
+      </div>
+    </section>
+
+    <footer class="text-center text-xs text-[var(--muted-foreground)] py-3 border-t border-[var(--border)]">
+      Delvesweeper Studio Art Board • Auto-generated by <code>tools/build_boards.py</code> (2027-01-01 16:34 UTC) • Notes persist locally in browser storage
+    </footer>
+  </div>
+
+  <!-- Native Modal Lightbox Dialog -->
+  <dialog id="art-lightbox" closedby="any" aria-labelledby="lb-title" class="w-full overflow-hidden shadow-2xl">
+    <div class="flex flex-col max-h-[90vh]">
+      <div class="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-[var(--border)] bg-[var(--card)]">
+        <div class="min-w-0">
+          <div id="lb-tag" class="text-[11px] font-bold uppercase tracking-wider text-[var(--primary)]"></div>
+          <h1 id="lb-title" class="text-base font-bold truncate">Asset Preview</h1>
+        </div>
+        <form method="dialog">
+          <button type="submit" autofocus class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer">✕ Close (Esc)</button>
+        </form>
+      </div>
+      <div id="lb-stage" class="p-6 flex items-center justify-center bg-[var(--background)] overflow-auto min-h-[280px]">
+        <img id="lb-img" src="" alt="" class="max-h-[62vh] max-w-full rounded-lg border border-[var(--border)]" />
+      </div>
+      <div class="px-5 py-3.5 border-t border-[var(--border)] bg-[var(--card)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+        <p id="lb-desc" class="text-[var(--muted-foreground)]"></p>
+        <code id="lb-meta" class="px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] shrink-0"></code>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    const ART_DATA = {"mode": "repo", "concepts": [{"id": "concept:cutscene_march.jpg", "filename": "cutscene_march.jpg", "src": "./concept_art/cutscene_march.jpg", "title": "Intro Shot 01 — The Ironclad Vanguard Descent", "tag": "CUTSCENE • ACT 1", "accent": "#a675f5", "desc": "Sir Aldric, Mira, Bren, and Captain Veyra descending the Amethyst Steps toward Vaelkor's lair.", "size": "1344×756", "kb": 755, "exists": true}, {"id": "concept:storyboard_boss_fight.jpg", "filename": "storyboard_boss_fight.jpg", "src": "./concept_art/storyboard_boss_fight.jpg", "title": "Intro Shot 02 — Vaelkor the Crystal Wyrm Clash", "tag": "STORYBOARD • ACT 2", "accent": "#f5c542", "desc": "Triumphant peak right before the twist — shattered crystal scales and Sir Aldric's raised greatsword.", "size": "1344×756", "kb": 863, "exists": true}, {"id": "concept:storyboard_ambush_shadow.jpg", "filename": "storyboard_ambush_shadow.jpg", "src": "./concept_art/storyboard_ambush_shadow.jpg", "title": "Intro Shot 03 — The Hollow Sovereign's Ambush", "tag": "STORYBOARD • ACT 3", "accent": "#fe5f55", "desc": "First-person fallen POV as violet lightning tears the cathedral roof and twin pale eyes appear.", "size": "1344×756", "kb": 629, "exists": true}, {"id": "concept:cutscene_awakening.jpg", "filename": "cutscene_awakening.jpg", "src": "./concept_art/cutscene_awakening.jpg", "title": "Intro Shot 04 — Awakening Alone in the Crypt", "tag": "CUTSCENE • ACT 4", "accent": "#50d890", "desc": "Cold silent crypt awakening with chalk arrows, Veyra's red ribbon, and a mine-rigged floor.", "size": "1344×756", "kb": 702, "exists": true}, {"id": "concept:slime_concepts.jpg", "filename": "slime_concepts.jpg", "src": "./concept_art/slime_concepts.jpg", "title": "Slime Roster Concept Sheet (6 Elemental Variants)", "tag": "ENEMY CONCEPT", "accent": "#3ec464", "desc": "Visual exploration of Emerald, Frost, Venom, Cinder, Armored Bone, and Gilded Mimic slimes.", "size": "1344×756", "kb": 723, "exists": true}, {"id": "concept:goblin_concepts.jpg", "filename": "goblin_concepts.jpg", "src": "./concept_art/goblin_concepts.jpg", "title": "Goblin Tribe & Slime-Symbiosis Concept Sheet", "tag": "ENEMY CONCEPT", "accent": "#ff9e42", "desc": "Exiled Goblin, Pack Raiders, Symbiotic Slime-Tamers, Burrow Slinks, and Gilded Heralds.", "size": "1344×756", "kb": 785, "exists": true}, {"id": "concept:dungeon_traces_mood.jpg", "filename": "dungeon_traces_mood.jpg", "src": "./concept_art/dungeon_traces_mood.jpg", "title": "Dungeon Traces & Field Journal Mood Painting", "tag": "ENVIRONMENT MOOD", "accent": "#7fd6ff", "desc": "Environmental storytelling props: chalk marks, bloodied ribbon, broken dawn lantern, obsidian shards.", "size": "1344×756", "kb": 770, "exists": true}], "anime_frames": [{"id": "anime:anime_01_vanguard", "filename": "anime_01_vanguard_march.jpg", "src": "./concept_art/anime_01_vanguard_march.jpg", "title": "Anime Keyframe 01 — The Ironclad Vanguard March", "tag": "SHOT 01 • ACT 1 DESCENT", "accent": "#a675f5", "desc": "Widescreen dark-fantasy anime keyframe of the four-hero party marching down torchlit amethyst steps.", "size": "1280×720", "kb": 236, "exists": true, "source_path": "/home/antigravity/capncatfish16-web/roguelike-minesweeper/docs/concept_art/anime_01_vanguard_march.jpg"}, {"id": "anime:anime_02_wyrm_clash", "filename": "anime_02_wyrm_leap.jpg", "src": "./concept_art/anime_02_wyrm_leap.jpg", "title": "Anime Keyframe 02 — Vaelkor the Crystal Wyrm Leap", "tag": "SHOT 02 • ACT 2 BOSS CLASH", "accent": "#f5c542", "desc": "High-action confrontation with the towering crystalline wyrm beneath the cavern dome.", "size": "1280×720", "kb": 287, "exists": true, "source_path": "/home/antigravity/capncatfish16-web/roguelike-minesweeper/docs/concept_art/anime_02_wyrm_leap.jpg"}, {"id": "anime:anime_03_slash_impact", "filename": "anime_03_wyrm_slash_impact.jpg", "src": "./concept_art/anime_03_wyrm_slash_impact.jpg", "title": "Anime Keyframe 03 — The Final Greatsword Impact", "tag": "SHOT 03 • ACT 2B IMPACT FRAME", "accent": "#ff9e42", "desc": "Dynamic anime sakuga impact frame as Sir Aldric shatters Vaelkor's amethyst crest.", "size": "1280×720", "kb": 296, "exists": true, "source_path": "/home/antigravity/capncatfish16-web/roguelike-minesweeper/docs/concept_art/anime_03_wyrm_slash_impact.jpg"}, {"id": "anime:anime_04_sovereign_ambush", "filename": "anime_04_sovereign_descent.jpg", "src": "./concept_art/anime_04_sovereign_descent.jpg", "title": "Anime Keyframe 04 — The Hollow Sovereign Descends", "tag": "SHOT 04 • ACT 3 AMBUSH", "accent": "#fe5f55", "desc": "Catastrophic violet eclipse beam splitting the vault ceiling as the third party intervenes.", "size": "1280×720", "kb": 281, "exists": true, "source_path": "/home/antigravity/capncatfish16-web/roguelike-minesweeper/docs/concept_art/anime_04_sovereign_descent.jpg"}, {"id": "anime:anime_05_sovereign_eyes", "filename": "anime_05_sovereign_eyes_closeup.jpg", "src": "./concept_art/anime_05_sovereign_eyes_closeup.jpg", "title": "Anime Keyframe 05 — Twin Pale Eyes in the Dark", "tag": "SHOT 05 • ACT 3B POV CLOSE-UP", "accent": "#d580ff", "desc": "Chilling close-up POV before blackout as the Hollow Sovereign steps over fallen heroes.", "size": "1280×720", "kb": 201, "exists": true, "source_path": "/home/antigravity/capncatfish16-web/roguelike-minesweeper/docs/concept_art/anime_05_sovereign_eyes_closeup.jpg"}, {"id": "anime:anime_06_awakening", "filename": "anime_06_crypt_awakening.jpg", "src": "./concept_art/anime_06_crypt_awakening.jpg", "title": "Anime Keyframe 06 — Awakening Alone in the Crypt", "tag": "SHOT 06 • ACT 4 AWAKENING", "accent": "#50d890", "desc": "Quiet, melancholic wide frame of Aldric rising beside a lantern and crimson silk ribbon.", "size": "1280×720", "kb": 196, "exists": true, "source_path": "/home/antigravity/capncatfish16-web/roguelike-minesweeper/docs/concept_art/anime_06_crypt_awakening.jpg"}], "slimes": [{"id": "sprite:slime_awake.png", "filename": "slime_awake.png", "src": "../assets/sprites/slime_awake.png", "name": "Emerald Ooze (Awake)", "variant": "1 / 6 • Classic", "color": "#3ec464", "stats": "2–3 HP • 10t • 1 DMG", "ability": "Baseline Sleeper — corner to slay safely.", "size": "32×32"}, {"id": "sprite:slime_sleep.png", "filename": "slime_sleep.png", "src": "../assets/sprites/slime_sleep.png", "name": "Emerald Ooze (Sleeping)", "variant": "State Sprite", "color": "#3ec464", "stats": "Dormant State", "ability": "Naps until an adjacent tile is revealed or jarred.", "size": "32×32"}, {"id": "sprite:slime_angry.png", "filename": "slime_angry.png", "src": "../assets/sprites/slime_angry.png", "name": "Emerald Ooze (Wind-Up / Angry)", "variant": "State Sprite", "color": "#fe5f55", "stats": "Timer <= 2t", "ability": "Telegraphs imminent strike on next turn.", "size": "32×32"}, {"id": "sprite:slime_frost.png", "filename": "slime_frost.png", "src": "../assets/sprites/slime_frost.png", "name": "Frost Slime (Glacier)", "variant": "2 / 6 • Permafrost", "color": "#58c4ff", "stats": "2 HP • 12t • 1 DMG", "ability": "Permafrost Seal — refreezes 2 revealed tiles into icy stone.", "size": "32×32"}, {"id": "sprite:slime_venom.png", "filename": "slime_venom.png", "src": "../assets/sprites/slime_venom.png", "name": "Venom Slime (Blight)", "variant": "3 / 6 • Spore Cloud", "color": "#c466ff", "stats": "2 HP • 9t • 1 DMG", "ability": "Spore Cloud — masks adjacent stone number with '?' while awake.", "size": "32×32"}, {"id": "sprite:slime_cinder.png", "filename": "slime_cinder.png", "src": "../assets/sprites/slime_cinder.png", "name": "Cinder Slime (Pyro)", "variant": "4 / 6 • Volatile Core", "color": "#ff7b29", "stats": "2 HP • 8t Fast! • 2 DMG", "ability": "Volatile Core — explodes for 1 burn dmg on melee kill; corner it!", "size": "32×32"}, {"id": "sprite:slime_bone_armored.png", "filename": "slime_bone_armored.png", "src": "../assets/sprites/slime_bone_armored.png", "name": "Bone Slime (Armored Visor)", "variant": "5 / 6 • Armored", "color": "#c8c2d6", "stats": "3 HP • 11t • 1 DMG", "ability": "Visor Shell — immune to corner-kill until cracked by 1 melee hit.", "size": "32×32"}, {"id": "sprite:slime_bone_cracked.png", "filename": "slime_bone_cracked.png", "src": "../assets/sprites/slime_bone_cracked.png", "name": "Bone Slime (Cracked Shell)", "variant": "5 / 6 • Vulnerable", "color": "#a8a2b8", "stats": "Shell Shattered", "ability": "Exposed ooze core — now vulnerable to instant corner-kill!", "size": "32×32"}, {"id": "sprite:slime_gilded.png", "filename": "slime_gilded.png", "src": "../assets/sprites/slime_gilded.png", "name": "Gilded Mimic Slime", "variant": "6 / 6 • Treasure Rush", "color": "#f5c542", "stats": "3 HP • 7t Flees! • 0 DMG", "ability": "Tunnels away at 0t! Slay or corner fast for 25g + 1 Key jackpot.", "size": "32×32"}], "goblins": [{"id": "sprite:goblin_exile.png", "filename": "goblin_exile.png", "src": "../assets/sprites/goblin_exile.png", "name": "Exiled Goblin", "variant": "Floor 2 Solo Intro", "color": "#9ee06e", "stats": "2 HP • 9t • 4g+10% → 10g+20%", "ability": "Escalating heist loner; pilfers a Relic on Raid 3.", "size": "32×32"}, {"id": "sprite:goblin_raider.png", "filename": "goblin_raider.png", "src": "../assets/sprites/goblin_raider.png", "name": "Goblin Raider Pack", "variant": "Floors 3–8 Packs", "color": "#f5c542", "stats": "2 HP • 9t • 5g+12% → 13g+24%", "ability": "Wakes packmates together; Pack Ambush (-5g, -1 HP) on melee until lone.", "size": "32×32"}, {"id": "sprite:goblin_tamer.png", "filename": "goblin_tamer.png", "src": "../assets/sprites/goblin_tamer.png", "name": "Goblin Slime-Tamer", "variant": "Symbiosis • Floors 4/6/8", "color": "#4be89c", "stats": "2 HP • 9t • Emerald Tether", "ability": "Bonded Slime shields Tamer from melee; cornering Tamer stuns Slime (+4t).", "size": "32×32"}, {"id": "sprite:goblin_burrower.png", "filename": "goblin_burrower.png", "src": "../assets/sprites/goblin_burrower.png", "name": "Burrow Slink", "variant": "Special • B2 Tunnel Escape", "color": "#ff9e42", "stats": "2 HP • 8t Fast! • 6g+15% → 16g+29%", "ability": "Pilfers Relic on Raid 2; burrows away FOREVER on Raid 3 leaving a Trap!", "size": "32×32"}, {"id": "sprite:goblin_briber.png", "filename": "goblin_briber.png", "src": "../assets/sprites/goblin_briber.png", "name": "Gilded Herald", "variant": "Special • B3 Greed Bribe", "color": "#d580ff", "stats": "2 HP • 9t • 4g+10% → 10g+20%", "ability": "Every raid blows its brass horn, waking 1 sleeper & slashing Slimes -2t!", "size": "32×32"}], "world_sprites": [{"id": "sprite:mine.png", "filename": "mine.png", "src": "../assets/sprites/mine.png", "name": "Black-Iron Mine", "subgroup": "Hazards & Overlays", "role": "1 HP blast hazard • hidden under stone", "size": "32×32"}, {"id": "sprite:trap.png", "filename": "trap.png", "src": "../assets/sprites/trap.png", "name": "Alarm Spike Trap", "subgroup": "Hazards & Overlays", "role": "Enrages all monsters (-4t) or deals 1 DMG", "size": "32×32"}, {"id": "sprite:vault.png", "filename": "vault.png", "src": "../assets/sprites/vault.png", "name": "Gilded Dungeon Vault", "subgroup": "Hazards & Overlays", "role": "Requires 1 Key • awards a free Relic", "size": "32×32"}, {"id": "sprite:flag.png", "filename": "flag.png", "src": "../assets/sprites/flag.png", "name": "Iron Marker Flag", "subgroup": "Hazards & Overlays", "role": "Finite quiver tactical danger marker", "size": "32×32"}, {"id": "sprite:overlay_frost.png", "filename": "overlay_frost.png", "src": "../assets/sprites/overlay_frost.png", "name": "Permafrost Ice Overlay", "subgroup": "Hazards & Overlays", "role": "Frost Slime refrozen flagstone glaze", "size": "32×32"}, {"id": "sprite:overlay_spore.png", "filename": "overlay_spore.png", "src": "../assets/sprites/overlay_spore.png", "name": "Venom Spore Mist", "subgroup": "Hazards & Overlays", "role": "Venom Slime toxic '?' number mask", "size": "32×32"}, {"id": "sprite:tile_stone_0.png", "filename": "tile_stone_0.png", "src": "../assets/sprites/tile_stone_0.png", "name": "Covered Stone Variant 0", "subgroup": "Dungeon Tiles", "role": "Unrevealed dungeon flagstone (base)", "size": "32×32"}, {"id": "sprite:tile_stone_1.png", "filename": "tile_stone_1.png", "src": "../assets/sprites/tile_stone_1.png", "name": "Covered Stone Variant 1", "subgroup": "Dungeon Tiles", "role": "Unrevealed flagstone (weathered crack)", "size": "32×32"}, {"id": "sprite:tile_stone_2.png", "filename": "tile_stone_2.png", "src": "../assets/sprites/tile_stone_2.png", "name": "Covered Stone Variant 2", "subgroup": "Dungeon Tiles", "role": "Unrevealed flagstone (chiseled corner)", "size": "32×32"}, {"id": "sprite:tile_stone_3.png", "filename": "tile_stone_3.png", "src": "../assets/sprites/tile_stone_3.png", "name": "Covered Stone Variant 3", "subgroup": "Dungeon Tiles", "role": "Unrevealed flagstone (mossy edge)", "size": "32×32"}, {"id": "sprite:tile_floor_0.png", "filename": "tile_floor_0.png", "src": "../assets/sprites/tile_floor_0.png", "name": "Revealed Floor Variant 0", "subgroup": "Dungeon Tiles", "role": "Cleared dungeon slab (base)", "size": "32×32"}, {"id": "sprite:tile_floor_1.png", "filename": "tile_floor_1.png", "src": "../assets/sprites/tile_floor_1.png", "name": "Revealed Floor Variant 1", "subgroup": "Dungeon Tiles", "role": "Cleared dungeon slab (chipped)", "size": "32×32"}, {"id": "sprite:tile_floor_2.png", "filename": "tile_floor_2.png", "src": "../assets/sprites/tile_floor_2.png", "name": "Revealed Floor Variant 2", "subgroup": "Dungeon Tiles", "role": "Cleared dungeon slab (runed)", "size": "32×32"}, {"id": "sprite:tile_floor_3.png", "filename": "tile_floor_3.png", "src": "../assets/sprites/tile_floor_3.png", "name": "Revealed Floor Variant 3", "subgroup": "Dungeon Tiles", "role": "Cleared dungeon slab (pebbled)", "size": "32×32"}, {"id": "sprite:trace_company.png", "filename": "trace_company.png", "src": "../assets/sprites/trace_company.png", "name": "Ironclad Company Trace", "subgroup": "Lore Trace Tokens", "role": "Red ribbon / Vanguard faction marker", "size": "24×24"}, {"id": "sprite:trace_search.png", "filename": "trace_search.png", "src": "../assets/sprites/trace_search.png", "name": "Search Party Trace", "subgroup": "Lore Trace Tokens", "role": "Amber lantern / Rescue squad marker", "size": "24×24"}, {"id": "sprite:trace_ancient.png", "filename": "trace_ancient.png", "src": "../assets/sprites/trace_ancient.png", "name": "Long-Lost Delver Trace", "subgroup": "Lore Trace Tokens", "role": "Emerald seal / Old Crown sapper marker", "size": "24×24"}, {"id": "sprite:trace_shadow.png", "filename": "trace_shadow.png", "src": "../assets/sprites/trace_shadow.png", "name": "Hollow Sovereign Trace", "subgroup": "Lore Trace Tokens", "role": "Violet eclipse shard / Sovereign marker", "size": "24×24"}, {"id": "sprite:heart_full.png", "filename": "heart_full.png", "src": "../assets/sprites/heart_full.png", "name": "Heart Full", "subgroup": "HUD & UI Icons", "role": "Active player vitality heart", "size": "24×24"}, {"id": "sprite:heart_empty.png", "filename": "heart_empty.png", "src": "../assets/sprites/heart_empty.png", "name": "Heart Empty", "subgroup": "HUD & UI Icons", "role": "Lost vitality heart socket", "size": "24×24"}, {"id": "sprite:icon_gold.png", "filename": "icon_gold.png", "src": "../assets/sprites/icon_gold.png", "name": "Gold Coin Icon", "subgroup": "HUD & UI Icons", "role": "Purse & bounty currency indicator", "size": "24×24"}, {"id": "sprite:icon_key.png", "filename": "icon_key.png", "src": "../assets/sprites/icon_key.png", "name": "Iron Key Icon", "subgroup": "HUD & UI Icons", "role": "Vault key inventory counter", "size": "24×24"}, {"id": "sprite:icon_mine.png", "filename": "icon_mine.png", "src": "../assets/sprites/icon_mine.png", "name": "Mine Counter Icon", "subgroup": "HUD & UI Icons", "role": "HUD remaining mine & flag indicator", "size": "24×24"}, {"id": "sprite:icon_stairs.png", "filename": "icon_stairs.png", "src": "../assets/sprites/icon_stairs.png", "name": "Descent Stairs Icon", "subgroup": "HUD & UI Icons", "role": "Floor progression depth indicator", "size": "24×24"}], "relics": [{"id": "relic:relic_eclipse_crown.png", "filename": "relic_eclipse_crown.png", "src": "../assets/sprites/relic_eclipse_crown.png", "name": "Eclipse Crown", "rarity": "Legendary", "group": "legendary", "cost": 110, "active": false, "color": "#c78cff", "desc": "LEGENDARY: All enemies start +4t slower; cornering ANY enemy triggers a free 3x3 safe shockwave reveal!", "up_desc": "+1: Enemies +6t slower, 3x3 corner shockwave, AND +10g per corner-kill!", "size": "32×32"}, {"id": "relic:relic_sovereign_hourglass.png", "filename": "relic_sovereign_hourglass.png", "src": "../assets/sprites/relic_sovereign_hourglass.png", "name": "Sovereign's Hourglass", "rarity": "Legendary", "group": "legendary", "cost": 125, "active": true, "color": "#7fd6ff", "desc": "LEGENDARY ACTIVE, 1/floor: Freeze ALL awake enemies for +6 turns and heal +1 HP!", "up_desc": "+1: 2 charges per floor! Freezes ALL awake enemies +8t and heals +1 HP!", "size": "32×32"}, {"id": "relic:relic_wyrmfang_blade.png", "filename": "relic_wyrmfang_blade.png", "src": "../assets/sprites/relic_wyrmfang_blade.png", "name": "Wyrmfang Greatsword", "rarity": "Legendary", "group": "legendary", "cost": 95, "active": false, "color": "#e066ff", "desc": "LEGENDARY: +2 melee damage, pierces Bone Visors & Goblin Shields, and blocks Cinder burn!", "up_desc": "+1: +3 melee damage, pierces armor/shields, blocks Cinder burn & heals +1 HP on melee kills!", "size": "32×32"}, {"id": "relic:relic_aegis_buckler.png", "filename": "relic_aegis_buckler.png", "src": "../assets/sprites/relic_aegis_buckler.png", "name": "Aegis Buckler", "rarity": "Rare", "group": "standard", "cost": 42, "active": true, "color": "#f5c542", "desc": "ACTIVE, 1/floor: raise a Barrier that blocks the next damage from ANY source.", "up_desc": "+1: 2 Barrier charges per floor!", "size": "32×32"}, {"id": "relic:relic_bomb_suit.png", "filename": "relic_bomb_suit.png", "src": "../assets/sprites/relic_bomb_suit.png", "name": "Bomb Suit", "rarity": "Rare", "group": "standard", "cost": 42, "active": false, "color": "#e68a3e", "desc": "The first mine you hit each floor deals no damage.", "up_desc": "+1: Absorbs the first 2 mines you hit each floor.", "size": "32×32"}, {"id": "relic:relic_golden_chalice.png", "filename": "relic_golden_chalice.png", "src": "../assets/sprites/relic_golden_chalice.png", "name": "Golden Chalice", "rarity": "Rare", "group": "standard", "cost": 40, "active": false, "color": "#ffda55", "desc": "Earn +1g interest per 4g held (up to +15g cap instead of +8g).", "up_desc": "+1: Earn +1g per 3g held (up to +22g cap!).", "size": "32×32"}, {"id": "relic:relic_healing_herb.png", "filename": "relic_healing_herb.png", "src": "../assets/sprites/relic_healing_herb.png", "name": "Healing Herb", "rarity": "Rare", "group": "standard", "cost": 42, "active": false, "color": "#4cd97b", "desc": "Heal 1 HP at the start of every floor.", "up_desc": "+1: Heal 2 HP at the start of every floor.", "size": "32×32"}, {"id": "relic:relic_scanner.png", "filename": "relic_scanner.png", "src": "../assets/sprites/relic_scanner.png", "name": "Scanner Orb", "rarity": "Rare", "group": "standard", "cost": 44, "active": true, "color": "#38b6ff", "desc": "ACTIVE, 1/floor: safely reveal a 3x3 area. Dangers inside get flagged.", "up_desc": "+1: 2 charges per floor!", "size": "32×32"}, {"id": "relic:relic_warhammer.png", "filename": "relic_warhammer.png", "src": "../assets/sprites/relic_warhammer.png", "name": "Warhammer", "rarity": "Rare", "group": "standard", "cost": 44, "active": false, "color": "#d4ddf0", "desc": "Melee attacks smash through Bone Slime visors AND Goblin Slime Shields!", "up_desc": "+1: Smashes armor/shields, deals +1 extra melee dmg & prevents Cinder burn!", "size": "32×32"}, {"id": "relic:relic_defuser.png", "filename": "relic_defuser.png", "src": "../assets/sprites/relic_defuser.png", "name": "Defuser Kit", "rarity": "Uncommon", "group": "standard", "cost": 40, "active": true, "color": "#4fd6d6", "desc": "ACTIVE, 2/floor: probe a tile. A mine or trap there is defused safely.", "up_desc": "+1: 3 charges per floor!", "size": "32×32"}, {"id": "relic:relic_frostbite_charm.png", "filename": "relic_frostbite_charm.png", "src": "../assets/sprites/relic_frostbite_charm.png", "name": "Frostbite Charm", "rarity": "Uncommon", "group": "standard", "cost": 32, "active": false, "color": "#7fd6ff", "desc": "Immune to Frost Slime Permafrost refreezing; Frost Slimes start +3t slower.", "up_desc": "+1: Immune to Frost refreeze & ALL slimes start +3t slower!", "size": "32×32"}, {"id": "relic:relic_goblin_snare.png", "filename": "relic_goblin_snare.png", "src": "../assets/sprites/relic_goblin_snare.png", "name": "Goblin Snare", "rarity": "Uncommon", "group": "standard", "cost": 34, "active": false, "color": "#9ee06e", "desc": "Goblins steal 50% less gold, and slaying a goblin grants +12g bonus bounty.", "up_desc": "+1: Goblins steal 75% less gold & +22g bounty on goblin slay!", "size": "32×32"}, {"id": "relic:relic_greed_idol.png", "filename": "relic_greed_idol.png", "src": "../assets/sprites/relic_greed_idol.png", "name": "Greed Idol", "rarity": "Uncommon", "group": "standard", "cost": 38, "active": false, "color": "#ffd166", "desc": "Bonus gold from treasure, enemies & clears (2x Floors 1-4, 1.5x Floors 5-8).", "up_desc": "+1: Full 2x gold multiplier on ALL 8 floors!", "size": "32×32"}, {"id": "relic:relic_heart_locket.png", "filename": "relic_heart_locket.png", "src": "../assets/sprites/relic_heart_locket.png", "name": "Heart Locket", "rarity": "Uncommon", "group": "standard", "cost": 36, "active": false, "color": "#fe5f55", "desc": "+1 max HP and heal 1.", "up_desc": "+1: Gain an extra +2 max HP & heal 2 immediately on forge.", "size": "32×32"}, {"id": "relic:relic_lantern_echoes.png", "filename": "relic_lantern_echoes.png", "src": "../assets/sprites/relic_lantern_echoes.png", "name": "Lantern of Echoes", "rarity": "Uncommon", "group": "standard", "cost": 30, "active": false, "color": "#c78cff", "desc": "Gain +10g whenever you uncover a Lore Trace; reveals 1 trace tile on first click.", "up_desc": "+1: +20g per Lore Trace & reveals 2 trace/safe tiles on first click!", "size": "32×32"}, {"id": "relic:relic_merchant_ledger.png", "filename": "relic_merchant_ledger.png", "src": "../assets/sprites/relic_merchant_ledger.png", "name": "Merchant Ledger", "rarity": "Uncommon", "group": "standard", "cost": 34, "active": false, "color": "#f4a261", "desc": "Shop items & Anvil are 25% off, and your first reroll each floor is free.", "up_desc": "+1: 35% off Shop & Anvil + first 2 rerolls free!", "size": "32×32"}, {"id": "relic:relic_skeleton_key.png", "filename": "relic_skeleton_key.png", "src": "../assets/sprites/relic_skeleton_key.png", "name": "Skeleton Key", "rarity": "Uncommon", "group": "standard", "cost": 36, "active": false, "color": "#f5c542", "desc": "Gain 2 keys now, plus 1 key at the start of every floor.", "up_desc": "+1: Gain +2 keys at the start of every floor.", "size": "32×32"}, {"id": "relic:relic_vampire_fang.png", "filename": "relic_vampire_fang.png", "src": "../assets/sprites/relic_vampire_fang.png", "name": "Vampire Fang", "rarity": "Uncommon", "group": "standard", "cost": 38, "active": false, "color": "#e04068", "desc": "Defeating a slime heals 1 HP.", "up_desc": "+1: Defeating ANY slime OR goblin heals 1 HP.", "size": "32×32"}, {"id": "relic:relic_antidote_vial.png", "filename": "relic_antidote_vial.png", "src": "../assets/sprites/relic_antidote_vial.png", "name": "Antidote Vial", "rarity": "Common", "group": "standard", "cost": 28, "active": false, "color": "#66f092", "desc": "Venom Spore Clouds never hide numbers, and slaying a Venom Slime heals 1 HP.", "up_desc": "+1: Blocks spores & heals 2 HP on Venom Slime slay!", "size": "32×32"}, {"id": "relic:relic_flagsmith_belt.png", "filename": "relic_flagsmith_belt.png", "src": "../assets/sprites/relic_flagsmith_belt.png", "name": "Flagsmith's Belt", "rarity": "Common", "group": "standard", "cost": 30, "active": false, "color": "#fe6d73", "desc": "+3 Flag Quiver capacity per floor, and +2g per unused flag on floor clear.", "up_desc": "+1: +6 Flag Quiver capacity & +4g per unused flag on floor clear!", "size": "32×32"}, {"id": "relic:relic_iron_boots.png", "filename": "relic_iron_boots.png", "src": "../assets/sprites/relic_iron_boots.png", "name": "Iron Boots", "rarity": "Common", "group": "standard", "cost": 28, "active": false, "color": "#8e9bb0", "desc": "Traps no longer trigger when stepped on.", "up_desc": "+1: Traps ignored AND stepping on one awards +8g scrap gold.", "size": "32×32"}, {"id": "relic:relic_lucky_charm.png", "filename": "relic_lucky_charm.png", "src": "../assets/sprites/relic_lucky_charm.png", "name": "Lucky Charm", "rarity": "Common", "group": "standard", "cost": 30, "active": false, "color": "#50d890", "desc": "Your first click each floor opens a much larger safe area.", "up_desc": "+1: Huge safe opening (radius 3) + exposes 1 random mine on first click.", "size": "32×32"}, {"id": "relic:relic_metal_detector.png", "filename": "relic_metal_detector.png", "src": "../assets/sprites/relic_metal_detector.png", "name": "Metal Detector", "rarity": "Common", "group": "standard", "cost": 34, "active": false, "color": "#8fb8de", "desc": "After your first click each floor, 2 random mines are exposed and defused.", "up_desc": "+1: Exposes & defuses 4 random mines on first click.", "size": "32×32"}, {"id": "relic:relic_sharp_sword.png", "filename": "relic_sharp_sword.png", "src": "../assets/sprites/relic_sharp_sword.png", "name": "Sharp Sword", "rarity": "Common", "group": "standard", "cost": 32, "active": false, "color": "#c9d6ff", "desc": "Your attacks deal 2 damage to enemies.", "up_desc": "+1: Your attacks deal 3 damage to enemies!", "size": "32×32"}, {"id": "relic:relic_thick_skin.png", "filename": "relic_thick_skin.png", "src": "../assets/sprites/relic_thick_skin.png", "name": "Thick Skin", "rarity": "Common", "group": "standard", "cost": 28, "active": false, "color": "#b59268", "desc": "Slimes take 5 more turns (and goblins 4 more) between actions.", "up_desc": "+1: Slimes take +8 turns and goblins +6 turns between actions.", "size": "32×32"}, {"id": "relic:relic_bandage.png", "filename": "relic_bandage.png", "src": "../assets/sprites/relic_bandage.png", "name": "Bandage", "rarity": "Instant", "group": "instant", "cost": 18, "active": false, "color": "#6ad38a", "desc": "Heal 2 HP right now.", "up_desc": "", "size": "32×32"}, {"id": "relic:relic_gold_pouch.png", "filename": "relic_gold_pouch.png", "src": "../assets/sprites/relic_gold_pouch.png", "name": "Gold Pouch", "rarity": "Instant", "group": "instant", "cost": 0, "active": false, "color": "#ffd166", "desc": "Gain 25 gold right now.", "up_desc": "", "size": "32×32"}], "supplies": [{"id": "supply:supply_crimson_tonic.png", "filename": "supply_crimson_tonic.png", "src": "../assets/sprites/supply_crimson_tonic.png", "name": "Crimson Tonic", "rarity": "Supply", "group": "supply", "cost": 14, "active": false, "color": "#fe5f55", "desc": "Heal 1 HP immediately.", "up_desc": "", "size": "32×32"}, {"id": "supply:supply_iron_key.png", "filename": "supply_iron_key.png", "src": "../assets/sprites/supply_iron_key.png", "name": "Iron Key", "rarity": "Supply", "group": "supply", "cost": 16, "active": false, "color": "#f5c542", "desc": "Gain +1 Key to unlock dungeon vaults.", "up_desc": "", "size": "32×32"}, {"id": "supply:supply_whetstone.png", "filename": "supply_whetstone.png", "src": "../assets/sprites/supply_whetstone.png", "name": "Runed Whetstone", "rarity": "Supply", "group": "supply", "cost": 16, "active": false, "color": "#c9d6ff", "desc": "+1 attack damage against enemies on the next floor.", "up_desc": "", "size": "32×32"}, {"id": "supply:supply_map_scroll.png", "filename": "supply_map_scroll.png", "src": "../assets/sprites/supply_map_scroll.png", "name": "Scout Scroll", "rarity": "Supply", "group": "supply", "cost": 18, "active": false, "color": "#7fd6ff", "desc": "Exposes & defuses 2 random mines on the next floor.", "up_desc": "", "size": "32×32"}, {"id": "supply:supply_arcane_battery.png", "filename": "supply_arcane_battery.png", "src": "../assets/sprites/supply_arcane_battery.png", "name": "Arcane Crystal", "rarity": "Supply", "group": "supply", "cost": 20, "active": false, "color": "#a675f5", "desc": "+1 bonus charge to every active relic on the next floor.", "up_desc": "", "size": "32×32"}, {"id": "supply:supply_vitality_elixir.png", "filename": "supply_vitality_elixir.png", "src": "../assets/sprites/supply_vitality_elixir.png", "name": "Vitality Elixir", "rarity": "Supply", "group": "supply", "cost": 36, "active": false, "color": "#ff758f", "desc": "+1 max HP and heal 1 immediately.", "up_desc": "", "size": "32×32"}], "journal": [{"id": "journal:art_banner.png", "filename": "art_banner.png", "src": "../assets/journal/art_banner.png", "title": "Splintered Vanguard Standard", "author": "Captain Veyra — Final Entry", "teaser": "Half a broken spear shaft wrapped in the shredded gold-and-crimson crest of your company...", "faction": "IRONCLAD COMPANY", "color": "#fe5f55", "trace_count": 1, "all_titles": ["Splintered Vanguard Standard"], "size": "160×104"}, {"id": "journal:art_bell.png", "filename": "art_bell.png", "src": "../assets/journal/art_bell.png", "title": "Rusted Rescue Signal Bell", "author": "Scout Torin — Last Entry", "teaser": "A Guild brass hand-bell with its clapper deliberately stuffed full of wool...", "faction": "SEARCH PARTY", "color": "#f5c542", "trace_count": 1, "all_titles": ["Rusted Rescue Signal Bell"], "size": "160×104"}, {"id": "journal:art_chalk.png", "filename": "art_chalk.png", "src": "../assets/journal/art_chalk.png", "title": "Fresh White Chalk Arrows", "author": "Scout Torin — Guild Rescue Squad", "teaser": "Crisp white quarry-chalk arrows pointing away from a sealed stone archway...", "faction": "SEARCH PARTY", "color": "#f5c542", "trace_count": 2, "all_titles": ["Fresh White Chalk Arrows", "Smudged Wall Scrawl"], "size": "160×104"}, {"id": "journal:art_chart.png", "filename": "art_chart.png", "src": "../assets/journal/art_chart.png", "title": "Bren's Torn Sapper Chart", "author": "Bren Ironbeard — Company Sapper", "teaser": "Grid lines smeared with soot, frantic red X's, and dwarf-cursed margin notes...", "faction": "IRONCLAD COMPANY", "color": "#fe5f55", "trace_count": 2, "all_titles": ["Bren's Torn Sapper Chart", "Sapper's Permafrost Warning"], "size": "160×104"}, {"id": "journal:art_lantern_broken.png", "filename": "art_lantern_broken.png", "src": "../assets/journal/art_lantern_broken.png", "title": "Shattered Dawn Lantern", "author": "Mira, Cleric of the Dawn", "teaser": "Smelling faintly of consecrated oil and ozone, with notes scratched inside the brass lid...", "faction": "IRONCLAD COMPANY", "color": "#fe5f55", "trace_count": 1, "all_titles": ["Shattered Dawn Lantern"], "size": "160×104"}, {"id": "journal:art_lantern_lit.png", "filename": "art_lantern_lit.png", "src": "../assets/journal/art_lantern_lit.png", "title": "Warden Kael's Brass Lantern", "author": "Warden Kael — Rescue Captain", "teaser": "Still warm, glass smudged with fingerprints, with a folded log tucked under the wick...", "faction": "SEARCH PARTY", "color": "#f5c542", "trace_count": 1, "all_titles": ["Warden Kael's Brass Lantern"], "size": "160×104"}, {"id": "journal:art_ledger.png", "filename": "art_ledger.png", "src": "../assets/journal/art_ledger.png", "title": "Grease-Stained Peddler's Page", "author": "Unknown Delver (Margins in Silver Ink)", "teaser": "Columns of impossible interest math and a stern warning about the Camp Peddler...", "faction": "LONG-LOST DELVERS", "color": "#50d890", "trace_count": 1, "all_titles": ["Grease-Stained Peddler's Page"], "size": "160×104"}, {"id": "journal:art_mirror.png", "filename": "art_mirror.png", "src": "../assets/journal/art_mirror.png", "title": "Cracked Eclipse Mirror", "author": "Nameless Victim", "teaser": "A tarnished silver hand-mirror that reflects only darkness — and two pale eyes...", "faction": "HOLLOW SOVEREIGN VICTIMS", "color": "#b892ff", "trace_count": 2, "all_titles": ["Cracked Eclipse Mirror", "Torn Last Page of a Familiar Diary"], "size": "160×104"}, {"id": "journal:art_obsidian.png", "filename": "art_obsidian.png", "src": "../assets/journal/art_obsidian.png", "title": "Humming Obsidian Sliver", "author": "Scratched by a Shaking Hand", "teaser": "Cold as winter iron, pulsing with a faint pale-violet rune...", "faction": "HOLLOW SOVEREIGN VICTIMS", "color": "#b892ff", "trace_count": 2, "all_titles": ["Humming Obsidian Sliver", "Violet Ash Envelope"], "size": "160×104"}, {"id": "journal:art_plaque.png", "filename": "art_plaque.png", "src": "../assets/journal/art_plaque.png", "title": "Master Sapper's Brass Plaque", "author": "Master Sapper Orin, Year 412 of the Old Crown", "teaser": "Bolted flat into the masonry, engraved in crisp dwarven block-script...", "faction": "LONG-LOST DELVERS", "color": "#50d890", "trace_count": 1, "all_titles": ["Master Sapper's Brass Plaque"], "size": "160×104"}, {"id": "journal:art_ribbon.png", "filename": "art_ribbon.png", "src": "../assets/journal/art_ribbon.png", "title": "Captain Veyra's Bloodied Ribbon", "author": "Captain Veyra — Ironclad Vanguard", "teaser": "A torn strip of crimson silk knotted around a crumpled wax-sealed note...", "faction": "IRONCLAD COMPANY", "color": "#fe5f55", "trace_count": 2, "all_titles": ["Captain Veyra's Bloodied Ribbon", "Guild Missing-Company Writ"], "size": "160×104"}, {"id": "journal:art_skeleton_book.png", "filename": "art_skeleton_book.png", "src": "../assets/journal/art_skeleton_book.png", "title": "Moss-Eaten Field Journal", "author": "Cartographer Mael — Third Royal Expedition", "teaser": "Clutched tight in bleached finger-bones wrapped in emerald dungeon moss...", "faction": "LONG-LOST DELVERS", "color": "#50d890", "trace_count": 1, "all_titles": ["Moss-Eaten Field Journal"], "size": "160×104"}, {"id": "journal:art_sword_broken.png", "filename": "art_sword_broken.png", "src": "../assets/journal/art_sword_broken.png", "title": "Aldric's Missing Left Gauntlet", "author": "Inscribed inside the steel cuff", "teaser": "Your own dented plate gauntlet, half-rusted as though it has lain here for months...", "faction": "IRONCLAD COMPANY", "color": "#fe5f55", "trace_count": 2, "all_titles": ["Aldric's Missing Left Gauntlet", "Sir Gareth's Snapped Blade"], "size": "160×104"}, {"id": "journal:art_tablet.png", "filename": "art_tablet.png", "src": "../assets/journal/art_tablet.png", "title": "Carved Bone Tablet", "author": "Oath of the Sixth-Floor Wardens", "teaser": "A heavy pale slab etched with a spiral lock and seven crossed swords...", "faction": "LONG-LOST DELVERS", "color": "#50d890", "trace_count": 1, "all_titles": ["Carved Bone Tablet"], "size": "160×104"}, {"id": "journal:art_tin.png", "filename": "art_tin.png", "src": "../assets/journal/art_tin.png", "title": "Scratch-Marked Ration Tin", "author": "Lin — Lantern Bearer", "teaser": "An empty iron biscuit tin covered in anxious tally scratches and a rough goblin doodle...", "faction": "SEARCH PARTY", "color": "#f5c542", "trace_count": 2, "all_titles": ["Scratch-Marked Ration Tin", "Alchemist's Slime Taxonomy"], "size": "160×104"}, {"id": "journal:art_wyrm_scale.png", "filename": "art_wyrm_scale.png", "src": "../assets/journal/art_wyrm_scale.png", "title": "Shed Crystal Scale of Vaelkor", "author": "Field Tag — Vanguard Contract #114", "teaser": "A palm-sized amethyst scale still humming with a faint subterranean pulse...", "faction": "IRONCLAD COMPANY", "color": "#fe5f55", "trace_count": 2, "all_titles": ["Shed Crystal Scale of Vaelkor", "The Hollow Sovereign's Mark"], "size": "160×104"}], "biomes": [{"floor": 1, "name": "Amethyst Crypt", "grid": "9×9", "palette": ["#25163d", "#432261", "#0c0714"], "accent": "#a675f5", "mood": "Mysterious crystal-veined stone crypt; cool royal violets over deep obsidian shadow.", "enemies": "1 Emerald Ooze", "ost": "D Dorian • 104 BPM (Mysterious Temple)"}, {"floor": 2, "name": "Mossy Catacomb", "grid": "10×10", "palette": ["#122c29", "#225243", "#081211"], "accent": "#50d890", "mood": "Overgrown sunken masonry bathed in damp emerald moss and teal lantern light.", "enemies": "1 Slime + 1 Exiled Goblin (Solo Intro)", "ost": "A Aeolian • 114 BPM (Playful Lost Woods)"}, {"floor": 3, "name": "Flooded Vaults", "grid": "11×11", "palette": ["#12223d", "#1f466e", "#070e1a"], "accent": "#58c4ff", "mood": "Glacial subterranean cisterns; deep sapphire water shimmer and frosted flagstones.", "enemies": "Frost Slime + Goblin Raider Pack", "ost": "E Dorian • 90 BPM (Shimmering Water Temple)"}, {"floor": 4, "name": "Fungal Warren", "grid": "12×11", "palette": ["#1e2c1a", "#4c2f59", "#09100a"], "accent": "#c466ff", "mood": "Bioluminescent mushroom tunnels blending toxic amethyst spores with dark forest humus.", "enemies": "Venom Slime + Symbiotic Tamer + Burrow Slink", "ost": "F# Lydian-Quirk • 120 BPM (Deku Palace Bounce)"}, {"floor": 5, "name": "Cinder Forge", "grid": "13×12", "palette": ["#3b161b", "#69271e", "#140709"], "accent": "#ff7b29", "mood": "Molten dwarven foundry halls; crimson embers, slag iron, and furnace-hot crimson.", "enemies": "Cinder Slimes + Raiders + Gilded Herald", "ost": "E Phrygian • 122 BPM (Fierce Fire Temple)"}, {"floor": 6, "name": "Sunken Ossuary", "grid": "14×12", "palette": ["#26232e", "#474038", "#0b0a0e"], "accent": "#c8c2d6", "mood": "Bleached-bone crypts of fallen knights; cold slate ash, aged bronze, and weathered iron.", "enemies": "Bone Slimes + Symbiotic Pair + Burrow Slink", "ost": "B Harmonic Minor • 96 BPM (Gothic Shadow Temple)"}, {"floor": 7, "name": "Eclipse Gallery", "grid": "15×13", "palette": ["#201038", "#5c1f7a", "#090412"], "accent": "#e066ff", "mood": "Otherworldly twilit trophy hall lined with vanished vanguard banners and ultraviolet haze.", "enemies": "3 Mixed Slimes + Pack + Burrow Slink + Herald", "ost": "C# Phrygian Dominant • 126 BPM (Twilit Palace)"}, {"floor": 8, "name": "Hollow Sanctum", "grid": "16×14", "palette": ["#1d142b", "#4f3618", "#07050c"], "accent": "#f5c542", "mood": "Climax obsidian altar lit by antique sovereign gold against pitch-black eclipse void.", "enemies": "3 Slimes + 2 Symbiotic Pairs + Special Goblins", "ost": "D Dorian Climax • 132 BPM (Heroic Finale)"}], "extra_palettes": [{"name": "Peddler's Camp Shop", "subtitle": "Inter-Floor Respite & Merchant Anvil", "palette": ["#3a2214", "#633818", "#140b07"], "accent": "#f4a261", "mood": "Warm hearth-fire mahogany, brass lanterns, and cozy tavern amber contrasting the cold crypts."}, {"name": "Core UI & Semantic Tokens", "subtitle": "HUD Surfaces & Signal Accents (scripts/main.gd)", "palette": ["#1a1426", "#251e34", "#a675f5", "#f5c542", "#fe5f55", "#50d890", "#38b6ff", "#f3edf9", "#a59bb8"], "accent": "#a675f5", "mood": "Panel BG, Card BG, Arcane Accent, Gold, Ruby Danger, Emerald Safe, Cyan Active, Primary & Muted Ink."}], "counts": {"concepts": 7, "anime_live": 6, "anime_total": 6, "slimes": 9, "goblins": 5, "world_sprites": 24, "relics": 27, "supplies": 6, "sprites_total": 71, "journal": 16, "biomes": 8}};
+    const STORAGE_KEY = 'delvesweeper_art_board_v1';
+
+    let state = { ratings: {}, notes: {}, sectionNotes: {} };
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      if (saved && typeof saved === 'object') {
+        state.ratings = saved.ratings || {};
+        state.notes = saved.notes || {};
+        state.sectionNotes = saved.sectionNotes || {};
+      }
+    } catch (e) {}
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      updateReviewCounter();
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function updateReviewCounter() {
+      const rCount = Object.values(state.ratings).filter(Boolean).length;
+      const nCount = Object.values(state.notes).filter(v => v && v.trim()).length;
+      const sCount = Object.values(state.sectionNotes).filter(v => v && v.trim()).length;
+      document.getElementById('art-review-count').textContent = String(rCount + nCount + sCount);
+    }
+
+    // Accessible Tabs with keyboard navigation + hidden="until-found" find-in-page sync
+    const tabBtns = Array.from(document.querySelectorAll('[role="tab"]'));
+    const tabPanels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+
+    function activateTab(tabId, focusTab = false) {
+      tabBtns.forEach(btn => {
+        const active = btn.dataset.tab === tabId;
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        btn.toggleAttribute('focusgroupstart', active);
+        if (active) {
+          btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          if (focusTab) btn.focus();
+        }
+      });
+      tabPanels.forEach(panel => {
+        const active = panel.id === 'panel-' + tabId;
+        if (active) panel.removeAttribute('hidden');
+        else panel.setAttribute('hidden', 'until-found');
+      });
+    }
+
+    tabBtns.forEach((btn, idx) => {
+      btn.addEventListener('click', () => activateTab(btn.dataset.tab));
+      btn.addEventListener('keydown', (e) => {
+        let next = null;
+        if (e.key === 'ArrowRight') next = (idx + 1) % tabBtns.length;
+        else if (e.key === 'ArrowLeft') next = (idx - 1 + tabBtns.length) % tabBtns.length;
+        else if (e.key === 'Home') next = 0;
+        else if (e.key === 'End') next = tabBtns.length - 1;
+        if (next !== null) {
+          e.preventDefault();
+          activateTab(tabBtns[next].dataset.tab, true);
+        }
+      });
+    });
+
+    tabPanels.forEach(panel => {
+      panel.addEventListener('beforematch', () => {
+        activateTab(panel.id.replace('panel-', ''));
+      });
+    });
+
+    // Lightbox Dialog + Safari closedBy fallback
+    const lightbox = document.getElementById('art-lightbox');
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      lightbox.addEventListener('click', (event) => {
+        if (event.target !== lightbox) return;
+        const rect = lightbox.getBoundingClientRect();
+        const inside = rect.top <= event.clientY && event.clientY <= rect.bottom &&
+                       rect.left <= event.clientX && event.clientX <= rect.right;
+        if (!inside) lightbox.close();
+      });
+    }
+
+    function openLightbox({ src, title, tag, desc, meta, pixelated }) {
+      if (!src) return;
+      const img = document.getElementById('lb-img');
+      const stage = document.getElementById('lb-stage');
+      img.src = src;
+      img.alt = title;
+      img.className = pixelated
+        ? 'pixel-art rounded-lg border border-[var(--border)] bg-[var(--card)] p-4'
+        : 'max-h-[62vh] max-w-full rounded-lg border border-[var(--border)]';
+      img.style.width = pixelated ? '220px' : '';
+      img.style.height = pixelated ? 'auto' : '';
+      stage.classList.toggle('sprite-stage', Boolean(pixelated));
+      document.getElementById('lb-tag').textContent = tag || 'ASSET PREVIEW';
+      document.getElementById('lb-title').textContent = title || '';
+      document.getElementById('lb-desc').textContent = desc || '';
+      document.getElementById('lb-meta').textContent = meta || '';
+      lightbox.showModal();
+    }
+
+    // Pixel Zoom Scale
+    let pixelScale = 3;
+    function applyPixelScale() {
+      document.querySelectorAll('[data-pixel-base]').forEach(img => {
+        const base = Number(img.dataset.pixelBase || 32);
+        const px = Math.min(128, base * pixelScale);
+        img.style.width = px + 'px';
+        img.style.height = px + 'px';
+      });
+      document.querySelectorAll('.zoom-btn').forEach(b => {
+        const active = Number(b.dataset.scale) === pixelScale;
+        b.classList.toggle('border-[var(--primary)]', active);
+        b.classList.toggle('text-[var(--primary)]', active);
+        b.classList.toggle('border-transparent', !active);
+      });
+    }
+    document.querySelectorAll('.zoom-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        pixelScale = Number(btn.dataset.scale);
+        applyPixelScale();
+      });
+    });
+
+    // Feedback widget builder (reused on every card)
+    function feedbackBarHtml(id, label) {
+      const curRate = state.ratings[id] || '';
+      const curNote = state.notes[id] || '';
+      return `
+        <div class="pt-2.5 mt-auto border-t border-[var(--border)]/70 space-y-2" data-fb-id="${esc(id)}" data-fb-label="${esc(label)}">
+          <div class="flex items-center gap-1.5 text-[11px]">
+            <button type="button" class="rate-pill px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold cursor-pointer"
+                    data-rating="keep" data-selected="${curRate === 'keep'}">✓ Keep</button>
+            <button type="button" class="rate-pill px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold cursor-pointer"
+                    data-rating="tweak" data-selected="${curRate === 'tweak'}">🔧 Tweak</button>
+            <button type="button" class="rate-pill px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold cursor-pointer"
+                    data-rating="redo" data-selected="${curRate === 'redo'}">🔁 Redo</button>
+          </div>
+          <input type="text" class="art-note-input w-full px-2.5 py-1.5 rounded-lg text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)]/70"
+                 placeholder="Art note (silhouette, palette, detail...)" value="${esc(curNote)}" aria-label="Art note for ${esc(label)}" />
+        </div>
+      `;
+    }
+
+    function wireFeedback(root) {
+      root.querySelectorAll('[data-fb-id]').forEach(box => {
+        const id = box.dataset.fbId;
+        box.querySelectorAll('.rate-pill').forEach(pill => {
+          pill.addEventListener('click', () => {
+            const val = pill.dataset.rating;
+            state.ratings[id] = (state.ratings[id] === val) ? '' : val;
+            box.querySelectorAll('.rate-pill').forEach(p => {
+              p.dataset.selected = String(state.ratings[id] === p.dataset.rating);
+            });
+            saveState();
+          });
+        });
+        const input = box.querySelector('.art-note-input');
+        input.addEventListener('input', () => {
+          state.notes[id] = input.value;
+          saveState();
+        });
+      });
+    }
+
+    function renderSectionNote(containerId, sectionKey, title) {
+      const el = document.getElementById(containerId);
+      const val = state.sectionNotes[sectionKey] || '';
+      el.innerHTML = `
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="sec-note-${sectionKey}" class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">💬 Overall Notes — ${esc(title)}</label>
+            <span class="text-[11px] text-[var(--muted-foreground)]">Included in "Copy Art Notes for Chat"</span>
+          </div>
+          <textarea id="sec-note-${sectionKey}" rows="2"
+                    class="w-full rounded-lg bg-[var(--background)] border border-[var(--border)] p-2.5 text-xs text-[var(--foreground)] placeholder:text-[var(--muted-foreground)]/70"
+                    placeholder="Overall visual direction feedback for ${esc(title)}...">${esc(val)}</textarea>
+        </div>
+      `;
+      el.querySelector('textarea').addEventListener('input', (e) => {
+        state.sectionNotes[sectionKey] = e.target.value;
+        saveState();
+      });
+    }
+
+    // 1. Render Anime Keyframes & Concept Art
+    function renderConceptCard(item) {
+      const card = document.createElement('article');
+      card.className = 'art-card rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--background)] flex flex-col';
+      const mediaHtml = item.exists
+        ? `<button type="button" class="lb-trigger block w-full aspect-video overflow-hidden bg-black/40 cursor-zoom-in relative group">
+             <img src="${esc(item.src)}" alt="${esc(item.title)}" loading="lazy" class="w-full h-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+             <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/75 text-white text-[11px] font-mono opacity-85">${esc(item.size)} • ${item.kb} KB</span>
+           </button>`
+        : `<div class="w-full aspect-video bg-[var(--card)]/70 border-b border-dashed border-[var(--border)] flex flex-col items-center justify-center p-5 text-center space-y-2">
+             <span class="px-2.5 py-1 rounded-full text-[11px] font-bold border border-[var(--primary)] text-[var(--primary)]">AUTO-HOOK READY</span>
+             <p class="text-xs text-[var(--muted-foreground)] max-w-xs">Drop <code>${esc(item.filename)}</code> into <code>docs/concept_art/</code> and re-run <code>python3 tools/build_boards.py</code> to display automatically.</p>
+           </div>`;
+      card.innerHTML = `
+        ${mediaHtml}
+        <div class="p-4 flex flex-col flex-1 space-y-2">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="font-bold uppercase tracking-wider" style="color:${esc(item.accent)}">${esc(item.tag)}</span>
+            <code class="text-[11px] text-[var(--muted-foreground)] truncate max-w-[55%]">${esc(item.filename)}</code>
+          </div>
+          <h3 class="font-bold text-sm">${esc(item.title)}</h3>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${esc(item.desc)}</p>
+          ${feedbackBarHtml(item.id, item.title + ' (' + item.filename + ')')}
+        </div>
+      `;
+      const trig = card.querySelector('.lb-trigger');
+      if (trig) {
+        trig.addEventListener('click', () => openLightbox({
+          src: item.src, title: item.title, tag: item.tag,
+          desc: item.desc, meta: `${item.filename} • ${item.size} • ${item.kb} KB`, pixelated: false
+        }));
+      }
+      wireFeedback(card);
+      return card;
+    }
+
+    const animeGrid = document.getElementById('anime-grid');
+    ART_DATA.anime_frames.forEach(item => animeGrid.appendChild(renderConceptCard(item)));
+    const conceptGrid = document.getElementById('concept-grid');
+    ART_DATA.concepts.forEach(item => conceptGrid.appendChild(renderConceptCard(item)));
+    renderSectionNote('section-note-concepts', 'concepts', 'Concept Art & Keyframes');
+
+    // 2. Render Enemy & World Sprites
+    function renderEnemyCard(item) {
+      const card = document.createElement('article');
+      card.className = 'art-card rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 flex flex-col space-y-3';
+      card.style.borderTopColor = item.color;
+      card.style.borderTopWidth = '3px';
+      card.innerHTML = `
+        <div class="flex items-start gap-3.5">
+          <button type="button" class="lb-trigger sprite-stage rounded-xl border border-[var(--border)] p-3 flex items-center justify-center shrink-0 cursor-zoom-in" style="min-width:104px;min-height:104px;">
+            <img src="${esc(item.src)}" alt="${esc(item.name)}" data-pixel-base="32" class="pixel-art" style="width:96px;height:96px;" />
+          </button>
+          <div class="min-w-0 space-y-1">
+            <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border" style="border-color:${esc(item.color)};color:${esc(item.color)}">${esc(item.variant)}</span>
+            <h3 class="font-bold text-sm leading-tight">${esc(item.name)}</h3>
+            <div class="text-[11px] font-mono text-[var(--muted-foreground)]">${esc(item.filename)} • ${esc(item.size)}</div>
+            <div class="text-[11px] font-semibold text-[var(--foreground)]/90 pt-0.5">${esc(item.stats)}</div>
+          </div>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${esc(item.ability)}</p>
+        ${feedbackBarHtml(item.id, item.name + ' (' + item.filename + ')')}
+      `;
+      card.querySelector('.lb-trigger').addEventListener('click', () => openLightbox({
+        src: item.src, title: item.name, tag: item.variant,
+        desc: item.ability, meta: `${item.filename} • ${item.size} • ${item.stats}`, pixelated: true
+      }));
+      wireFeedback(card);
+      return card;
+    }
+
+    const slimeGrid = document.getElementById('slime-sprite-grid');
+    ART_DATA.slimes.forEach(s => slimeGrid.appendChild(renderEnemyCard(s)));
+    const goblinGrid = document.getElementById('goblin-sprite-grid');
+    ART_DATA.goblins.forEach(g => goblinGrid.appendChild(renderEnemyCard(g)));
+
+    const worldWrap = document.getElementById('world-sprite-sections');
+    const worldGroups = {};
+    ART_DATA.world_sprites.forEach(sp => {
+      (worldGroups[sp.subgroup] = worldGroups[sp.subgroup] || []).push(sp);
+    });
+    Object.entries(worldGroups).forEach(([subName, items]) => {
+      const block = document.createElement('div');
+      block.className = 'space-y-2.5';
+      block.innerHTML = `<h3 class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">${esc(subName)} (${items.length})</h3><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>`;
+      const grid = block.querySelector('div');
+      items.forEach(sp => {
+        const base = sp.size.startsWith('24') ? 24 : 32;
+        const card = document.createElement('article');
+        card.className = 'art-card rounded-xl border border-[var(--border)] bg-[var(--background)] p-3 flex flex-col space-y-2';
+        card.innerHTML = `
+          <div class="flex items-center gap-3">
+            <button type="button" class="lb-trigger sprite-stage rounded-lg border border-[var(--border)] p-2 flex items-center justify-center shrink-0 cursor-zoom-in" style="min-width:68px;min-height:68px;">
+              <img src="${esc(sp.src)}" alt="${esc(sp.name)}" data-pixel-base="${base}" class="pixel-art" />
+            </button>
+            <div class="min-w-0">
+              <h4 class="font-bold text-xs truncate">${esc(sp.name)}</h4>
+              <code class="text-[10px] text-[var(--muted-foreground)] block truncate">${esc(sp.filename)}</code>
+              <span class="text-[10px] text-[var(--muted-foreground)]">${esc(sp.size)}</span>
+            </div>
+          </div>
+          <p class="text-[11px] text-[var(--muted-foreground)] leading-snug">${esc(sp.role)}</p>
+          ${feedbackBarHtml(sp.id, sp.name + ' (' + sp.filename + ')')}
+        `;
+        card.querySelector('.lb-trigger').addEventListener('click', () => openLightbox({
+          src: sp.src, title: sp.name, tag: sp.subgroup,
+          desc: sp.role, meta: `${sp.filename} • ${sp.size}`, pixelated: true
+        }));
+        wireFeedback(card);
+        grid.appendChild(card);
+      });
+      worldWrap.appendChild(block);
+    });
+    renderSectionNote('section-note-enemies', 'enemies', 'Enemy Spritesheets, Hazards & Tiles');
+
+    // 3. Render Relics & Supplies Gallery with Filter + Search
+    const allItems = [...ART_DATA.relics, ...ART_DATA.supplies];
+    let activeRelicFilter = 'all';
+    let relicQuery = '';
+
+    function renderRelics() {
+      const grid = document.getElementById('relic-grid');
+      grid.innerHTML = '';
+      const q = relicQuery.trim().toLowerCase();
+      const filtered = allItems.filter(it => {
+        if (activeRelicFilter !== 'all' && it.group !== activeRelicFilter) return false;
+        if (q && !(it.name.toLowerCase().includes(q) || it.filename.toLowerCase().includes(q) || it.desc.toLowerCase().includes(q) || it.rarity.toLowerCase().includes(q))) return false;
+        return true;
+      });
+      if (!filtered.length) {
+        grid.innerHTML = '<div class="col-span-full text-center text-xs text-[var(--muted-foreground)] py-8">No items match your filter.</div>';
+        return;
+      }
+      filtered.forEach(it => {
+        const card = document.createElement('article');
+        const isLeg = it.group === 'legendary';
+        card.className = `art-card rounded-xl border ${isLeg ? 'border-[var(--warning)]' : 'border-[var(--border)]'} bg-[var(--background)] p-4 flex flex-col space-y-2.5`;
+        card.innerHTML = `
+          <div class="flex items-start gap-3">
+            <button type="button" class="lb-trigger sprite-stage rounded-xl border border-[var(--border)] p-2.5 flex items-center justify-center shrink-0 cursor-zoom-in" style="min-width:84px;min-height:84px;border-color:${esc(it.color)}55;">
+              <img src="${esc(it.src)}" alt="${esc(it.name)}" data-pixel-base="32" class="pixel-art" />
+            </button>
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border" style="border-color:${esc(it.color)};color:${esc(it.color)}">${esc(it.rarity)}</span>
+                ${it.active ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[var(--card)] border border-[var(--border)] text-[var(--primary)]">ACTIVE</span>' : ''}
+                ${it.cost > 0 ? `<span class="text-[11px] font-bold text-[var(--warning)] ml-auto">${it.cost}g</span>` : ''}
+              </div>
+              <h3 class="font-bold text-sm leading-tight">${esc(it.name)}</h3>
+              <code class="text-[10px] text-[var(--muted-foreground)] block truncate">${esc(it.filename)} • ${esc(it.size)}</code>
+            </div>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${esc(it.desc)}</p>
+          ${it.up_desc ? `<p class="text-[11px] text-[var(--warning)]/90 bg-[var(--card)] border border-[var(--border)] rounded-lg px-2.5 py-1.5">⚒️ ${esc(it.up_desc)}</p>` : ''}
+          ${feedbackBarHtml(it.id, it.name + ' (' + it.filename + ')')}
+        `;
+        card.querySelector('.lb-trigger').addEventListener('click', () => openLightbox({
+          src: it.src, title: it.name, tag: `${it.rarity} • ${it.cost}g`,
+          desc: it.desc + (it.up_desc ? ' | Masterwork: ' + it.up_desc : ''),
+          meta: `${it.filename} • ${it.size}`, pixelated: true
+        }));
+        wireFeedback(card);
+        grid.appendChild(card);
+      });
+      applyPixelScale();
+    }
+
+    document.querySelectorAll('.relic-filter').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeRelicFilter = btn.dataset.filter;
+        document.querySelectorAll('.relic-filter').forEach(b => {
+          const active = b.dataset.filter === activeRelicFilter;
+          b.classList.toggle('border-[var(--primary)]', active);
+          b.classList.toggle('text-[var(--primary)]', active);
+          b.classList.toggle('border-[var(--border)]', !active);
+          b.classList.toggle('text-[var(--muted-foreground)]', !active);
+        });
+        renderRelics();
+      });
+    });
+    document.getElementById('relic-search').addEventListener('input', (e) => {
+      relicQuery = e.target.value;
+      renderRelics();
+    });
+    renderRelics();
+    renderSectionNote('section-note-relics', 'relics', 'Items, Relics & Shop Supplies');
+
+    // 4. Render Field Journal Illustrations
+    const journalGrid = document.getElementById('journal-grid');
+    ART_DATA.journal.forEach(item => {
+      const card = document.createElement('article');
+      card.className = 'art-card rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--background)] flex flex-col';
+      card.innerHTML = `
+        <button type="button" class="lb-trigger block w-full p-3 bg-[#1d1624] border-b border-[var(--border)] cursor-zoom-in group">
+          <img src="${esc(item.src)}" alt="${esc(item.title)}" loading="lazy" class="pixel-art w-full rounded border border-[#f5c542]/25 transition duration-200 group-hover:scale-[1.02]" style="aspect-ratio:160/104;object-fit:contain;" />
+        </button>
+        <div class="p-4 flex flex-col flex-1 space-y-2">
+          <div class="flex items-center justify-between gap-2 text-[10px]">
+            <span class="font-bold uppercase tracking-wider" style="color:${esc(item.color)}">${esc(item.faction)}</span>
+            <code class="text-[var(--muted-foreground)]">${esc(item.filename)}</code>
+          </div>
+          <h3 class="font-bold text-sm leading-snug">${esc(item.title)}</h3>
+          <div class="text-[11px] text-[var(--muted-foreground)]">${esc(item.author)} ${item.trace_count > 1 ? `• Shared across ${item.trace_count} traces` : ''}</div>
+          <p class="text-xs italic text-[var(--muted-foreground)] leading-relaxed">"${esc(item.teaser)}"</p>
+          ${feedbackBarHtml(item.id, item.title + ' (' + item.filename + ')')}
+        </div>
+      `;
+      card.querySelector('.lb-trigger').addEventListener('click', () => openLightbox({
+        src: item.src, title: item.title, tag: `${item.faction} • FIELD JOURNAL`,
+        desc: item.teaser + (item.all_titles.length > 1 ? ' | Used in: ' + item.all_titles.join(', ') : ''),
+        meta: `${item.filename} • ${item.size}`, pixelated: true
+      }));
+      wireFeedback(card);
+      journalGrid.appendChild(card);
+    });
+    renderSectionNote('section-note-journal', 'journal', 'Field Journal Illustrations');
+
+    // 5. Render 8-Floor Biome Palettes
+    const biomeGrid = document.getElementById('biome-grid');
+    ART_DATA.biomes.forEach(b => {
+      const [c1, c2, c3] = b.palette;
+      const card = document.createElement('article');
+      card.className = 'art-card rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--background)] flex flex-col';
+      card.innerHTML = `
+        <div class="h-24 relative p-4 flex items-end justify-between" style="background: radial-gradient(circle at 20% 30%, ${c2} 0%, ${c1} 52%, ${c3} 100%);">
+          <div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-black/55 text-white border border-white/15">FLOOR ${b.floor} • ${esc(b.grid)}</span>
+            <h3 class="text-base font-bold text-white drop-shadow mt-1">${esc(b.name)}</h3>
+          </div>
+          <span class="w-4 h-4 rounded-full border-2 border-white/70 shrink-0" style="background:${esc(b.accent)}" title="Accent ${esc(b.accent)}"></span>
+        </div>
+        <div class="p-4 flex flex-col flex-1 space-y-3">
+          <div class="grid grid-cols-4 gap-2 text-[10px]">
+            ${[
+              ['Swirl Primary', c1],
+              ['Swirl Glow', c2],
+              ['Deep Void', c3],
+              ['UI Accent', b.accent],
+            ].map(([lbl, hex]) => `
+              <button type="button" class="swatch-btn text-left rounded-lg border border-[var(--border)] overflow-hidden bg-[var(--card)] cursor-pointer hover:border-[var(--primary)]" data-hex="${hex}" title="Click to copy ${hex}">
+                <div class="h-8 w-full" style="background:${hex}"></div>
+                <div class="px-1.5 py-1">
+                  <div class="font-mono font-bold text-[10px]">${hex.toUpperCase()}</div>
+                  <div class="text-[9px] text-[var(--muted-foreground)] truncate">${lbl}</div>
+                </div>
+              </button>
+            `).join('')}
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${esc(b.mood)}</p>
+          <div class="flex flex-wrap gap-1.5 text-[11px]">
+            <span class="px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]">👾 ${esc(b.enemies)}</span>
+            <span class="px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]">🎵 ${esc(b.ost)}</span>
+          </div>
+          ${feedbackBarHtml('biome:floor_' + b.floor, `Floor ${b.floor} — ${b.name}`)}
+        </div>
+      `;
+      wireFeedback(card);
+      biomeGrid.appendChild(card);
+    });
+
+    const extraGrid = document.getElementById('extra-palette-grid');
+    ART_DATA.extra_palettes.forEach((p, idx) => {
+      const card = document.createElement('article');
+      card.className = 'rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-3';
+      card.innerHTML = `
+        <div>
+          <h3 class="font-bold text-sm">${esc(p.name)}</h3>
+          <p class="text-xs text-[var(--muted-foreground)]">${esc(p.subtitle)}</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          ${p.palette.map(hex => `
+            <button type="button" class="swatch-btn flex items-center gap-1.5 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[11px] font-mono cursor-pointer hover:border-[var(--primary)]" data-hex="${hex}" title="Click to copy ${hex}">
+              <span class="w-4 h-4 rounded border border-white/20" style="background:${hex}"></span>
+              <span>${hex.toUpperCase()}</span>
+            </button>
+          `).join('')}
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)]">${esc(p.mood)}</p>
+      `;
+      extraGrid.appendChild(card);
+    });
+
+    document.querySelectorAll('.swatch-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const hex = btn.dataset.hex;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(hex).catch(() => {});
+        }
+        showToast(`Copied color swatch ${hex.toUpperCase()} to clipboard!`, '');
+      });
+    });
+    renderSectionNote('section-note-biomes', 'biomes', '8-Floor Biome Palettes & Visual Direction');
+
+    // Copy Art Notes for Chat
+    const toast = document.getElementById('art-copy-toast');
+    const toastMsg = document.getElementById('art-copy-msg');
+    const toastPreview = document.getElementById('art-copy-preview');
+    document.getElementById('art-copy-close').addEventListener('click', () => toast.classList.add('hidden'));
+
+    function showToast(msg, previewText) {
+      toastMsg.textContent = msg;
+      if (previewText) {
+        toastPreview.value = previewText;
+        toastPreview.classList.remove('hidden');
+      } else {
+        toastPreview.classList.add('hidden');
+      }
+      toast.classList.remove('hidden');
+    }
+
+    function buildArtSummary() {
+      const ratingBadge = { keep: '✓ KEEP', tweak: '🔧 TWEAK', redo: '🔁 REDO' };
+      const lines = ['### 🎨 Delvesweeper Art Direction Notes'];
+      const allLabels = {};
+      document.querySelectorAll('[data-fb-id]').forEach(el => {
+        allLabels[el.dataset.fbId] = el.dataset.fbLabel;
+      });
+      const itemLines = [];
+      const allIds = new Set([...Object.keys(state.ratings), ...Object.keys(state.notes)]);
+      for (const id of allIds) {
+        const r = state.ratings[id] || '';
+        const n = (state.notes[id] || '').trim();
+        if (!r && !n) continue;
+        const label = allLabels[id] || id;
+        const tag = r ? `[${ratingBadge[r]}]` : '[NOTE]';
+        itemLines.push(`- ${tag} **${label}**${n ? ': ' + n : ''}`);
+      }
+      const secNames = {
+        concepts: 'Concept Art & Keyframes',
+        enemies: 'Enemies, Hazards & Tiles',
+        relics: 'Items, Relics & Supplies',
+        journal: 'Field Journal Illustrations',
+        biomes: '8-Floor Biome Palettes',
+      };
+      const secLines = [];
+      for (const [k, v] of Object.entries(state.sectionNotes)) {
+        if (v && v.trim()) secLines.push(`- **${secNames[k] || k}**: ${v.trim()}`);
+      }
+      if (!itemLines.length && !secLines.length) {
+        return 'No art ratings or notes added yet — click ✓ Keep / 🔧 Tweak / 🔁 Redo or type a comment on any asset first!';
+      }
+      if (itemLines.length) {
+        lines.push('', '**Per-Asset Feedback:**', ...itemLines);
+      }
+      if (secLines.length) {
+        lines.push('', '**Section Direction Notes:**', ...secLines);
+      }
+      return lines.join('\n');
+    }
+
+    document.getElementById('copy-art-notes-btn').addEventListener('click', () => {
+      const summary = buildArtSummary();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(summary).then(() => {
+          showToast('Copied Art Notes to clipboard — ready to paste into chat!', summary);
+        }).catch(() => {
+          showToast('Copy your formatted Art Notes from the box below:', summary);
+        });
+      } else {
+        showToast('Copy your formatted Art Notes from the box below:', summary);
+      }
+    });
+
+    applyPixelScale();
+    updateReviewCounter();
+  </script>
+</body>
+</html>

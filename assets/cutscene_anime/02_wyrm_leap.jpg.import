@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://brdl4usf2qe44"
-path="res://.godot/imported/wyrm_head.png-00ba108dda5c97a306e7ce01e6124178.ctex"
+uid="uid://ct46pcbl2u0ys"
+path="res://.godot/imported/02_wyrm_leap.jpg-e0320662fcf2b1ff35bd72e2ecd8cb87.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/cutscene_rig/wyrm_head.png"
-dest_files=["res://.godot/imported/wyrm_head.png-00ba108dda5c97a306e7ce01e6124178.ctex"]
+source_file="res://assets/cutscene_anime/02_wyrm_leap.jpg"
+dest_files=["res://.godot/imported/02_wyrm_leap.jpg-e0320662fcf2b1ff35bd72e2ecd8cb87.ctex"]
 
 [params]
 

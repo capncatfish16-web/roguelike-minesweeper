@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dkso136qg0utt"
-path="res://.godot/imported/sovereign_crown.png-aac59a7116f95d92b37ed335f38960f6.ctex"
+uid="uid://c1j1q4fuojjwp"
+path="res://.godot/imported/03_wyrm_slash_impact.jpg-20b8c4baca873d2ada56e5798e1485cb.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/cutscene_rig/sovereign_crown.png"
-dest_files=["res://.godot/imported/sovereign_crown.png-aac59a7116f95d92b37ed335f38960f6.ctex"]
+source_file="res://assets/cutscene_anime/03_wyrm_slash_impact.jpg"
+dest_files=["res://.godot/imported/03_wyrm_slash_impact.jpg-20b8c4baca873d2ada56e5798e1485cb.ctex"]
 
 [params]
 

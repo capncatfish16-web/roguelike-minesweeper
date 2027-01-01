@@ -1,10 +1,8 @@
 extends SceneTree
-## UI smoke test capturing the newly approved mechanics:
-## 1. Floor 7 with Flag Quiver (A1), Burrow Slink (B2, pulsing ESC! & pilfered relic),
-##    Gilded Herald (B3), and live hover Flat+% heist readout!
-## 2. Peddler's Black Market Shop (Floors 5-8) showing C2 Merchant's Anvil (+1 Forge),
-##    C3 Black Market Legendary Pedestal, and Masterwork +1 relic chips!
-## 3. Expanded Bestiary page for Burrow Slink!
+## UI smoke test verifying:
+## 1. Dark-Fantasy Anime Animated Intro Cutscene (Shot 3 Blazing Slash Impact + Shot 5 Hollow Sovereign Close-Up)
+## 2. Title Screen with crash-proof Auto-Save "▶ Continue Run" button
+## 3. Item Vault Codex [I] expanded Relic Lore + Masterwork +1 preview page
 ## Run: godot --path . -s res://tests/ui_smoke.gd -- <out_dir>
 
 var main: Control
@@ -24,59 +22,43 @@ func _process(_delta: float) -> bool:
 	frame += 1
 	var run: RunController = main.run
 	match frame:
-		6:
-			# 1. Floor 7: Burrow Slink (ESC! + pilfered relic) + Gilded Herald + Flag Quiver HUD!
+		4:
+			# 1. Anime Intro Cutscene — Shot 3: Blazing Greatsword Sakuga Slash Impact!
+			main.overlay.visible = false
+			main.intro.play(main.audio)
+			main.intro.jump_to_shot(2, 0.55)
+		10:
+			_shot("10_anime_intro_slash")
+			# 2. Anime Intro Cutscene — Shot 5: Hollow Sovereign Close-Up + Lightning!
+			main.intro.jump_to_shot(4, 1.0)
+		16:
+			_shot("11_anime_intro_sovereign")
+			main.intro.stop_and_finish()
+			# 3. Simulate a saved mid-run on Floor 6 and reload Title Screen to verify "▶ Continue Run"!
 			run.start_run(77)
 			run.choose_reward(0)
-			run.relics = ["sharp_sword", "bomb_suit", "flagsmith_belt", "aegis_buckler", "warhammer"]
-			run.upgraded_relics["sharp_sword"] = true
-			run.gold = 95
-			run.floor_index = 6
+			run.floor_index = 5
+			run.hp = 3
+			run.max_hp = 4
+			run.gold = 142
+			run.relics = ["eclipse_crown", "wyrmfang_blade", "sharp_sword", "flagsmith_belt"]
+			run.upgraded_relics["eclipse_crown"] = true
 			run.start_floor()
-			var b := run.board
-			main._on_cell_pressed(Vector2i(b.width / 2, b.height / 2), MOUSE_BUTTON_LEFT)
-			var burrow_p := Vector2i(-1, -1)
-			for p in b.living_enemies():
-				run._wake_enemy(p)
-				var c := b.get_cell(p)
-				if c.is_goblin() and c.goblin_role == "burrower":
-					burrow_p = p
-					run._goblin_raid(p)
-					run._goblin_raid(p) # Raid 2 -> pilfers a relic + pulsing ESC! warning!
-				elif c.is_goblin() and c.goblin_role == "briber":
-					run._goblin_raid(p)
-			# Place 4 flags so Flag Quiver visibly updates!
-			var placed := 0
-			for p in b.all_positions():
-				var c := b.get_cell(p)
-				if not c.revealed and not c.is_living_enemy() and c.kind != Cell.Kind.LOCKED:
-					run.secondary_action(p)
-					placed += 1
-					if placed >= 4:
-						break
-			main._refresh()
-			if burrow_p.x >= 0:
-				main._on_cell_hovered(burrow_p)
-		16:
-			_shot("07_special_goblins_quiver")
-			# 2. Black Market Shop (entering Floor 5) with Merchant's Anvil +1 & Legendary Pedestal!
-			run.floor_index = 3
-			run.gold = 185
-			run.relics = ["sharp_sword", "bomb_suit", "golden_chalice", "goblin_snare", "flagsmith_belt"]
-			run.upgraded_relics["sharp_sword"] = true
-			run._open_shop()
-			main._refresh()
+			SaveManager.save_run(run)
+			main._show_title()
 		24:
-			_shot("08_black_market_anvil_shop")
-			# 3. Bestiary Almanac — Burrow Slink expanded page!
-			main._bestiary_stats["goblin_burrower"] = {"seen": 3, "slain": 2, "cornered": 1, "stolen": 49}
-			main._bestiary_stats["goblin_briber"] = {"seen": 2, "slain": 1, "cornered": 1, "stolen": 22}
-			main._codex_tab = "bestiary"
-			main._expanded_bestiary_id = "goblin_burrower"
-			main._open_codex("bestiary")
+			_shot("12_title_continue_save")
+			# 4. Open Item Vault [I] and expand Legendary Eclipse Crown to verify Lore + Masterwork +1!
+			main._item_stats["eclipse_crown"] = {"found": 1, "forged": 1}
+			main._item_stats["wyrmfang_blade"] = {"found": 1, "forged": 0}
+			main._item_stats["flagsmith_belt"] = {"found": 2, "forged": 1}
+			main._codex_tab = "items"
+			main._expanded_item_id = "eclipse_crown"
+			main._open_codex("items")
 		32:
-			_shot("09_bestiary_burrow_slink")
-			print("UI smoke (Flag Quiver + Special Goblins + Black Market Anvil + Bestiary) OK")
+			_shot("13_item_vault_codex")
+			SaveManager.clear_save()
+			print("UI smoke (Anime Intro + Continue Auto-Save + Item Vault Codex) OK")
 			return true
 	return false
 

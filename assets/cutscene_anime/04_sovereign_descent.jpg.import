@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://gpl225hvh1sc"
-path="res://.godot/imported/sovereign_hand.png-d0a6ed46cd3195e96d8d08f6af944059.ctex"
+uid="uid://dciudusrkll1t"
+path="res://.godot/imported/04_sovereign_descent.jpg-01a0ce0f4de88cf61cac427027acae90.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/cutscene_rig/sovereign_hand.png"
-dest_files=["res://.godot/imported/sovereign_hand.png-d0a6ed46cd3195e96d8d08f6af944059.ctex"]
+source_file="res://assets/cutscene_anime/04_sovereign_descent.jpg"
+dest_files=["res://.godot/imported/04_sovereign_descent.jpg-01a0ce0f4de88cf61cac427027acae90.ctex"]
 
 [params]
 

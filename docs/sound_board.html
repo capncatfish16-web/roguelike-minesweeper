@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delvesweeper — Studio Sound Design Board</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  
+  <script>
+    // Apply Delvesweeper dark-fantasy defaults only if opened standalone without host CSS tokens
+    (function () {
+      const root = document.documentElement;
+      const cs = getComputedStyle(root);
+      if (!cs.getPropertyValue('--background').trim()) {
+        const defaults = {
+          '--background': '#0e0a18',
+          '--card': '#191326',
+          '--border': '#322847',
+          '--primary': '#a675f5',
+          '--primary-foreground': '#0c0714',
+          '--foreground': '#f3edf9',
+          '--muted-foreground': '#a59bb8',
+          '--success': '#50d890',
+          '--warning': '#f5c542',
+          '--error': '#fe5f55',
+        };
+        for (const [k, v] of Object.entries(defaults)) root.style.setProperty(k, v);
+      }
+    })();
+  </script>
+
+  <style>
+
+    /* Dark-fantasy fallback tokens ONLY if host viewer didn't inject them */
+    .tab-list {
+      display: flex;
+      gap: 0.5rem;
+      overflow-x: auto;
+      padding-bottom: 0.35rem;
+      scroll-snap-type: inline proximity;
+      scrollbar-width: thin;
+    }
+    .tab-btn {
+      position: relative;
+      flex: none;
+      scroll-snap-align: start;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .tab-btn[aria-selected="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    /* Non-color shape indicator (WCAG 1.4.1 / Forced Colors safe) */
+    .tab-btn[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 0.6rem -1px 0.6rem;
+      border-block-end: 3px solid currentColor;
+      border-radius: 999px;
+    }
+    .pixel-art {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    .sprite-stage {
+      background-image:
+        linear-gradient(45deg, rgba(255,255,255,0.035) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(255,255,255,0.035) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(255,255,255,0.035) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(255,255,255,0.035) 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+    .art-card {
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .art-card:hover {
+      transform: translateY(-2px);
+    }
+    /* Native modal dialog light-dismiss + scroll containment */
+    dialog:modal {
+      overscroll-behavior: contain;
+      max-width: min(94vw, 1080px);
+      max-height: 92vh;
+      margin: auto;
+      padding: 0;
+      border-radius: 1rem;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--foreground);
+    }
+    dialog::backdrop {
+      overflow: hidden;
+      overscroll-behavior: contain;
+      background: rgba(6, 4, 14, 0.84);
+      backdrop-filter: blur(4px);
+    }
+    /* Rating pills */
+    .rate-pill[data-selected="true"][data-rating="keep"] {
+      border-color: var(--success);
+      color: var(--success);
+      background: color-mix(in srgb, var(--success) 16%, transparent);
+    }
+    .rate-pill[data-selected="true"][data-rating="tweak"] {
+      border-color: var(--warning);
+      color: var(--warning);
+      background: color-mix(in srgb, var(--warning) 16%, transparent);
+    }
+    .rate-pill[data-selected="true"][data-rating="redo"] {
+      border-color: var(--error);
+      color: var(--error);
+      background: color-mix(in srgb, var(--error) 16%, transparent);
+    }
+    /* Playing state equalizer bars */
+    @keyframes eqBounce {
+      0%, 100% { transform: scaleY(0.28); }
+      50% { transform: scaleY(1); }
+    }
+    .eq-bar {
+      display: inline-block;
+      width: 3px;
+      height: 12px;
+      border-radius: 2px;
+      background: var(--primary);
+      transform-origin: bottom;
+    }
+    .is-playing .eq-bar:nth-child(1) { animation: eqBounce 0.55s ease-in-out infinite; }
+    .is-playing .eq-bar:nth-child(2) { animation: eqBounce 0.42s ease-in-out 0.12s infinite; }
+    .is-playing .eq-bar:nth-child(3) { animation: eqBounce 0.62s ease-in-out 0.24s infinite; }
+    .track-card[data-playing="true"] {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent);
+    }
+    input[type="range"] {
+      accent-color: var(--primary);
+    }
+
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
+  <div class="max-w-6xl mx-auto px-4 py-6 space-y-5">
+    <!-- Header -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div class="space-y-1.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--border)] text-[var(--muted-foreground)]">DELVESWEEPER • SOUND DESIGN STUDIO</span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--primary)] text-[var(--primary)]">11 BGM OGG • 44 SFX WAV</span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--success)] text-[var(--success)]">55 PLAYABLE TRACKS</span>
+        </div>
+        <h1 class="text-2xl font-bold tracking-tight">Delvesweeper — Interactive Audio Review Board</h1>
+        <p class="text-sm text-[var(--muted-foreground)]">
+          Audition every Zelda-inspired BGM loop &amp; game SFX directly in browser. Loop a Floor BGM while firing SFX on top to test the live mix, rate each track, and export notes straight to chat!
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 shrink-0 text-xs">
+        <div class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-center">
+          <div class="font-bold text-sm text-[var(--success)]" id="cnt-keep">0</div>
+          <div class="text-[10px] text-[var(--muted-foreground)]">🔥 Keep</div>
+        </div>
+        <div class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-center">
+          <div class="font-bold text-sm text-[var(--warning)]" id="cnt-tweak">0</div>
+          <div class="text-[10px] text-[var(--muted-foreground)]">🔧 Tweak</div>
+        </div>
+        <div class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-center">
+          <div class="font-bold text-sm text-[var(--error)]" id="cnt-redo">0</div>
+          <div class="text-[10px] text-[var(--muted-foreground)]">🔁 Redo</div>
+        </div>
+        <button id="copy-sound-btn" type="button" class="px-3.5 py-2.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-xs cursor-pointer shrink-0">
+          📋 Copy Sound Feedback for Chat
+        </button>
+      </div>
+    </header>
+
+    <!-- Sticky Studio Transport & Master Mixer Bar -->
+    <div id="transport-bar" class="sticky top-2 z-20 bg-[var(--card)]/95 backdrop-blur border border-[var(--border)] rounded-xl p-3.5 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0 flex-1">
+        <div id="transport-eq" class="w-9 h-9 rounded-lg bg-[var(--background)] border border-[var(--border)] flex items-end justify-center gap-0.5 pb-2 shrink-0" aria-hidden="true">
+          <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-[var(--primary)]" id="now-kind">READY</span>
+            <span class="text-xs font-bold truncate" id="now-title">Click ▶ Play on any BGM or SFX track below</span>
+          </div>
+          <div class="flex items-center gap-2 mt-1">
+            <input id="transport-seek" type="range" min="0" max="100" value="0" step="0.1" disabled
+                   aria-label="Playback position" class="w-full h-1.5 cursor-pointer" />
+            <span id="now-time" class="text-[11px] font-mono text-[var(--muted-foreground)] shrink-0 w-24 text-right">0:00 / 0:00</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5 shrink-0 text-xs">
+        <label class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <button type="button" id="mute-btn" class="cursor-pointer font-semibold" title="Mute / Unmute">🔊</button>
+          <input id="master-volume" type="range" min="0" max="100" value="80" aria-label="Master Volume" class="w-24 h-1.5 cursor-pointer" />
+          <span id="vol-label" class="font-mono w-8 text-right text-[var(--muted-foreground)]">80%</span>
+        </label>
+        <button type="button" id="stop-all-btn" class="px-3 py-1.5 rounded-lg border border-[var(--error)] text-[var(--error)] font-semibold cursor-pointer hover:bg-[var(--error)]/10">
+          ⏹ Stop All
+        </button>
+      </div>
+    </div>
+
+    <!-- Copy Toast & Fallback Preview -->
+    <div id="sound-copy-toast" class="hidden rounded-xl border border-[var(--success)] bg-[var(--card)] p-3.5 text-xs space-y-2" role="status" aria-live="polite">
+      <div class="flex items-center justify-between gap-2">
+        <span id="sound-copy-msg" class="font-semibold text-[var(--success)]"></span>
+        <button type="button" id="sound-copy-close" class="px-2 py-0.5 rounded border border-[var(--border)] text-[var(--muted-foreground)] cursor-pointer">Dismiss</button>
+      </div>
+      <textarea id="sound-copy-preview" readonly rows="5" class="hidden w-full rounded-lg bg-[var(--background)] border border-[var(--border)] p-2 font-mono text-[11px] text-[var(--foreground)]"></textarea>
+    </div>
+
+    <!-- Search & Rating Filter Bar -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+      <div class="flex flex-wrap items-center gap-1.5" id="rating-filters">
+        <button type="button" class="rfilter-btn px-2.5 py-1 rounded-full border border-[var(--primary)] text-[var(--primary)] font-semibold cursor-pointer" data-rfilter="all">All (55)</button>
+        <button type="button" class="rfilter-btn px-2.5 py-1 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold cursor-pointer" data-rfilter="unrated">Unrated</button>
+        <button type="button" class="rfilter-btn px-2.5 py-1 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold cursor-pointer" data-rfilter="keep">🔥 Keep</button>
+        <button type="button" class="rfilter-btn px-2.5 py-1 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold cursor-pointer" data-rfilter="tweak">🔧 Tweak</button>
+        <button type="button" class="rfilter-btn px-2.5 py-1 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold cursor-pointer" data-rfilter="redo">🔁 Redo</button>
+        <button type="button" class="rfilter-btn px-2.5 py-1 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold cursor-pointer" data-rfilter="commented">💬 Commented</button>
+      </div>
+      <input id="audio-search" type="search" placeholder="Search track name or filename..."
+             class="px-3 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] w-full sm:w-64" />
+    </div>
+
+    <!-- Accessible Single-Row Tablist -->
+    <div class="tab-list" role="tablist" focusgroup="tablist nomemory" aria-label="Audio categories">
+      <button type="button" role="tab" id="tab-bgm" aria-selected="true" focusgroupstart
+              class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer"
+              data-tab="bgm">🎵 BGM Soundtrack (11)</button>
+      <button type="button" role="tab" id="tab-all-sfx" aria-selected="false"
+              class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer"
+              data-tab="all-sfx">🔊 All SFX Grouped (44)</button>
+      <button type="button" role="tab" id="tab-tiles_flags" aria-selected="false"
+              class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer"
+              data-tab="tiles_flags">🧱 Tiles &amp; Flags (10)</button>
+      <button type="button" role="tab" id="tab-combat_slimes" aria-selected="false"
+              class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer"
+              data-tab="combat_slimes">⚔️ Combat &amp; Slimes (10)</button>
+      <button type="button" role="tab" id="tab-goblins_heists" aria-selected="false"
+              class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer"
+              data-tab="goblins_heists">💰 Goblins &amp; Heists (6)</button>
+      <button type="button" role="tab" id="tab-shop_anvil" aria-selected="false"
+              class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer"
+              data-tab="shop_anvil">🛒 Shop, Anvil &amp; Legendaries (9)</button>
+      <button type="button" role="tab" id="tab-ui_cutscene" aria-selected="false"
+              class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer"
+              data-tab="ui_cutscene">✨ UI, Cutscene &amp; Fanfare (9)</button>
+    </div>
+
+    <!-- TAB: BGM SOUNDTRACK -->
+    <section id="panel-bgm" role="tabpanel" aria-labelledby="tab-bgm">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">OST • 11 OGG VORBIS LOOPS</span>
+            <h2 class="text-lg font-bold mt-0.5">🎵 Background Music Soundtrack</h2>
+            <p class="text-sm text-[var(--muted-foreground)]">
+              8 unique per-floor modal themes (Floors 1–8), Peddler's Shop waltz, peaceful Journal/Bestiary solo harp, and orchestral Intro Cutscene score. Loop is ON by default for BGM.
+            </p>
+          </div>
+        </div>
+        <div id="grid-bgm" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+      </div>
+    </section>
+
+    <!-- TAB: ALL SFX GROUPED -->
+    <section id="panel-all-sfx" role="tabpanel" aria-labelledby="tab-all-sfx" hidden="until-found">
+      <div id="all-sfx-container" class="space-y-5"></div>
+    </section>
+
+    <!-- INDIVIDUAL SFX CATEGORY TABS -->
+    <section id="panel-tiles_flags" role="tabpanel" aria-labelledby="tab-tiles_flags" hidden="until-found">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">SFX CATEGORY • 10 WAV TRACKS</span>
+          <h2 class="text-lg font-bold mt-0.5">🧱 Tiles &amp; Flags</h2>
+        </div>
+        <div id="grid-tiles_flags" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+      </div>
+    </section>
+    <section id="panel-combat_slimes" role="tabpanel" aria-labelledby="tab-combat_slimes" hidden="until-found">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">SFX CATEGORY • 10 WAV TRACKS</span>
+          <h2 class="text-lg font-bold mt-0.5">⚔️ Combat &amp; Slimes</h2>
+        </div>
+        <div id="grid-combat_slimes" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+      </div>
+    </section>
+    <section id="panel-goblins_heists" role="tabpanel" aria-labelledby="tab-goblins_heists" hidden="until-found">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">SFX CATEGORY • 6 WAV TRACKS</span>
+          <h2 class="text-lg font-bold mt-0.5">💰 Goblins &amp; Heists</h2>
+        </div>
+        <div id="grid-goblins_heists" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+      </div>
+    </section>
+    <section id="panel-shop_anvil" role="tabpanel" aria-labelledby="tab-shop_anvil" hidden="until-found">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">SFX CATEGORY • 9 WAV TRACKS</span>
+          <h2 class="text-lg font-bold mt-0.5">🛒 Shop, Anvil &amp; Legendaries</h2>
+        </div>
+        <div id="grid-shop_anvil" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+      </div>
+    </section>
+    <section id="panel-ui_cutscene" role="tabpanel" aria-labelledby="tab-ui_cutscene" hidden="until-found">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">SFX CATEGORY • 9 WAV TRACKS</span>
+          <h2 class="text-lg font-bold mt-0.5">✨ UI, Cutscene &amp; Fanfare</h2>
+        </div>
+        <div id="grid-ui_cutscene" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+      </div>
+    </section>
+
+    <footer class="text-center text-xs text-[var(--muted-foreground)] py-3 border-t border-[var(--border)]">
+      Delvesweeper Sound Design Board • Auto-generated by <code>tools/build_boards.py</code> (2027-01-01 16:34 UTC) • Ratings &amp; comments persist locally in browser storage
+    </footer>
+  </div>
+
+  <script>
+    const AUDIO_DATA = {"mode": "repo", "bgm": [{"id": "bgm:bgm_floor_1.ogg", "kind": "bgm", "group": "bgm", "group_label": "BGM Soundtrack", "filename": "bgm_floor_1.ogg", "src": "../assets/audio/bgm_floor_1.ogg", "title": "Floor 1 — Amethyst Crypt", "tag": "FLOOR 1 • D DORIAN • 104 BPM", "color": "#a675f5", "desc": "Mysterious temple harp arpeggios, wooden flute lead, and light hand-drum pulse.", "duration": 18.46, "duration_label": "0:18", "kb": 317.7, "default_loop": true}, {"id": "bgm:bgm_floor_2.ogg", "kind": "bgm", "group": "bgm", "group_label": "BGM Soundtrack", "filename": "bgm_floor_2.ogg", "src": "../assets/audio/bgm_floor_2.ogg", "title": "Floor 2 — Mossy Catacomb", "tag": "FLOOR 2 • A AEOLIAN • 114 BPM", "color": "#50d890", "desc": "Playful Lost Woods / Kokiri-inspired lilt as your first Exiled Goblin appears.", "duration": 16.84, "duration_label": "0:17", "kb": 296.8, "default_loop": true}, {"id": "bgm:bgm_floor_3.ogg", "kind": "bgm", "group": "bgm", "group_label": "BGM Soundtrack", "filename": "bgm_floor_3.ogg", "src": "../assets/audio/bgm_floor_3.ogg", "title": "Floor 3 — Flooded Vaults", "tag": "FLOOR 3 • E DORIAN • 90 BPM", "color": "#58c4ff", "desc": "Shimmering water-temple harp cascades and crystal bell harmonics with lush reverb.", "duration": 21.33, "duration_label": "0:21", "kb": 363.4, "default_loop": true}, {"id": "bgm:bgm_floor_4.ogg", "kind": "bgm", "group": "bgm", "group_label": "BGM Soundtrack", "filename": "bgm_floor_4.ogg", "src": "../assets/audio/bgm_floor_4.ogg", "title": "Floor 4 — Fungal Warren", "tag": "FLOOR 4 • F# LYDIAN-QUIRK • 120 BPM", "color": "#c466ff", "desc": "Bouncy eccentric warren rhythm echoing Deku Palace intrigue and spore mischief.", "duration": 16.0, "duration_label": "0:16", "kb": 280.6, "default_loop": true}, {"id": "bgm:bgm_floor_5.ogg", "kind": "bgm", "group": "bgm", "group_label": "BGM Soundtrack", "filename": "bgm_floor_5.ogg", "src": "../assets/audio/bgm_floor_5.ogg", "title": "Floor 5 — Cinder Forge", "tag": "FLOOR 5 • E PHRYGIAN • 122 BPM", "color": "#ff7b29", "desc": "Fierce fire-temple drive with metallic anvil percussion and tense half-step motifs.", "duration": 15.74, "duration_label": "0:16", "kb": 271.3, "default_loop": true}, {"id": "bgm:bgm_floor_6.ogg", "kind": "bgm", "group": "bgm", "group_label": "BGM Soundtrack", "filename": "bgm_floor_6.ogg", "src": "../assets/audio/bgm_floor_6.ogg", "title": "Floor 6 — Sunken Ossuary", "tag": "FLOOR 6 • B HARMONIC MINOR • 96 BPM", "color": "#c8c2d6", "desc": "Gothic shadow-temple atmosphere — haunting minor phrasing over hollow crypt acoustics.", "duration": 20.0, "duration_label": "0:20", "kb": 343.6, "default_loop": true}, {"id": "bgm:bgm_floor_7.ogg", "kind": "bgm", "group": "bgm", "group_label": "BGM Soundtrack", "filename": "bgm_floor_7.ogg", "src": "../assets/audio/bgm_floor_7.ogg", "title": "Floor 7 — Eclipse Gallery", "tag": "FLOOR 7 • C# PHRYGIAN DOM • 126 BPM", "color": "#e066ff", "desc": "Otherworldly twilit palace tension as the Hollow Sovereign's presence closes in.", "duration": 15.24, "duration_label": "0:15", "kb": 263.2, "default_loop": true}, {"id": "bgm:bgm_floor_8.ogg", "kind": "bgm", "group": "bgm", "group_label": "BGM Soundtrack", "filename": "bgm_floor_8.ogg", "src": "../assets/audio/bgm_floor_8.ogg", "title": "Floor 8 — Hollow Sanctum", "tag": "FLOOR 8 • D DORIAN CLIMAX • 132 BPM", "color": "#f5c542", "desc": "Driving heroic climax returning to Floor 1's D Dorian root at full endgame intensity.", "duration": 14.54, "duration_label": "0:15", "kb": 252.5, "default_loop": true}, {"id": "bgm:bgm_shop.ogg", "kind": "bgm", "group": "bgm", "group_label": "BGM Soundtrack", "filename": "bgm_shop.ogg", "src": "../assets/audio/bgm_shop.ogg", "title": "Peddler's Camp Shop", "tag": "SHOP • G MAJOR WALTZ", "color": "#f4a261", "desc": "Cozy tavern waltz played while browsing relics, supplies, and the Merchant Anvil.", "duration": 21.82, "duration_label": "0:22", "kb": 368.4, "default_loop": true}, {"id": "bgm:bgm_journal.ogg", "kind": "bgm", "group": "bgm", "group_label": "BGM Soundtrack", "filename": "bgm_journal.ogg", "src": "../assets/audio/bgm_journal.ogg", "title": "Field Journal & Bestiary Study", "tag": "CODEX • SOLO HARP & BELLS", "color": "#7fd6ff", "desc": "Quiet, introspective solo harp & soft chime underscore when opening [J] Journal or [B] Bestiary.", "duration": 25.95, "duration_label": "0:26", "kb": 463.8, "default_loop": true}, {"id": "bgm:bgm_cutscene.ogg", "kind": "bgm", "group": "bgm", "group_label": "BGM Soundtrack", "filename": "bgm_cutscene.ogg", "src": "../assets/audio/bgm_cutscene.ogg", "title": "Intro Cutscene — Subjugation & Eclipse", "tag": "INTRO • ORCHESTRAL MODAL", "color": "#fe5f55", "desc": "Dramatic narrative score spanning the Vanguard march, Wyrm clash, ambush, and awakening.", "duration": 22.86, "duration_label": "0:23", "kb": 388.8, "default_loop": true}], "sfx_groups": [{"id": "tiles_flags", "label": "Tiles & Flags", "icon": "🧱", "tracks": [{"id": "sfx:sfx_tile_reveal.wav", "kind": "sfx", "group": "tiles_flags", "group_label": "Tiles & Flags", "filename": "sfx_tile_reveal.wav", "src": "../assets/audio/sfx_tile_reveal.wav", "title": "Tile Reveal", "tag": "TILES & FLAGS", "color": "#7fd6ff", "desc": "Crisp flagstone tap (pitch-escalates along D Dorian reveal streaks)", "duration": 0.09, "duration_label": "0.09s", "kb": 16.4, "default_loop": false}, {"id": "sfx:sfx_cascade_pop.wav", "kind": "sfx", "group": "tiles_flags", "group_label": "Tiles & Flags", "filename": "sfx_cascade_pop.wav", "src": "../assets/audio/sfx_cascade_pop.wav", "title": "Cascade Flood Pop", "tag": "TILES & FLAGS", "color": "#7fd6ff", "desc": "Staggered melodic pop played during 0-tile flood-fill openings", "duration": 0.12, "duration_label": "0.12s", "kb": 20.7, "default_loop": false}, {"id": "sfx:sfx_flag_place.wav", "kind": "sfx", "group": "tiles_flags", "group_label": "Tiles & Flags", "filename": "sfx_flag_place.wav", "src": "../assets/audio/sfx_flag_place.wav", "title": "Flag Place", "tag": "TILES & FLAGS", "color": "#7fd6ff", "desc": "Iron stake thud when placing a tactical danger marker", "duration": 0.14, "duration_label": "0.14s", "kb": 24.2, "default_loop": false}, {"id": "sfx:sfx_flag_remove.wav", "kind": "sfx", "group": "tiles_flags", "group_label": "Tiles & Flags", "filename": "sfx_flag_remove.wav", "src": "../assets/audio/sfx_flag_remove.wav", "title": "Flag Remove", "tag": "TILES & FLAGS", "color": "#7fd6ff", "desc": "Quick metallic pull when reclaiming a flag back to quiver", "duration": 0.1, "duration_label": "0.10s", "kb": 17.3, "default_loop": false}, {"id": "sfx:sfx_flag_empty.wav", "kind": "sfx", "group": "tiles_flags", "group_label": "Tiles & Flags", "filename": "sfx_flag_empty.wav", "src": "../assets/audio/sfx_flag_empty.wav", "title": "Flag Quiver Empty", "tag": "TILES & FLAGS", "color": "#7fd6ff", "desc": "Hollow clack warning when attempting to place with 0 flags left", "duration": 0.22, "duration_label": "0.22s", "kb": 19.0, "default_loop": false}, {"id": "sfx:sfx_mine_boom.wav", "kind": "sfx", "group": "tiles_flags", "group_label": "Tiles & Flags", "filename": "sfx_mine_boom.wav", "src": "../assets/audio/sfx_mine_boom.wav", "title": "Black-Iron Mine Boom", "tag": "TILES & FLAGS", "color": "#7fd6ff", "desc": "Heavy detonation blast when triggering an unflagged mine", "duration": 0.65, "duration_label": "0.65s", "kb": 112.0, "default_loop": false}, {"id": "sfx:sfx_trap_alarm.wav", "kind": "sfx", "group": "tiles_flags", "group_label": "Tiles & Flags", "filename": "sfx_trap_alarm.wav", "src": "../assets/audio/sfx_trap_alarm.wav", "title": "Alarm Spike Trap", "tag": "TILES & FLAGS", "color": "#7fd6ff", "desc": "Tritone clamor-bell chime that enrages every monster (-4t)", "duration": 0.58, "duration_label": "0.58s", "kb": 100.0, "default_loop": false}, {"id": "sfx:sfx_scan.wav", "kind": "sfx", "group": "tiles_flags", "group_label": "Tiles & Flags", "filename": "sfx_scan.wav", "src": "../assets/audio/sfx_scan.wav", "title": "Scanner Orb Pulse", "tag": "TILES & FLAGS", "color": "#7fd6ff", "desc": "Arcane sonar sweep when casting 3×3 Scanner Orb", "duration": 0.55, "duration_label": "0.55s", "kb": 94.8, "default_loop": false}, {"id": "sfx:sfx_defuse.wav", "kind": "sfx", "group": "tiles_flags", "group_label": "Tiles & Flags", "filename": "sfx_defuse.wav", "src": "../assets/audio/sfx_defuse.wav", "title": "Defuser Kit Disarm", "tag": "TILES & FLAGS", "color": "#7fd6ff", "desc": "Clean mechanical click-chirp when disarming or exposing a mine", "duration": 0.32, "duration_label": "0.32s", "kb": 55.2, "default_loop": false}, {"id": "sfx:sfx_vault_open.wav", "kind": "sfx", "group": "tiles_flags", "group_label": "Tiles & Flags", "filename": "sfx_vault_open.wav", "src": "../assets/audio/sfx_vault_open.wav", "title": "Vault Unlock", "tag": "TILES & FLAGS", "color": "#7fd6ff", "desc": "Heavy padlock clunk + gleaming chest opening for free relic", "duration": 0.72, "duration_label": "0.72s", "kb": 124.1, "default_loop": false}]}, {"id": "combat_slimes", "label": "Combat & Slimes", "icon": "⚔️", "tracks": [{"id": "sfx:sfx_slime_wake.wav", "kind": "sfx", "group": "combat_slimes", "group_label": "Combat & Slimes", "filename": "sfx_slime_wake.wav", "src": "../assets/audio/sfx_slime_wake.wav", "title": "Slime Wake", "tag": "COMBAT & SLIMES", "color": "#7fd6ff", "desc": "Wet gelatinous squelch when an adjacent click wakes a sleeping slime", "duration": 0.26, "duration_label": "0.26s", "kb": 44.8, "default_loop": false}, {"id": "sfx:sfx_slime_hit.wav", "kind": "sfx", "group": "combat_slimes", "group_label": "Combat & Slimes", "filename": "sfx_slime_hit.wav", "src": "../assets/audio/sfx_slime_hit.wav", "title": "Slime Melee Hit", "tag": "COMBAT & SLIMES", "color": "#7fd6ff", "desc": "Sword slash + squishy impact on direct slime attack", "duration": 0.22, "duration_label": "0.22s", "kb": 37.9, "default_loop": false}, {"id": "sfx:sfx_slime_die.wav", "kind": "sfx", "group": "combat_slimes", "group_label": "Combat & Slimes", "filename": "sfx_slime_die.wav", "src": "../assets/audio/sfx_slime_die.wav", "title": "Slime Defeated", "tag": "COMBAT & SLIMES", "color": "#7fd6ff", "desc": "Satisfying pop + dissolve when corner-killing or slaying a slime", "duration": 0.36, "duration_label": "0.36s", "kb": 62.1, "default_loop": false}, {"id": "sfx:sfx_frost_freeze.wav", "kind": "sfx", "group": "combat_slimes", "group_label": "Combat & Slimes", "filename": "sfx_frost_freeze.wav", "src": "../assets/audio/sfx_frost_freeze.wav", "title": "Frost Permafrost Seal", "tag": "COMBAT & SLIMES", "color": "#7fd6ff", "desc": "Crystalline shatter-chime as Frost Slime refreezes revealed stones", "duration": 0.42, "duration_label": "0.42s", "kb": 72.4, "default_loop": false}, {"id": "sfx:sfx_cinder_burst.wav", "kind": "sfx", "group": "combat_slimes", "group_label": "Combat & Slimes", "filename": "sfx_cinder_burst.wav", "src": "../assets/audio/sfx_cinder_burst.wav", "title": "Cinder Volatile Burst", "tag": "COMBAT & SLIMES", "color": "#7fd6ff", "desc": "Explosive magma flare when Cinder Slime attacks or burns on melee kill", "duration": 0.48, "duration_label": "0.48s", "kb": 82.7, "default_loop": false}, {"id": "sfx:sfx_venom_spore.wav", "kind": "sfx", "group": "combat_slimes", "group_label": "Combat & Slimes", "filename": "sfx_venom_spore.wav", "src": "../assets/audio/sfx_venom_spore.wav", "title": "Venom Spore Cloud", "tag": "COMBAT & SLIMES", "color": "#7fd6ff", "desc": "Hissing toxic puff as Venom Slime obscures a nearby stone number", "duration": 0.36, "duration_label": "0.36s", "kb": 62.1, "default_loop": false}, {"id": "sfx:sfx_bone_crack.wav", "kind": "sfx", "group": "combat_slimes", "group_label": "Combat & Slimes", "filename": "sfx_bone_crack.wav", "src": "../assets/audio/sfx_bone_crack.wav", "title": "Bone Visor Shatter", "tag": "COMBAT & SLIMES", "color": "#7fd6ff", "desc": "Sharp metallic-bone crunch when cracking a Bone Slime's armored helm", "duration": 0.38, "duration_label": "0.38s", "kb": 65.5, "default_loop": false}, {"id": "sfx:sfx_mimic_flee.wav", "kind": "sfx", "group": "combat_slimes", "group_label": "Combat & Slimes", "filename": "sfx_mimic_flee.wav", "src": "../assets/audio/sfx_mimic_flee.wav", "title": "Gilded Mimic Flee", "tag": "COMBAT & SLIMES", "color": "#7fd6ff", "desc": "Scurrying coin-jingle burrow as Gilded Mimic escapes at 0 turns", "duration": 0.45, "duration_label": "0.45s", "kb": 77.6, "default_loop": false}, {"id": "sfx:sfx_shield_block.wav", "kind": "sfx", "group": "combat_slimes", "group_label": "Combat & Slimes", "filename": "sfx_shield_block.wav", "src": "../assets/audio/sfx_shield_block.wav", "title": "Barrier / Shield Block", "tag": "COMBAT & SLIMES", "color": "#7fd6ff", "desc": "Resonant Aegis / Bomb Suit deflection blocking incoming damage", "duration": 0.42, "duration_label": "0.42s", "kb": 72.4, "default_loop": false}, {"id": "sfx:sfx_heal.wav", "kind": "sfx", "group": "combat_slimes", "group_label": "Combat & Slimes", "filename": "sfx_heal.wav", "src": "../assets/audio/sfx_heal.wav", "title": "Vitality Heal", "tag": "COMBAT & SLIMES", "color": "#7fd6ff", "desc": "Warm consecrated chime on Bandage, Tonic, Herb, or Vampire Fang heal", "duration": 0.68, "duration_label": "0.68s", "kb": 117.2, "default_loop": false}]}, {"id": "goblins_heists", "label": "Goblins & Heists", "icon": "💰", "tracks": [{"id": "sfx:sfx_goblin_wake.wav", "kind": "sfx", "group": "goblins_heists", "group_label": "Goblins & Heists", "filename": "sfx_goblin_wake.wav", "src": "../assets/audio/sfx_goblin_wake.wav", "title": "Goblin Alert / Pack Wake", "tag": "GOBLINS & HEISTS", "color": "#7fd6ff", "desc": "Mischievous cackle-chirp when waking a goblin or entire pack", "duration": 0.34, "duration_label": "0.34s", "kb": 58.6, "default_loop": false}, {"id": "sfx:sfx_goblin_steal.wav", "kind": "sfx", "group": "goblins_heists", "group_label": "Goblins & Heists", "filename": "sfx_goblin_steal.wav", "src": "../assets/audio/sfx_goblin_steal.wav", "title": "Goblin Gold Heist", "tag": "GOBLINS & HEISTS", "color": "#7fd6ff", "desc": "Snatched coin-pouch rattle as a goblin executes an escalating raid", "duration": 0.38, "duration_label": "0.38s", "kb": 65.5, "default_loop": false}, {"id": "sfx:sfx_goblin_die.wav", "kind": "sfx", "group": "goblins_heists", "group_label": "Goblins & Heists", "filename": "sfx_goblin_die.wav", "src": "../assets/audio/sfx_goblin_die.wav", "title": "Goblin Slain & Bounty Drop", "tag": "GOBLINS & HEISTS", "color": "#7fd6ff", "desc": "Defeat yelp + loot sack spill returning 100% stolen gold", "duration": 0.5, "duration_label": "0.50s", "kb": 86.2, "default_loop": false}, {"id": "sfx:sfx_goblin_burrow.wav", "kind": "sfx", "group": "goblins_heists", "group_label": "Goblins & Heists", "filename": "sfx_goblin_burrow.wav", "src": "../assets/audio/sfx_goblin_burrow.wav", "title": "Burrow Slink Tunnel Escape", "tag": "GOBLINS & HEISTS", "color": "#7fd6ff", "desc": "Earth-crumble dig-away as Burrow Slink permanently vanishes on Raid 3", "duration": 0.72, "duration_label": "0.72s", "kb": 62.1, "default_loop": false}, {"id": "sfx:sfx_goblin_bribe.wav", "kind": "sfx", "group": "goblins_heists", "group_label": "Goblins & Heists", "filename": "sfx_goblin_bribe.wav", "src": "../assets/audio/sfx_goblin_bribe.wav", "title": "Gilded Herald Greed Horn", "tag": "GOBLINS & HEISTS", "color": "#7fd6ff", "desc": "Tarnished brass horn blast waking sleepers & slashing Slimes -2t", "duration": 0.62, "duration_label": "0.62s", "kb": 53.4, "default_loop": false}, {"id": "sfx:sfx_relic_pilfer.wav", "kind": "sfx", "group": "goblins_heists", "group_label": "Goblins & Heists", "filename": "sfx_relic_pilfer.wav", "src": "../assets/audio/sfx_relic_pilfer.wav", "title": "Relic Pilfered!", "tag": "GOBLINS & HEISTS", "color": "#7fd6ff", "desc": "Alarming snatch sting when an ignored goblin steals an owned Relic", "duration": 0.42, "duration_label": "0.42s", "kb": 36.2, "default_loop": false}]}, {"id": "shop_anvil", "label": "Shop, Anvil & Legendaries", "icon": "🛒", "tracks": [{"id": "sfx:sfx_coin.wav", "kind": "sfx", "group": "shop_anvil", "group_label": "Shop, Anvil & Legendaries", "filename": "sfx_coin.wav", "src": "../assets/audio/sfx_coin.wav", "title": "Coin Pickup", "tag": "SHOP, ANVIL & LEGENDARIES", "color": "#7fd6ff", "desc": "Bright single gold coin clink from revealed treasure tiles", "duration": 0.34, "duration_label": "0.34s", "kb": 58.6, "default_loop": false}, {"id": "sfx:sfx_treasure.wav", "kind": "sfx", "group": "shop_anvil", "group_label": "Shop, Anvil & Legendaries", "filename": "sfx_treasure.wav", "src": "../assets/audio/sfx_treasure.wav", "title": "Treasure Chest Cache", "tag": "SHOP, ANVIL & LEGENDARIES", "color": "#7fd6ff", "desc": "Rich cascading coins + chime on treasure cache discovery", "duration": 0.62, "duration_label": "0.62s", "kb": 106.8, "default_loop": false}, {"id": "sfx:sfx_shop_buy.wav", "kind": "sfx", "group": "shop_anvil", "group_label": "Shop, Anvil & Legendaries", "filename": "sfx_shop_buy.wav", "src": "../assets/audio/sfx_shop_buy.wav", "title": "Shop Purchase", "tag": "SHOP, ANVIL & LEGENDARIES", "color": "#7fd6ff", "desc": "Merchant register coin-clink when buying a Relic or Supply", "duration": 0.44, "duration_label": "0.44s", "kb": 75.8, "default_loop": false}, {"id": "sfx:sfx_shop_sell.wav", "kind": "sfx", "group": "shop_anvil", "group_label": "Shop, Anvil & Legendaries", "filename": "sfx_shop_sell.wav", "src": "../assets/audio/sfx_shop_sell.wav", "title": "Shop Sell", "tag": "SHOP, ANVIL & LEGENDARIES", "color": "#7fd6ff", "desc": "Reverse pouch clink when selling an owned Relic back to the Peddler", "duration": 0.42, "duration_label": "0.42s", "kb": 72.4, "default_loop": false}, {"id": "sfx:sfx_reroll.wav", "kind": "sfx", "group": "shop_anvil", "group_label": "Shop, Anvil & Legendaries", "filename": "sfx_reroll.wav", "src": "../assets/audio/sfx_reroll.wav", "title": "Shop Reroll", "tag": "SHOP, ANVIL & LEGENDARIES", "color": "#7fd6ff", "desc": "Crisp wooden dice/stock shuffle when refreshing shop shelves", "duration": 0.34, "duration_label": "0.34s", "kb": 58.6, "default_loop": false}, {"id": "sfx:sfx_shop_nope.wav", "kind": "sfx", "group": "shop_anvil", "group_label": "Shop, Anvil & Legendaries", "filename": "sfx_shop_nope.wav", "src": "../assets/audio/sfx_shop_nope.wav", "title": "Insufficient Gold / Nope", "tag": "SHOP, ANVIL & LEGENDARIES", "color": "#7fd6ff", "desc": "Soft low buzzer when clicking an item you cannot afford", "duration": 0.18, "duration_label": "0.18s", "kb": 31.1, "default_loop": false}, {"id": "sfx:sfx_anvil_forge.wav", "kind": "sfx", "group": "shop_anvil", "group_label": "Shop, Anvil & Legendaries", "filename": "sfx_anvil_forge.wav", "src": "../assets/audio/sfx_anvil_forge.wav", "title": "Merchant Anvil Forge (+1)", "tag": "SHOP, ANVIL & LEGENDARIES", "color": "#7fd6ff", "desc": "Ringing blacksmith hammer-on-anvil strike upgrading to Masterwork +1", "duration": 0.82, "duration_label": "0.82s", "kb": 70.7, "default_loop": false}, {"id": "sfx:sfx_legendary_buy.wav", "kind": "sfx", "group": "shop_anvil", "group_label": "Shop, Anvil & Legendaries", "filename": "sfx_legendary_buy.wav", "src": "../assets/audio/sfx_legendary_buy.wav", "title": "Black Market Legendary Buy", "tag": "SHOP, ANVIL & LEGENDARIES", "color": "#7fd6ff", "desc": "Mythic chord shimmer when claiming a Floor 5–8 Legendary Relic", "duration": 0.95, "duration_label": "0.95s", "kb": 81.9, "default_loop": false}, {"id": "sfx:sfx_relic_pop.wav", "kind": "sfx", "group": "shop_anvil", "group_label": "Shop, Anvil & Legendaries", "filename": "sfx_relic_pop.wav", "src": "../assets/audio/sfx_relic_pop.wav", "title": "Relic Trigger Pop", "tag": "SHOP, ANVIL & LEGENDARIES", "color": "#7fd6ff", "desc": "Snappy Balatro-style trigger pop (pitch-escalates on chained triggers)", "duration": 0.22, "duration_label": "0.22s", "kb": 37.9, "default_loop": false}]}, {"id": "ui_cutscene", "label": "UI, Cutscene & Fanfare", "icon": "✨", "tracks": [{"id": "sfx:sfx_ui_hover.wav", "kind": "sfx", "group": "ui_cutscene", "group_label": "UI, Cutscene & Fanfare", "filename": "sfx_ui_hover.wav", "src": "../assets/audio/sfx_ui_hover.wav", "title": "UI Hover Tick", "tag": "UI, CUTSCENE & FANFARE", "color": "#7fd6ff", "desc": "Subtle soft tick when hovering buttons or shop cards", "duration": 0.03, "duration_label": "0.03s", "kb": 4.5, "default_loop": false}, {"id": "sfx:sfx_ui_click.wav", "kind": "sfx", "group": "ui_cutscene", "group_label": "UI, Cutscene & Fanfare", "filename": "sfx_ui_click.wav", "src": "../assets/audio/sfx_ui_click.wav", "title": "UI Click", "tag": "UI, CUTSCENE & FANFARE", "color": "#7fd6ff", "desc": "Tactile stone/parchment click on button activation", "duration": 0.05, "duration_label": "0.05s", "kb": 9.5, "default_loop": false}, {"id": "sfx:sfx_trace_found.wav", "kind": "sfx", "group": "ui_cutscene", "group_label": "UI, Cutscene & Fanfare", "filename": "sfx_trace_found.wav", "src": "../assets/audio/sfx_trace_found.wav", "title": "Lore Trace Discovered", "tag": "UI, CUTSCENE & FANFARE", "color": "#7fd6ff", "desc": "Atmospheric harp whisper when uncovering a dungeon journal fragment", "duration": 0.88, "duration_label": "0.88s", "kb": 151.6, "default_loop": false}, {"id": "sfx:sfx_typewriter_tick.wav", "kind": "sfx", "group": "ui_cutscene", "group_label": "UI, Cutscene & Fanfare", "filename": "sfx_typewriter_tick.wav", "src": "../assets/audio/sfx_typewriter_tick.wav", "title": "Cutscene Typewriter Tick", "tag": "UI, CUTSCENE & FANFARE", "color": "#7fd6ff", "desc": "Crisp narration character tick during intro cutscene dialogue", "duration": 0.02, "duration_label": "0.02s", "kb": 3.5, "default_loop": false}, {"id": "sfx:sfx_cutscene_ambush.wav", "kind": "sfx", "group": "ui_cutscene", "group_label": "UI, Cutscene & Fanfare", "filename": "sfx_cutscene_ambush.wav", "src": "../assets/audio/sfx_cutscene_ambush.wav", "title": "Cutscene Eclipse Ambush", "tag": "UI, CUTSCENE & FANFARE", "color": "#7fd6ff", "desc": "Violent violet thunder crack & sub-bass drop in Intro Shot 03", "duration": 2.4, "duration_label": "2.40s", "kb": 413.5, "default_loop": false}, {"id": "sfx:sfx_cutscene_heartbeat.wav", "kind": "sfx", "group": "ui_cutscene", "group_label": "UI, Cutscene & Fanfare", "filename": "sfx_cutscene_heartbeat.wav", "src": "../assets/audio/sfx_cutscene_heartbeat.wav", "title": "Cutscene Slow Heartbeat", "tag": "UI, CUTSCENE & FANFARE", "color": "#7fd6ff", "desc": "Deep cinematic double-thump during fallen POV blackout", "duration": 0.9, "duration_label": "0.90s", "kb": 155.1, "default_loop": false}, {"id": "sfx:sfx_floor_clear.wav", "kind": "sfx", "group": "ui_cutscene", "group_label": "UI, Cutscene & Fanfare", "filename": "sfx_floor_clear.wav", "src": "../assets/audio/sfx_floor_clear.wav", "title": "Floor Cleared Fanfare", "tag": "UI, CUTSCENE & FANFARE", "color": "#7fd6ff", "desc": "Triumphant ascending modal flourish upon clearing every safe tile", "duration": 1.45, "duration_label": "1.45s", "kb": 249.8, "default_loop": false}, {"id": "sfx:sfx_victory.wav", "kind": "sfx", "group": "ui_cutscene", "group_label": "UI, Cutscene & Fanfare", "filename": "sfx_victory.wav", "src": "../assets/audio/sfx_victory.wav", "title": "Run Victory Fanfare", "tag": "UI, CUTSCENE & FANFARE", "color": "#7fd6ff", "desc": "Grand 8-floor conquest fanfare after conquering Hollow Sanctum", "duration": 2.1, "duration_label": "2.10s", "kb": 361.8, "default_loop": false}, {"id": "sfx:sfx_gameover.wav", "kind": "sfx", "group": "ui_cutscene", "group_label": "UI, Cutscene & Fanfare", "filename": "sfx_gameover.wav", "src": "../assets/audio/sfx_gameover.wav", "title": "Game Over Dirge", "tag": "UI, CUTSCENE & FANFARE", "color": "#7fd6ff", "desc": "Somber descending cadence when Sir Aldric falls in the crypt", "duration": 1.65, "duration_label": "1.65s", "kb": 284.3, "default_loop": false}]}], "counts": {"bgm": 11, "sfx": 44, "total": 55, "by_group": {"Tiles & Flags": 10, "Combat & Slimes": 10, "Goblins & Heists": 6, "Shop, Anvil & Legendaries": 9, "UI, Cutscene & Fanfare": 9}}};
+    const STORAGE_KEY = 'delvesweeper_sound_board_v1';
+
+    let state = { ratings: {}, comments: {}, volume: 0.80, muted: false };
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      if (saved && typeof saved === 'object') {
+        state.ratings = saved.ratings || {};
+        state.comments = saved.comments || {};
+        if (typeof saved.volume === 'number') state.volume = Math.max(0, Math.min(1, saved.volume));
+        state.muted = Boolean(saved.muted);
+      }
+    } catch (e) {}
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      updateCounts();
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function fmtClock(sec) {
+      if (!isFinite(sec) || sec <= 0) return '0:00';
+      if (sec < 10) return sec.toFixed(2) + 's';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${String(s).padStart(2, '0')}`;
+    }
+
+    // Accessible Tabs + keyboard navigation + hidden="until-found" find-in-page sync
+    const tabBtns = Array.from(document.querySelectorAll('[role="tab"]'));
+    const tabPanels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+
+    function activateTab(tabId, focusTab = false) {
+      tabBtns.forEach(btn => {
+        const active = btn.dataset.tab === tabId;
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        btn.toggleAttribute('focusgroupstart', active);
+        if (active) {
+          btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          if (focusTab) btn.focus();
+        }
+      });
+      tabPanels.forEach(panel => {
+        const active = panel.id === 'panel-' + tabId;
+        if (active) panel.removeAttribute('hidden');
+        else panel.setAttribute('hidden', 'until-found');
+      });
+    }
+
+    tabBtns.forEach((btn, idx) => {
+      btn.addEventListener('click', () => activateTab(btn.dataset.tab));
+      btn.addEventListener('keydown', (e) => {
+        let next = null;
+        if (e.key === 'ArrowRight') next = (idx + 1) % tabBtns.length;
+        else if (e.key === 'ArrowLeft') next = (idx - 1 + tabBtns.length) % tabBtns.length;
+        else if (e.key === 'Home') next = 0;
+        else if (e.key === 'End') next = tabBtns.length - 1;
+        if (next !== null) {
+          e.preventDefault();
+          activateTab(tabBtns[next].dataset.tab, true);
+        }
+      });
+    });
+
+    tabPanels.forEach(panel => {
+      panel.addEventListener('beforematch', () => activateTab(panel.id.replace('panel-', '')));
+    });
+
+    // Global Audio Pool: one native <audio> element per unique track ID so playing stays synced across "All SFX" and category tabs!
+    const allTracks = [...AUDIO_DATA.bgm, ...AUDIO_DATA.sfx_groups.flatMap(g => g.tracks)];
+    const trackMap = new Map();
+    const audioMap = new Map();
+    const loopMap = new Map();
+    let focusedTrackId = null;
+
+    const volSlider = document.getElementById('master-volume');
+    const volLabel = document.getElementById('vol-label');
+    const muteBtn = document.getElementById('mute-btn');
+    const transportSeek = document.getElementById('transport-seek');
+    const nowKind = document.getElementById('now-kind');
+    const nowTitle = document.getElementById('now-title');
+    const nowTime = document.getElementById('now-time');
+    const transportEq = document.getElementById('transport-eq');
+
+    function applyVolume() {
+      const eff = state.muted ? 0 : state.volume;
+      audioMap.forEach(a => { a.volume = eff; });
+      volSlider.value = String(Math.round(state.volume * 100));
+      volLabel.textContent = state.muted ? 'MUTE' : `${Math.round(state.volume * 100)}%`;
+      muteBtn.textContent = state.muted || state.volume === 0 ? '🔇' : (state.volume < 0.45 ? '🔉' : '🔊');
+    }
+
+    allTracks.forEach(t => {
+      trackMap.set(t.id, t);
+      loopMap.set(t.id, Boolean(t.default_loop));
+      const a = document.createElement('audio');
+      a.preload = 'metadata';
+      a.src = t.src;
+      a.loop = Boolean(t.default_loop);
+      a.volume = state.muted ? 0 : state.volume;
+
+      a.addEventListener('loadedmetadata', () => {
+        if (isFinite(a.duration) && a.duration > 0) {
+          t.duration = a.duration;
+          t.duration_label = fmtClock(a.duration);
+          syncCardsFor(t.id);
+          if (focusedTrackId === t.id) updateTransport();
+        }
+      });
+      a.addEventListener('timeupdate', () => {
+        syncProgressFor(t.id);
+        if (focusedTrackId === t.id) updateTransport();
+      });
+      a.addEventListener('play', () => {
+        focusedTrackId = t.id;
+        syncCardsFor(t.id);
+        updateTransport();
+      });
+      a.addEventListener('pause', () => {
+        syncCardsFor(t.id);
+        updateTransport();
+      });
+      a.addEventListener('ended', () => {
+        syncCardsFor(t.id);
+        updateTransport();
+      });
+      audioMap.set(t.id, a);
+    });
+
+    function stopTrack(id) {
+      const a = audioMap.get(id);
+      if (!a) return;
+      a.pause();
+      try { a.currentTime = 0; } catch (e) {}
+      syncCardsFor(id);
+      syncProgressFor(id);
+      updateTransport();
+    }
+
+    function playOrPauseTrack(id) {
+      const t = trackMap.get(id);
+      const a = audioMap.get(id);
+      if (!t || !a) return;
+
+      if (!a.paused) {
+        a.pause();
+        return;
+      }
+      // BGM tracks are mutually exclusive so two loops never clash; SFX can play over BGM to test live mix!
+      if (t.kind === 'bgm') {
+        AUDIO_DATA.bgm.forEach(other => {
+          if (other.id !== id) stopTrack(other.id);
+        });
+      }
+      if (t.kind === 'sfx') {
+        try { a.currentTime = 0; } catch (e) {}
+      }
+      a.volume = state.muted ? 0 : state.volume;
+      a.loop = Boolean(loopMap.get(id));
+      a.play().catch(() => {});
+    }
+
+    function toggleLoopTrack(id) {
+      const next = !loopMap.get(id);
+      loopMap.set(id, next);
+      const a = audioMap.get(id);
+      if (a) a.loop = next;
+      syncCardsFor(id);
+    }
+
+    function stopAll() {
+      audioMap.forEach((a, id) => {
+        a.pause();
+        try { a.currentTime = 0; } catch (e) {}
+        syncCardsFor(id);
+        syncProgressFor(id);
+      });
+      updateTransport();
+    }
+
+    function anyPlaying() {
+      for (const a of audioMap.values()) {
+        if (!a.paused && !a.ended) return true;
+      }
+      return false;
+    }
+
+    function updateTransport() {
+      const playingAny = anyPlaying();
+      transportEq.classList.toggle('is-playing', playingAny);
+      if (!focusedTrackId) return;
+      const t = trackMap.get(focusedTrackId);
+      const a = audioMap.get(focusedTrackId);
+      if (!t || !a) return;
+      const dur = (isFinite(a.duration) && a.duration > 0) ? a.duration : (t.duration || 0);
+      nowKind.textContent = (!a.paused ? '▶ PLAYING • ' : '⏸ PAUSED • ') + t.kind.toUpperCase();
+      nowTitle.textContent = `${t.title} (${t.filename})`;
+      nowTime.textContent = `${fmtClock(a.currentTime)} / ${fmtClock(dur)}`;
+      transportSeek.disabled = !(dur > 0);
+      transportSeek.max = String(dur || 100);
+      transportSeek.value = String(a.currentTime || 0);
+    }
+
+    transportSeek.addEventListener('input', () => {
+      if (!focusedTrackId) return;
+      const a = audioMap.get(focusedTrackId);
+      if (a && isFinite(a.duration)) {
+        a.currentTime = Number(transportSeek.value);
+      }
+    });
+
+    volSlider.addEventListener('input', () => {
+      state.volume = Number(volSlider.value) / 100;
+      if (state.volume > 0 && state.muted) state.muted = false;
+      applyVolume();
+      saveState();
+    });
+    muteBtn.addEventListener('click', () => {
+      state.muted = !state.muted;
+      applyVolume();
+      saveState();
+    });
+    document.getElementById('stop-all-btn').addEventListener('click', stopAll);
+
+    function syncCardsFor(id) {
+      const a = audioMap.get(id);
+      const t = trackMap.get(id);
+      if (!a || !t) return;
+      const playing = !a.paused && !a.ended;
+      const looping = Boolean(loopMap.get(id));
+      document.querySelectorAll(`.track-card[data-track-id="${CSS.escape(id)}"]`).forEach(card => {
+        card.dataset.playing = String(playing);
+        card.classList.toggle('is-playing', playing);
+        const playBtn = card.querySelector('.play-btn');
+        if (playBtn) playBtn.textContent = playing ? '⏸ Pause' : '▶ Play';
+        const loopBtn = card.querySelector('.loop-btn');
+        if (loopBtn) {
+          loopBtn.dataset.loop = String(looping);
+          loopBtn.classList.toggle('border-[var(--primary)]', looping);
+          loopBtn.classList.toggle('text-[var(--primary)]', looping);
+          loopBtn.classList.toggle('border-[var(--border)]', !looping);
+          loopBtn.classList.toggle('text-[var(--muted-foreground)]', !looping);
+        }
+        const durEl = card.querySelector('.dur-label');
+        if (durEl) durEl.textContent = t.duration_label;
+      });
+    }
+
+    function syncProgressFor(id) {
+      const a = audioMap.get(id);
+      const t = trackMap.get(id);
+      if (!a || !t) return;
+      const dur = (isFinite(a.duration) && a.duration > 0) ? a.duration : (t.duration || 0);
+      const pct = dur > 0 ? Math.min(100, (a.currentTime / dur) * 100) : 0;
+      document.querySelectorAll(`.track-card[data-track-id="${CSS.escape(id)}"] .track-progress`).forEach(bar => {
+        bar.style.width = pct.toFixed(1) + '%';
+      });
+    }
+
+    function syncFeedbackInputs(id) {
+      const curRate = state.ratings[id] || '';
+      const curComment = state.comments[id] || '';
+      document.querySelectorAll(`.track-card[data-track-id="${CSS.escape(id)}"]`).forEach(card => {
+        card.querySelectorAll('.rate-pill').forEach(p => {
+          p.dataset.selected = String(p.dataset.rating === curRate);
+        });
+        const inp = card.querySelector('.comment-input');
+        if (inp && inp !== document.activeElement && inp.value !== curComment) {
+          inp.value = curComment;
+        }
+      });
+    }
+
+    function createTrackCard(t) {
+      const curRate = state.ratings[t.id] || '';
+      const curComment = state.comments[t.id] || '';
+      const looping = Boolean(loopMap.get(t.id));
+      const card = document.createElement('article');
+      card.className = 'track-card rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 flex flex-col gap-3 transition';
+      card.dataset.trackId = t.id;
+      card.dataset.playing = 'false';
+      card.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0 space-y-0.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[10px] font-bold uppercase tracking-wider" style="color:${esc(t.color)}">${esc(t.tag)}</span>
+              <span class="dur-label px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-[10px] font-mono text-[var(--muted-foreground)]">${esc(t.duration_label)}</span>
+              <span class="text-[10px] font-mono text-[var(--muted-foreground)]">${t.kb} KB</span>
+            </div>
+            <h3 class="font-bold text-sm truncate">${esc(t.title)}</h3>
+            <code class="text-[11px] text-[var(--muted-foreground)] block truncate">${esc(t.filename)}</code>
+          </div>
+          <div class="flex items-end gap-0.5 h-5 pt-1 opacity-60 shrink-0" aria-hidden="true">
+            <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+          </div>
+        </div>
+
+        <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${esc(t.desc)}</p>
+
+        <!-- Transport Controls & Progress -->
+        <div class="space-y-2">
+          <div class="flex items-center gap-1.5 text-xs">
+            <button type="button" class="play-btn px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer">▶ Play</button>
+            <button type="button" class="stop-btn px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-semibold cursor-pointer hover:border-[var(--error)]">⏹ Stop</button>
+            <button type="button" class="loop-btn px-2.5 py-1.5 rounded-lg border ${looping ? 'border-[var(--primary)] text-[var(--primary)]' : 'border-[var(--border)] text-[var(--muted-foreground)]'} bg-[var(--card)] font-semibold cursor-pointer" data-loop="${looping}">🔁 Loop</button>
+          </div>
+          <div class="h-1.5 w-full rounded-full bg-[var(--card)] overflow-hidden border border-[var(--border)]/60">
+            <div class="track-progress h-full bg-[var(--primary)] transition-all duration-100" style="width:0%"></div>
+          </div>
+        </div>
+
+        <!-- Rating Pills & Comment -->
+        <div class="pt-2.5 mt-auto border-t border-[var(--border)]/70 space-y-2">
+          <div class="flex items-center gap-1.5 text-[11px]">
+            <button type="button" class="rate-pill px-2.5 py-1 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold cursor-pointer"
+                    data-rating="keep" data-selected="${curRate === 'keep'}">🔥 Keep</button>
+            <button type="button" class="rate-pill px-2.5 py-1 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold cursor-pointer"
+                    data-rating="tweak" data-selected="${curRate === 'tweak'}">🔧 Tweak</button>
+            <button type="button" class="rate-pill px-2.5 py-1 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-semibold cursor-pointer"
+                    data-rating="redo" data-selected="${curRate === 'redo'}">🔁 Redo</button>
+          </div>
+          <input type="text" class="comment-input w-full px-2.5 py-1.5 rounded-lg text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)]/70"
+                 placeholder="Sound feedback (volume, punch, pitch, loop seam...)" value="${esc(curComment)}" aria-label="Feedback for ${esc(t.title)}" />
+        </div>
+      `;
+
+      card.querySelector('.play-btn').addEventListener('click', () => playOrPauseTrack(t.id));
+      card.querySelector('.stop-btn').addEventListener('click', () => stopTrack(t.id));
+      card.querySelector('.loop-btn').addEventListener('click', () => toggleLoopTrack(t.id));
+      card.querySelectorAll('.rate-pill').forEach(pill => {
+        pill.addEventListener('click', () => {
+          const val = pill.dataset.rating;
+          state.ratings[t.id] = (state.ratings[t.id] === val) ? '' : val;
+          syncFeedbackInputs(t.id);
+          saveState();
+          applyFilters();
+        });
+      });
+      const inp = card.querySelector('.comment-input');
+      inp.addEventListener('input', () => {
+        state.comments[t.id] = inp.value;
+        syncFeedbackInputs(t.id);
+        saveState();
+      });
+      return card;
+    }
+
+    // Render BGM Grid
+    const bgmGrid = document.getElementById('grid-bgm');
+    AUDIO_DATA.bgm.forEach(t => bgmGrid.appendChild(createTrackCard(t)));
+
+    // Render All SFX Grouped + Individual Category Grids
+    const allSfxContainer = document.getElementById('all-sfx-container');
+    AUDIO_DATA.sfx_groups.forEach(g => {
+      const sec = document.createElement('div');
+      sec.className = 'bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4';
+      sec.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">SFX GROUP • ${g.tracks.length} WAV</span>
+            <h2 class="text-base font-bold mt-0.5">${g.icon} ${esc(g.label)}</h2>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+      `;
+      const groupedGrid = sec.querySelector('div.grid');
+      const catGrid = document.getElementById('grid-' + g.id);
+      g.tracks.forEach(t => {
+        groupedGrid.appendChild(createTrackCard(t));
+        if (catGrid) catGrid.appendChild(createTrackCard(t));
+      });
+      allSfxContainer.appendChild(sec);
+    });
+
+    // Filters & Search
+    let activeRFilter = 'all';
+    let searchQuery = '';
+
+    function matchesFilter(t) {
+      const r = state.ratings[t.id] || '';
+      const c = (state.comments[t.id] || '').trim();
+      if (activeRFilter === 'unrated' && (r || c)) return false;
+      if ((activeRFilter === 'keep' || activeRFilter === 'tweak' || activeRFilter === 'redo') && r !== activeRFilter) return false;
+      if (activeRFilter === 'commented' && !c) return false;
+      if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        if (!(t.title.toLowerCase().includes(q) || t.filename.toLowerCase().includes(q) || t.desc.toLowerCase().includes(q) || t.group_label.toLowerCase().includes(q))) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function applyFilters() {
+      document.querySelectorAll('.track-card').forEach(card => {
+        const t = trackMap.get(card.dataset.trackId);
+        card.classList.toggle('hidden', !t || !matchesFilter(t));
+      });
+    }
+
+    document.querySelectorAll('.rfilter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeRFilter = btn.dataset.rfilter;
+        document.querySelectorAll('.rfilter-btn').forEach(b => {
+          const active = b.dataset.rfilter === activeRFilter;
+          b.classList.toggle('border-[var(--primary)]', active);
+          b.classList.toggle('text-[var(--primary)]', active);
+          b.classList.toggle('border-[var(--border)]', !active);
+          b.classList.toggle('text-[var(--muted-foreground)]', !active);
+        });
+        applyFilters();
+      });
+    });
+
+    document.getElementById('audio-search').addEventListener('input', (e) => {
+      searchQuery = e.target.value.trim();
+      applyFilters();
+    });
+
+    function updateCounts() {
+      let keep = 0, tweak = 0, redo = 0;
+      for (const r of Object.values(state.ratings)) {
+        if (r === 'keep') keep++;
+        else if (r === 'tweak') tweak++;
+        else if (r === 'redo') redo++;
+      }
+      document.getElementById('cnt-keep').textContent = String(keep);
+      document.getElementById('cnt-tweak').textContent = String(tweak);
+      document.getElementById('cnt-redo').textContent = String(redo);
+    }
+
+    // 1-Click Copy Sound Feedback for Chat
+    const toast = document.getElementById('sound-copy-toast');
+    const toastMsg = document.getElementById('sound-copy-msg');
+    const toastPreview = document.getElementById('sound-copy-preview');
+    document.getElementById('sound-copy-close').addEventListener('click', () => toast.classList.add('hidden'));
+
+    function buildSoundSummary() {
+      const badge = { keep: '🔥 Keep', tweak: '🔧 Tweak', redo: '🔁 Redo' };
+      const lines = ['### 🎵 Delvesweeper Sound Design Feedback'];
+      const groups = [
+        ['BGM Soundtrack', AUDIO_DATA.bgm],
+        ...AUDIO_DATA.sfx_groups.map(g => [g.label, g.tracks]),
+      ];
+      let total = 0;
+      for (const [label, tracks] of groups) {
+        const sub = [];
+        for (const t of tracks) {
+          const r = state.ratings[t.id] || '';
+          const c = (state.comments[t.id] || '').trim();
+          if (!r && !c) continue;
+          total++;
+          const tag = r ? `[${badge[r]}]` : '[💬 Note]';
+          sub.push(`- ${tag} \`${t.filename}\` (${t.title})${c ? ' — ' + c : ''}`);
+        }
+        if (sub.length) {
+          lines.push('', `**${label}:**`, ...sub);
+        }
+      }
+      if (total === 0) {
+        return 'No tracks rated or commented yet — click 🔥 Keep / 🔧 Tweak / 🔁 Redo or type a comment on any track first!';
+      }
+      return lines.join('\n');
+    }
+
+    document.getElementById('copy-sound-btn').addEventListener('click', () => {
+      const summary = buildSoundSummary();
+      const show = (msg) => {
+        toastMsg.textContent = msg;
+        toastPreview.value = summary;
+        toastPreview.classList.remove('hidden');
+        toast.classList.remove('hidden');
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(summary).then(() => {
+          show('Copied Sound Feedback to clipboard — ready to paste into chat!');
+        }).catch(() => {
+          show('Copy your formatted Sound Feedback from the box below:');
+        });
+      } else {
+        show('Copy your formatted Sound Feedback from the box below:');
+      }
+    });
+
+    applyVolume();
+    updateCounts();
+  </script>
+</body>
+</html>

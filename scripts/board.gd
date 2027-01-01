@@ -617,3 +617,38 @@ func _shuffle(arr: Array) -> void:
 		var tmp: Variant = arr[i]
 		arr[i] = arr[j]
 		arr[j] = tmp
+
+
+func to_dict() -> Dictionary:
+	var cell_arr: Array = []
+	for c in cells:
+		cell_arr.append(c.to_dict())
+	return {
+		"width": width,
+		"height": height,
+		"generated": generated,
+		"mine_count": _mine_count,
+		"trap_count": _trap_count,
+		"treasure_count": _treasure_count,
+		"trace_ids": _trace_ids.duplicate(),
+		"cells": cell_arr,
+	}
+
+
+static func from_dict(d: Dictionary, random: RandomNumberGenerator) -> Board:
+	var w := int(d.get("width", 9))
+	var h := int(d.get("height", 9))
+	var b := Board.new(w, h, random)
+	b.generated = bool(d.get("generated", false))
+	b._mine_count = int(d.get("mine_count", 0))
+	b._trap_count = int(d.get("trap_count", 0))
+	b._treasure_count = int(d.get("treasure_count", 0))
+	b._trace_ids.clear()
+	for tid in d.get("trace_ids", []):
+		b._trace_ids.append(String(tid))
+	var raw_cells: Array = d.get("cells", [])
+	if raw_cells.size() == w * h:
+		b.cells.clear()
+		for cd in raw_cells:
+			b.cells.append(Cell.from_dict(cd))
+	return b

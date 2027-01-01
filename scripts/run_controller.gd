@@ -1438,3 +1438,140 @@ func _shuffle(arr: Array) -> void:
 		var tmp: Variant = arr[i]
 		arr[i] = arr[j]
 		arr[j] = tmp
+
+
+# --- Auto-Save & Resume Serialization ----------------------------------------
+
+func to_save_dict() -> Dictionary:
+	return {
+		"state": int(state),
+		"run_seed": run_seed,
+		"rng_state": rng.state,
+		"hp": hp,
+		"max_hp": max_hp,
+		"keys": keys,
+		"gold": gold,
+		"floor_index": floor_index,
+		"floor_name": floor_name(),
+		"turns": turns,
+		"relics": relics.duplicate(),
+		"upgraded_relics": upgraded_relics.duplicate(true),
+		"charges": charges.duplicate(true),
+		"reward_options": reward_options.duplicate(),
+		"discovered_traces": discovered_traces.duplicate(),
+		"bomb_suit_ready": bomb_suit_ready,
+		"bomb_suit_blocks": bomb_suit_blocks,
+		"aegis_barrier": aegis_barrier,
+		"floor_damage_taken": floor_damage_taken,
+		"last_cashout": last_cashout.duplicate(true),
+		"shop_relics": shop_relics.duplicate(true),
+		"shop_supplies": shop_supplies.duplicate(true),
+		"shop_legendary": shop_legendary.duplicate(true),
+		"shop_rerolls": shop_rerolls,
+		"next_floor_scout_mines": next_floor_scout_mines,
+		"next_floor_bonus_dmg": next_floor_bonus_dmg,
+		"next_floor_bonus_charges": next_floor_bonus_charges,
+		"active_scout_mines": active_scout_mines,
+		"active_bonus_dmg": active_bonus_dmg,
+		"stats": stats.duplicate(true),
+		"board": board.to_dict() if board != null else {},
+	}
+
+
+func load_from_save_dict(d: Dictionary) -> bool:
+	var st := int(d.get("state", int(State.TITLE)))
+	if st == int(State.TITLE) or st == int(State.GAME_OVER) or st == int(State.VICTORY):
+		return false
+	run_seed = int(d.get("run_seed", 0))
+	rng.seed = run_seed
+	if d.has("rng_state"):
+		rng.state = int(d["rng_state"])
+	hp = int(d.get("hp", START_HP))
+	max_hp = int(d.get("max_hp", START_HP))
+	keys = int(d.get("keys", 0))
+	gold = int(d.get("gold", START_GOLD))
+	floor_index = clampi(int(d.get("floor_index", 0)), 0, FLOORS.size() - 1)
+	turns = int(d.get("turns", 0))
+
+	relics.clear()
+	for r in d.get("relics", []):
+		if Relics.DEFS.has(String(r)):
+			relics.append(String(r))
+	upgraded_relics.clear()
+	var raw_up: Variant = d.get("upgraded_relics", {})
+	if raw_up is Dictionary:
+		for k in raw_up.keys():
+			if bool(raw_up[k]):
+				upgraded_relics[String(k)] = true
+	charges.clear()
+	var raw_ch: Variant = d.get("charges", {})
+	if raw_ch is Dictionary:
+		for k in raw_ch.keys():
+			charges[String(k)] = int(raw_ch[k])
+	reward_options.clear()
+	for ro in d.get("reward_options", []):
+		reward_options.append(String(ro))
+	discovered_traces.clear()
+	for tr in d.get("discovered_traces", []):
+		discovered_traces.append(String(tr))
+
+	bomb_suit_ready = bool(d.get("bomb_suit_ready", false))
+	bomb_suit_blocks = int(d.get("bomb_suit_blocks", 1 if bomb_suit_ready else 0))
+	aegis_barrier = bool(d.get("aegis_barrier", false))
+	floor_damage_taken = int(d.get("floor_damage_taken", 0))
+	last_cashout = (d.get("last_cashout", {}) as Dictionary).duplicate(true)
+
+	shop_relics.clear()
+	for item in d.get("shop_relics", []):
+		if item is Dictionary:
+			shop_relics.append({
+				"id": String(item.get("id", "")),
+				"cost": int(item.get("cost", 30)),
+				"sold": bool(item.get("sold", false)),
+			})
+	shop_supplies.clear()
+	for item in d.get("shop_supplies", []):
+		if item is Dictionary:
+			shop_supplies.append({
+				"id": String(item.get("id", "")),
+				"cost": int(item.get("cost", 16)),
+				"sold": bool(item.get("sold", false)),
+			})
+	var raw_leg: Variant = d.get("shop_legendary", {})
+	shop_legendary = {}
+	if raw_leg is Dictionary and not (raw_leg as Dictionary).is_empty():
+		shop_legendary = {
+			"id": String(raw_leg.get("id", "")),
+			"cost": int(raw_leg.get("cost", 110)),
+			"sold": bool(raw_leg.get("sold", false)),
+		}
+	shop_rerolls = int(d.get("shop_rerolls", 0))
+	next_floor_scout_mines = int(d.get("next_floor_scout_mines", 0))
+	next_floor_bonus_dmg = int(d.get("next_floor_bonus_dmg", 0))
+	next_floor_bonus_charges = int(d.get("next_floor_bonus_charges", 0))
+	active_scout_mines = int(d.get("active_scout_mines", 0))
+	active_bonus_dmg = int(d.get("active_bonus_dmg", 0))
+
+	stats = {
+		"mines_hit": 0, "traps_hit": 0, "enemies_slain": 0, "goblins_slain": 0,
+		"vaults_opened": 0, "damage_taken": 0, "enemy_damage": 0,
+		"gold_earned": START_GOLD, "gold_spent": 0, "gold_stolen": 0,
+		"interest_earned": 0, "items_bought": 0, "relics_sold": 0,
+		"relics_forged": 0, "relics_pilfered": 0, "goblins_escaped": 0,
+		"traces_found": 0,
+	}
+	var raw_st: Variant = d.get("stats", {})
+	if raw_st is Dictionary:
+		for k in raw_st.keys():
+			stats[String(k)] = int(raw_st[k])
+
+	var raw_b: Variant = d.get("board", {})
+	if raw_b is Dictionary and not (raw_b as Dictionary).is_empty():
+		board = Board.from_dict(raw_b, rng)
+	else:
+		board = null
+
+	_set_state(st as State)
+	_notify("Run resumed on Floor %d (%s)!" % [floor_index + 1, floor_name()], NO_POS, C_GOOD)
+	changed.emit()
+	return true

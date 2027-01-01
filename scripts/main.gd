@@ -61,6 +61,8 @@ var message_label: Label
 var flag_button: Button
 var journal_button: Button
 var bestiary_button: Button
+var items_button: Button
+var save_button: Button
 var music_button: Button
 var crt_button: Button
 var ability_box: HBoxContainer
@@ -73,16 +75,18 @@ var trace_toast_thumb: TextureRect
 var trace_toast_title: Label
 var trace_toast_body: Label
 
-# Unified Illustrated Codex Overlay (Journal + Bestiary!)
+# Unified Illustrated Codex Overlay (Journal + Bestiary + Item Vault!)
 var codex_overlay: Control
 var codex_tab_journal: Button
 var codex_tab_bestiary: Button
+var codex_tab_items: Button
 var codex_sub_bar: HBoxContainer
 var codex_content: VBoxContainer
-var _codex_tab := "journal"       # "journal" or "bestiary"
+var _codex_tab := "journal"       # "journal", "bestiary", or "items"
 var _journal_scope := "run"       # "run" (This Run) or "archive" (All Runs)
 var _expanded_trace_id := ""
 var _expanded_bestiary_id := ""
+var _expanded_item_id := ""
 
 var selected_ability := ""
 var crt_enabled := true
@@ -90,6 +94,7 @@ var intro_played := false
 var _displayed_gold := 0.0
 var _gold_pop := 0.0
 var _toast_timer := 0.0
+var _save_flash_timer := 0.0
 var _relic_chips: Dictionary = {}
 var _foil_shader: Shader
 var _tex_cache: Dictionary = {}
@@ -102,9 +107,10 @@ var _bg_shock_s := 0.0
 var _bg_swirl_phase := 0.0
 var _bg_swirl_vel := 0.0
 
-# Persistent Codex memory (Archive + Bestiary stats)
+# Persistent Codex memory (Archive + Bestiary + Item Vault stats)
 var _saved_traces: Array[String] = []
 var _bestiary_stats: Dictionary = {}
+var _item_stats: Dictionary = {}
 
 
 func _ready() -> void:
@@ -159,8 +165,33 @@ func _process(delta: float) -> void:
 			tw.tween_property(trace_toast, "modulate:a", 0.0, 0.35)
 			tw.tween_callback(func() -> void: trace_toast.visible = false)
 
+	if _save_flash_timer > 0.0:
+		_save_flash_timer -= delta
+		if _save_flash_timer <= 0.0 and save_button != null:
+			save_button.text = "Save"
+
 	# Drive reactive background shader uniforms every frame!
 	_update_reactive_bg(delta)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
+		_autosave_if_active()
+
+
+func _autosave_if_active(manual: bool = false) -> void:
+	if run == null:
+		return
+	if run.state in [RunController.State.PLAYING, RunController.State.REWARD, RunController.State.SHOP, RunController.State.PICK_START]:
+		if SaveManager.save_run(run):
+			if save_button != null:
+				save_button.text = "Saved ✓"
+				_save_flash_timer = 1.6
+			if manual:
+				audio.play_ui_click()
+				_set_message("Run saved safely! (Floor %d • %dg • Auto-saves every turn)" % [run.floor_index + 1, run.gold], EMERALD)
+	elif run.state == RunController.State.GAME_OVER or run.state == RunController.State.VICTORY:
+		SaveManager.clear_save()
 
 
 func _react_bg(col: Color, pulse: float, shock: float, swirl_kick: float) -> void:
@@ -201,6 +232,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_open_or_toggle_codex("journal")
 			KEY_B:
 				_open_or_toggle_codex("bestiary")
+			KEY_I:
+				_open_or_toggle_codex("items")
 			KEY_M:
 				_toggle_music()
 			KEY_C:
@@ -356,12 +389,50 @@ func _load_codex() -> void:
 		var bs: Variant = parsed.get("bestiary", {})
 		if bs is Dictionary:
 			_bestiary_stats = bs.duplicate(true)
+		var ist: Variant = parsed.get("items", {})
+		if ist is Dictionary:
+			_item_stats = ist.duplicate(true)
 
 
 func _save_codex() -> void:
 	var f := FileAccess.open(CODEX_PATH, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify({"traces": _saved_traces, "bestiary": _bestiary_stats}))
+		f.store_string(JSON.stringify({
+			"traces": _saved_traces,
+			"bestiary": _bestiary_stats,
+			"items": _item_stats,
+		}))
+
+
+func _record_item(item_id: String, forged: bool = false) -> void:
+	if not Relics.DEFS.has(item_id) and not Relics.SUPPLIES.has(item_id):
+		return
+	if Relics.is_consumable(item_id):
+		return
+	var changed_any := false
+	if not _item_stats.has(item_id):
+		_item_stats[item_id] = {"found": 1, "forged": 1 if forged else 0}
+		changed_any = true
+	else:
+		var st: Dictionary = _item_stats[item_id]
+		if forged and int(st.get("forged", 0)) == 0:
+			st["forged"] = 1
+			changed_any = true
+	if changed_any:
+		_save_codex()
+
+
+func _sync_discovered_items() -> void:
+	for rid in run.relics:
+		_record_item(rid, run.is_upgraded(rid))
+	for item in run.shop_relics:
+		if bool(item.get("sold", false)):
+			_record_item(String(item.get("id", "")), false)
+	for item in run.shop_supplies:
+		if bool(item.get("sold", false)):
+			_record_item(String(item.get("id", "")), false)
+	if not run.shop_legendary.is_empty() and bool(run.shop_legendary.get("sold", false)):
+		_record_item(String(run.shop_legendary.get("id", "")), false)
 
 
 func _on_bestiary_event(entry_id: String, kind: String, amount: int) -> void:
@@ -426,6 +497,7 @@ func _close_codex() -> void:
 	codex_overlay.visible = false
 	_expanded_trace_id = ""
 	_expanded_bestiary_id = ""
+	_expanded_item_id = ""
 	audio.exit_codex_music()
 
 
@@ -434,6 +506,8 @@ func _update_codex_buttons() -> void:
 		journal_button.text = "Journal (%d) [J]" % run.discovered_traces.size()
 	if bestiary_button != null:
 		bestiary_button.text = "Almanac (%d) [B]" % _bestiary_stats.size()
+	if items_button != null:
+		items_button.text = "Items (%d) [I]" % _item_stats.size()
 
 
 func _rebuild_codex() -> void:
@@ -444,11 +518,160 @@ func _rebuild_codex() -> void:
 
 	codex_tab_journal.button_pressed = _codex_tab == "journal"
 	codex_tab_bestiary.button_pressed = _codex_tab == "bestiary"
+	codex_tab_items.button_pressed = _codex_tab == "items"
 
 	if _codex_tab == "journal":
 		_build_journal_view()
-	else:
+	elif _codex_tab == "bestiary":
 		_build_bestiary_view()
+	else:
+		_build_items_view()
+
+
+func _build_items_view() -> void:
+	var sub := _label("Item Vault — Relics & Supplies recovered across your delves. Click any discovered item for Masterwork +1 & Lore.", 13, MUTED)
+	codex_sub_bar.add_child(sub)
+
+	if _expanded_item_id != "" and (Relics.DEFS.has(_expanded_item_id) or Relics.SUPPLIES.has(_expanded_item_id)):
+		var is_sup := Relics.SUPPLIES.has(_expanded_item_id)
+		var def: Dictionary = Relics.SUPPLIES[_expanded_item_id] if is_sup else Relics.DEFS[_expanded_item_id]
+		var col := Relics.color_of(_expanded_item_id)
+		var st: Dictionary = _item_stats.get(_expanded_item_id, {})
+
+		var back := _button("← Back to Item Vault", MUTED, 14)
+		back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		back.pressed.connect(func() -> void:
+			audio.play_ui_click()
+			_expanded_item_id = ""
+			_rebuild_codex()
+		)
+		codex_content.add_child(back)
+
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", _box(PARCHMENT_BG, col, 2, 12, 22, 18))
+		var hbox := HBoxContainer.new()
+		hbox.add_theme_constant_override("separation", 22)
+		card.add_child(hbox)
+
+		var left := VBoxContainer.new()
+		left.custom_minimum_size = Vector2(180, 0)
+		left.add_theme_constant_override("separation", 8)
+		hbox.add_child(left)
+		var portrait_box := PanelContainer.new()
+		portrait_box.add_theme_stylebox_override("panel", _box(PILL_BG, col.darkened(0.25), 2, 12, 16, 16))
+		var sname := ("supply_" if is_sup else "relic_") + _expanded_item_id + ".png"
+		var port := _sprite_rect(sname, 88)
+		if port != null:
+			port.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			portrait_box.add_child(port)
+		left.add_child(portrait_box)
+		var rarity := "SUPPLY" if is_sup else String(def.get("rarity", "Relic")).to_upper()
+		left.add_child(_label(rarity, 12, col, true))
+		left.add_child(_label("Base Price: %dg" % Relics.base_cost(_expanded_item_id), 13, GOLD, true))
+		if not is_sup:
+			var forged_txt := "Masterwork +1 Forged: %s" % ("YES ★" if int(st.get("forged", 0)) > 0 else "Not yet")
+			left.add_child(_label(forged_txt, 12, EMERALD if int(st.get("forged", 0)) > 0 else MUTED, true))
+
+		var right := VBoxContainer.new()
+		right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		right.add_theme_constant_override("separation", 10)
+		hbox.add_child(right)
+		right.add_child(_label(String(def["name"]), 26, col))
+
+		right.add_child(_label("EFFECT", 12, MUTED))
+		var eff := _label(String(def["desc"]), 15, TEXT)
+		eff.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		right.add_child(eff)
+
+		if def.has("up_desc"):
+			var up_box := PanelContainer.new()
+			up_box.add_theme_stylebox_override("panel", _box(PILL_BG, GOLD.darkened(0.30), 2, 8, 12, 8))
+			var uv := VBoxContainer.new()
+			uv.add_theme_constant_override("separation", 3)
+			uv.add_child(_label("⚒ MERCHANT'S ANVIL — MASTERWORK +1 (%dg base)" % Relics.anvil_base_cost(_expanded_item_id), 11, GOLD))
+			var ul := _label(String(def["up_desc"]), 14, Color("ffeeb5"))
+			ul.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			uv.add_child(ul)
+			up_box.add_child(uv)
+			right.add_child(up_box)
+
+		right.add_child(_label("RELIC LORE", 12, ACCENT.lightened(0.2)))
+		var lore_l := _label("\"%s\"" % String(def.get("lore", "Recovered from the forgotten depths.")), 14, Color("e6dcf5"))
+		lore_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		right.add_child(lore_l)
+		codex_content.add_child(card)
+		return
+
+	# Compact 2-Column Grid of all 25 Relics + 6 Supplies
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 10)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	codex_content.add_child(grid)
+
+	var all_ids: Array[String] = []
+	all_ids.append_array(Relics.codex_relic_ids())
+	all_ids.append_array(Relics.codex_supply_ids())
+
+	for iid: String in all_ids:
+		var is_sup := Relics.SUPPLIES.has(iid)
+		var def: Dictionary = Relics.SUPPLIES[iid] if is_sup else Relics.DEFS[iid]
+		var col := Relics.color_of(iid)
+		var known := _item_stats.has(iid)
+		var forged := known and int((_item_stats[iid] as Dictionary).get("forged", 0)) > 0
+
+		var btn := Button.new()
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.disabled = not known
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size = Vector2(0, 74)
+		btn.add_theme_stylebox_override("normal", _box(CARD_BG, (GOLD if forged else col.darkened(0.35)), 2, 10, 10, 6))
+		btn.add_theme_stylebox_override("hover", _box(CARD_BG.lightened(0.08), col, 2, 10, 10, 6))
+		btn.add_theme_stylebox_override("disabled", _box(PILL_BG, Color("2b2538"), 2, 10, 10, 6))
+		if known:
+			btn.mouse_entered.connect(func() -> void: audio.play_ui_hover())
+			btn.pressed.connect(func() -> void:
+				audio.play_ui_click()
+				_expanded_item_id = iid
+				_rebuild_codex()
+			)
+
+		var row := HBoxContainer.new()
+		row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		row.offset_left = 10
+		row.offset_right = -10
+		row.offset_top = 8
+		row.offset_bottom = -8
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override("separation", 12)
+		btn.add_child(row)
+
+		var sname := ("supply_" if is_sup else "relic_") + iid + ".png"
+		var ic := _sprite_rect(sname, 42)
+		if ic != null:
+			if not known:
+				ic.modulate = Color(0.08, 0.06, 0.12, 0.9)
+			row.add_child(ic)
+
+		var vb := VBoxContainer.new()
+		vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_theme_constant_override("separation", 2)
+		row.add_child(vb)
+		var tag := "SUPPLY" if is_sup else String(def.get("rarity", "Relic")).to_upper()
+		if known:
+			vb.add_child(_label("%s  •  %dg%s" % [tag, Relics.base_cost(iid), "  •  ★ +1" if forged else ""], 11, GOLD if forged else col))
+			vb.add_child(_label(String(def["name"]), 15, TEXT))
+			var dl := _label(String(def["desc"]), 12, MUTED)
+			dl.clip_text = true
+			dl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			vb.add_child(dl)
+		else:
+			vb.add_child(_label(tag, 11, MUTED))
+			vb.add_child(_label("??? — Undiscovered", 14, MUTED))
+			vb.add_child(_label("Acquire in a run to record its lore.", 12, MUTED.darkened(0.25)))
+		grid.add_child(btn)
 
 
 func _build_journal_view() -> void:
@@ -882,6 +1105,8 @@ func _refresh() -> void:
 	gold_pill.tooltip_text = "Gold: %dg\nInterest at floor clear: +1g per %dg held (max +%dg).\nCurrent payout: +%dg." % [
 		run.gold, run.interest_step(), run.interest_cap(), nxt_int,
 	]
+	_sync_discovered_items()
+	_autosave_if_active(false)
 	_update_codex_buttons()
 	_rebuild_abilities()
 	_rebuild_relics()
@@ -988,15 +1213,36 @@ func _show_title() -> void:
 	var btn_row := HBoxContainer.new()
 	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	btn_row.add_theme_constant_override("separation", 14)
-	var start := _button("Descend Into the Crypt", GOLD, 22)
-	start.custom_minimum_size = Vector2(280, 52)
+
+	var save_sum := SaveManager.get_summary()
+	if not save_sum.is_empty():
+		var cont := _button("▶ Continue Run — F%d (%s) • %d/%d HP • %dg" % [
+			int(save_sum["floor_index"]) + 1,
+			String(save_sum["floor_name"]),
+			int(save_sum["hp"]),
+			int(save_sum["max_hp"]),
+			int(save_sum["gold"]),
+		], EMERALD, 18)
+		cont.custom_minimum_size = Vector2(460, 52)
+		cont.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		cont.pressed.connect(func() -> void:
+			audio.play_ui_click()
+			intro_played = true
+			SaveManager.load_run(run)
+		)
+		overlay_box.add_child(cont)
+		overlay_box.add_child(_spacer(4))
+
+	var start := _button("New Delve" if not save_sum.is_empty() else "Descend Into the Crypt", GOLD, 20)
+	start.custom_minimum_size = Vector2(260, 50)
 	start.pressed.connect(func() -> void:
 		audio.play_ui_click()
+		SaveManager.clear_save()
 		_begin_with_intro(false)
 	)
 	btn_row.add_child(start)
-	var replay := _button("Watch Animated Intro", ACCENT, 16)
-	replay.custom_minimum_size = Vector2(205, 52)
+	var replay := _button("Watch Anime Intro", ACCENT, 16)
+	replay.custom_minimum_size = Vector2(205, 50)
 	replay.pressed.connect(func() -> void:
 		audio.play_ui_click()
 		_begin_with_intro(true)
@@ -1371,6 +1617,15 @@ func _build_ui() -> void:
 	bestiary_button.pressed.connect(func() -> void: _open_or_toggle_codex("bestiary"))
 	top.add_child(bestiary_button)
 
+	items_button = _button("Items (0) [I]", CYAN, 13)
+	items_button.pressed.connect(func() -> void: _open_or_toggle_codex("items"))
+	top.add_child(items_button)
+
+	save_button = _button("Save", EMERALD, 13)
+	save_button.tooltip_text = "Auto-saves after every turn! Click anytime to save manually."
+	save_button.pressed.connect(func() -> void: _autosave_if_active(true))
+	top.add_child(save_button)
+
 	music_button = _button("♪ [M]", ACCENT, 13)
 	music_button.toggle_mode = true
 	music_button.pressed.connect(_toggle_music)
@@ -1523,6 +1778,16 @@ func _build_ui() -> void:
 		_rebuild_codex()
 	)
 	jhead.add_child(codex_tab_bestiary)
+
+	codex_tab_items = _button("Item Vault [I]", CYAN, 16)
+	codex_tab_items.toggle_mode = true
+	codex_tab_items.pressed.connect(func() -> void:
+		audio.play_ui_click()
+		_codex_tab = "items"
+		_expanded_item_id = ""
+		_rebuild_codex()
+	)
+	jhead.add_child(codex_tab_items)
 
 	var jsp := Control.new()
 	jsp.size_flags_horizontal = Control.SIZE_EXPAND_FILL

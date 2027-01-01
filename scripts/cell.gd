@@ -71,3 +71,49 @@ func counts_as_danger() -> bool:
 
 func is_clearable() -> bool:
 	return kind == Kind.EMPTY or kind == Kind.TREASURE
+
+
+func to_dict() -> Dictionary:
+	return {
+		"k": int(kind), "r": revealed, "f": flagged, "a": adjacent,
+		"ex": exploded, "df": defused, "fr": frosted,
+		"tid": trace_id, "tr": trace_read,
+		"st": slime_type, "hp": enemy_hp, "mhp": enemy_max_hp, "dmg": enemy_damage,
+		"arm": armor_intact, "sp": [spore_target.x, spore_target.y],
+		"aw": enemy_awake, "tm": enemy_timer, "pr": enemy_period,
+		"gr": goblin_role, "pk": pack_id, "bp": [bond_pos.x, bond_pos.y],
+		"sg": stolen_gold, "rd": goblin_raids,
+		"sr": stolen_relic, "sru": stolen_relic_upgraded,
+	}
+
+
+static func from_dict(d: Dictionary) -> Cell:
+	var c := Cell.new()
+	c.kind = int(d.get("k", 0)) as Kind
+	c.revealed = bool(d.get("r", false))
+	c.flagged = bool(d.get("f", false))
+	c.adjacent = int(d.get("a", 0))
+	c.exploded = bool(d.get("ex", false))
+	c.defused = bool(d.get("df", false))
+	c.frosted = bool(d.get("fr", false))
+	c.trace_id = String(d.get("tid", ""))
+	c.trace_read = bool(d.get("tr", false))
+	c.slime_type = String(d.get("st", "emerald"))
+	c.enemy_hp = int(d.get("hp", 0))
+	c.enemy_max_hp = int(d.get("mhp", 0))
+	c.enemy_damage = int(d.get("dmg", 1))
+	c.armor_intact = bool(d.get("arm", false))
+	var sp: Array = d.get("sp", [-1, -1])
+	c.spore_target = Vector2i(int(sp[0]), int(sp[1]))
+	c.enemy_awake = bool(d.get("aw", false))
+	c.enemy_timer = int(d.get("tm", 0))
+	c.enemy_period = int(d.get("pr", 0))
+	c.goblin_role = String(d.get("gr", ""))
+	c.pack_id = int(d.get("pk", -1))
+	var bp: Array = d.get("bp", [-1, -1])
+	c.bond_pos = Vector2i(int(bp[0]), int(bp[1]))
+	c.stolen_gold = int(d.get("sg", 0))
+	c.goblin_raids = int(d.get("rd", 0))
+	c.stolen_relic = String(d.get("sr", ""))
+	c.stolen_relic_upgraded = bool(d.get("sru", false))
+	return c

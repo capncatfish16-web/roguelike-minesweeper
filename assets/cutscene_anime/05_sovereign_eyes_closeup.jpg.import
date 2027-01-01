@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cra73ukrlmf2n"
-path="res://.godot/imported/knight_cape.png-1bd0a7a457e6fcad704b02b924b5af22.ctex"
+uid="uid://diogq10hbow8u"
+path="res://.godot/imported/05_sovereign_eyes_closeup.jpg-707c1994c1437a6ee97f5fc1e722be2b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/cutscene_rig/knight_cape.png"
-dest_files=["res://.godot/imported/knight_cape.png-1bd0a7a457e6fcad704b02b924b5af22.ctex"]
+source_file="res://assets/cutscene_anime/05_sovereign_eyes_closeup.jpg"
+dest_files=["res://.godot/imported/05_sovereign_eyes_closeup.jpg-707c1994c1437a6ee97f5fc1e722be2b.ctex"]
 
 [params]
 
