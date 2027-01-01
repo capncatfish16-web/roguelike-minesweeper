@@ -1,11 +1,11 @@
 class_name AudioManager
 extends Node
-## Manages Zelda-inspired looping BGM crossfades and pitch-escalating crunchy SFX.
+## Manages Zelda-inspired looping BGM crossfades (dungeon, shop, cutscene)
+## and Balatro-style pitch-escalating crunchy SFX.
 
 const AUDIO_DIR := "res://assets/audio/"
-const SFX_POOL_SIZE := 14
+const SFX_POOL_SIZE := 16
 
-## Pitch ratios along a D Dorian / pentatonic run for Balatro-style escalation.
 const DORIAN_PITCHES := [
 	1.000, 1.122, 1.189, 1.335, 1.498, 1.682, 1.782, 2.000, 2.245, 2.378, 2.670,
 ]
@@ -13,8 +13,7 @@ const DORIAN_PITCHES := [
 var music_enabled := true
 var sfx_enabled := true
 
-var _bgm_dungeon: AudioStreamPlayer
-var _bgm_shop: AudioStreamPlayer
+var _bgm_players: Dictionary = {}
 var _current_bgm := ""
 var _sfx_pool: Array[AudioStreamPlayer] = []
 var _sfx_idx := 0
@@ -29,14 +28,12 @@ var _cascade_queue: Array[Dictionary] = []
 
 func _ready() -> void:
 	_load_all()
-	_bgm_dungeon = AudioStreamPlayer.new()
-	_bgm_shop = AudioStreamPlayer.new()
-	add_child(_bgm_dungeon)
-	add_child(_bgm_shop)
-	_setup_looping_bgm(_bgm_dungeon, "bgm_dungeon")
-	_setup_looping_bgm(_bgm_shop, "bgm_shop")
-	_bgm_dungeon.volume_db = -80.0
-	_bgm_shop.volume_db = -80.0
+	for k: String in ["dungeon", "shop", "cutscene"]:
+		var p := AudioStreamPlayer.new()
+		add_child(p)
+		_setup_looping_bgm(p, "bgm_" + k)
+		p.volume_db = -80.0
+		_bgm_players[k] = p
 	for i in SFX_POOL_SIZE:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -64,10 +61,12 @@ func _process(delta: float) -> void:
 
 func _load_all() -> void:
 	var names := [
-		"bgm_dungeon", "bgm_shop",
+		"bgm_dungeon", "bgm_shop", "bgm_cutscene",
 		"sfx_tile_reveal", "sfx_cascade_pop", "sfx_flag_place", "sfx_flag_remove",
 		"sfx_coin", "sfx_treasure", "sfx_vault_open",
 		"sfx_slime_wake", "sfx_slime_hit", "sfx_slime_die",
+		"sfx_goblin_wake", "sfx_goblin_steal", "sfx_goblin_die",
+		"sfx_trace_found", "sfx_cutscene_ambush", "sfx_cutscene_heartbeat", "sfx_typewriter_tick",
 		"sfx_mine_boom", "sfx_trap_alarm", "sfx_shield_block",
 		"sfx_heal", "sfx_scan", "sfx_defuse",
 		"sfx_shop_buy", "sfx_shop_sell", "sfx_reroll", "sfx_shop_nope",
@@ -97,31 +96,26 @@ func _setup_looping_bgm(player: AudioStreamPlayer, key: String) -> void:
 
 
 func play_bgm(which: String) -> void:
-	if which == _current_bgm:
+	if which == _current_bgm or not _bgm_players.has(which):
 		return
 	_current_bgm = which
 	if not music_enabled:
 		return
 	var target_vol := -7.5
-	if which == "dungeon":
-		if not _bgm_dungeon.playing and _bgm_dungeon.stream != null:
-			_bgm_dungeon.play()
-		var tw := create_tween().set_parallel(true)
-		tw.tween_property(_bgm_dungeon, "volume_db", target_vol, 0.75)
-		tw.tween_property(_bgm_shop, "volume_db", -50.0, 0.65)
-	elif which == "shop":
-		if not _bgm_shop.playing and _bgm_shop.stream != null:
-			_bgm_shop.play()
-		var tw := create_tween().set_parallel(true)
-		tw.tween_property(_bgm_shop, "volume_db", target_vol, 0.65)
-		tw.tween_property(_bgm_dungeon, "volume_db", -50.0, 0.65)
+	var active: AudioStreamPlayer = _bgm_players[which]
+	if not active.playing and active.stream != null:
+		active.play()
+	var tw := create_tween().set_parallel(true)
+	for k in _bgm_players.keys():
+		var p: AudioStreamPlayer = _bgm_players[k]
+		tw.tween_property(p, "volume_db", target_vol if k == which else -50.0, 0.70)
 
 
 func toggle_music() -> bool:
 	music_enabled = not music_enabled
 	if not music_enabled:
-		_bgm_dungeon.volume_db = -80.0
-		_bgm_shop.volume_db = -80.0
+		for p: AudioStreamPlayer in _bgm_players.values():
+			p.volume_db = -80.0
 	else:
 		var want := _current_bgm if _current_bgm != "" else "dungeon"
 		_current_bgm = ""
@@ -164,7 +158,6 @@ func handle_game_event(kind: String, meta: Dictionary) -> void:
 			play_sfx("sfx_tile_reveal", base_pitch * randf_range(0.98, 1.02), -2.5)
 			_reveal_streak = mini(_reveal_streak + 1, DORIAN_PITCHES.size() - 1)
 			_reveal_cooldown = 1.25
-			# Big flood-fill cascade -> ascending Dorian harp/marimba ripple!
 			if positions.size() >= 3:
 				var notes := mini(9, positions.size() - 1)
 				for i in notes:
@@ -201,6 +194,14 @@ func handle_game_event(kind: String, meta: Dictionary) -> void:
 			play_sfx("sfx_slime_hit", randf_range(0.94, 1.06), -1.0)
 		"slime_die":
 			play_sfx("sfx_slime_die", randf_range(0.95, 1.06), -1.0)
+		"goblin_wake":
+			play_sfx("sfx_goblin_wake", randf_range(0.94, 1.08), -2.0)
+		"goblin_steal":
+			play_sfx("sfx_goblin_steal", randf_range(0.95, 1.06), -1.5)
+		"goblin_die":
+			play_sfx("sfx_goblin_die", randf_range(0.95, 1.05), -1.0)
+		"trace_found":
+			play_sfx("sfx_trace_found", 1.0, -1.5)
 		"scan":
 			play_sfx("sfx_scan", 1.0, -1.5)
 		"defuse":

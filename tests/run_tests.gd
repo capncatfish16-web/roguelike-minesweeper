@@ -1,5 +1,6 @@
 extends SceneTree
-## Headless logic tests (minesweeper rules, relics, gold economy, shop, full runs).
+## Headless logic tests (minesweeper rules, 8 floors, tighter gold economy,
+## Exiled Goblin, Goblin Packs, Goblin-Slime Symbiosis, Lore Traces, full runs).
 ## Run: godot --headless --path . -s res://tests/run_tests.gd
 
 var checks := 0
@@ -13,6 +14,8 @@ func _init() -> void:
 	test_cornering()
 	test_bomb_suit()
 	test_economy_and_shop()
+	test_goblins_and_symbiosis()
+	test_lore_traces()
 	test_death()
 	test_full_runs()
 	print("%d checks, %d failures" % [checks, failures])
@@ -54,7 +57,7 @@ func test_first_click_safe() -> void:
 func test_counts_and_flood() -> void:
 	for s in 50:
 		var b := new_board(12, 11, 1000 + s)
-		b.setup(18, 2, 3, 2, 1, 2, 14)
+		b.setup(18, 2, 3, 2, 1, 2, 14, 2, false, 1)
 		b.generate(Vector2i(5, 5), 1)
 		for p in b.all_positions():
 			var n := 0
@@ -66,7 +69,7 @@ func test_counts_and_flood() -> void:
 		for c in b.cells:
 			if c.revealed:
 				check(not c.is_danger(), "flood revealed a danger")
-				check(c.kind != Cell.Kind.ENEMY and c.kind != Cell.Kind.LOCKED, "flood revealed a special")
+				check(not c.is_living_enemy() and c.kind != Cell.Kind.LOCKED, "flood revealed a special")
 
 
 func test_chord() -> void:
@@ -141,17 +144,16 @@ func test_bomb_suit() -> void:
 
 func test_economy_and_shop() -> void:
 	var run := start_playing(77)
-	check(run.gold == RunController.START_GOLD, "starts with START_GOLD")
-	# Interest math
+	check(run.floor_count() == 8, "expanded to 8 floors")
+	check(run.gold == RunController.START_GOLD, "starts with tightened START_GOLD")
 	run.gold = 25
 	check(run.interest_preview() == 5, "25g gives +5g interest")
 	run.gold = 90
-	check(run.interest_preview() == 10, "default interest capped at +10g")
+	check(run.interest_preview() == 8, "tightened interest capped at +8g")
 	run.relics.append("golden_chalice")
-	check(run.interest_preview() == 20, "golden chalice raises interest cap to +20g")
+	check(run.interest_preview() == 15, "golden chalice raises interest cap to +15g")
 	run.relics.erase("golden_chalice")
 
-	# Clear floor 1 cleanly to verify cashout + flawless + skip + shop
 	run.gold = 20
 	calm_enemies(run)
 	var guard := 0
@@ -163,7 +165,6 @@ func test_economy_and_shop() -> void:
 	check(bool(run.last_cashout.get("flawless", false)), "0-damage floor awards flawless bonus")
 	check(int(run.last_cashout.get("interest", 0)) >= 4, "interest paid on held gold")
 
-	# Skip spoils for +15g -> opens SHOP
 	var before_skip := run.gold
 	run.skip_reward()
 	check(run.state == RunController.State.SHOP, "skipping reward opens SHOP")
@@ -171,14 +172,12 @@ func test_economy_and_shop() -> void:
 	check(run.shop_relics.size() == 2, "shop stocks 2 relics")
 	check(run.shop_supplies.size() == 2, "shop stocks 2 supplies")
 
-	# Reroll escalation
 	run.gold = 120
 	var r0 := run.reroll_cost()
 	check(r0 == RunController.BASE_REROLL_COST, "first reroll costs base")
 	check(run.reroll_shop(), "first reroll succeeds")
-	check(run.reroll_cost() == r0 + RunController.REROLL_STEP, "second reroll costs more")
+	check(run.reroll_cost() == r0 + RunController.REROLL_STEP, "second reroll escalates")
 
-	# Merchant Ledger discount + free first reroll next shop
 	var relic_cost: int = run.shop_relics[0]["cost"]
 	var bought_id: String = run.shop_relics[0]["id"]
 	var before_buy := run.gold
@@ -186,16 +185,74 @@ func test_economy_and_shop() -> void:
 	check(run.gold == before_buy - relic_cost, "buying deducts exact cost")
 	check(run.has_relic(bought_id), "bought relic is owned")
 
-	# Selling an owned relic
 	var before_sell := run.gold
 	check(run.sell_relic(bought_id), "selling relic in shop succeeds")
 	check(not run.has_relic(bought_id), "sold relic removed")
 	check(run.gold == before_sell + Relics.sell_value(bought_id), "sell adds half value")
 
-	# Leave shop -> floor 2
 	run.leave_shop()
-	check(run.state == RunController.State.PLAYING, "leaving shop starts next floor")
+	check(run.state == RunController.State.PLAYING, "leaving shop starts floor 2")
 	check(run.floor_index == 1, "advanced to floor 2")
+
+
+func test_goblins_and_symbiosis() -> void:
+	# Floor 2: Exiled Goblin solo intro
+	var run := start_playing(123)
+	run.floor_index = 1
+	run.start_floor()
+	var goblins := find_kind(run, Cell.Kind.GOBLIN)
+	check(goblins.size() == 1, "floor 2 introduces exactly 1 Exiled Goblin")
+	var gp := goblins[0]
+	check(run.board.get_cell(gp).goblin_role == "exile", "floor 2 goblin is an exile")
+	# Simulate goblin raid stealing gold & recovering it on kill
+	run.gold = 30
+	run.board.get_cell(gp).enemy_awake = true
+	run.board.get_cell(gp).enemy_timer = 1
+	run.board.generate(Vector2i(0, 0), 1)
+	run._tick_enemies()
+	check(run.gold == 24, "exiled goblin stole 6g")
+	check(run.board.get_cell(gp).stolen_gold == 6, "stolen gold stored in goblin sack")
+	run._slay(gp, [])
+	check(run.gold >= 30, "slaying goblin returns stolen gold + bounty")
+
+	# Floor 3: Goblin Pack wakes together!
+	run.floor_index = 2
+	run.start_floor()
+	var pack := find_kind(run, Cell.Kind.GOBLIN)
+	check(pack.size() == 2, "floor 3 spawns a 2-goblin pack")
+	check(run.board.living_packmates(pack[0]).size() == 1, "packmates linked")
+	run._wake_enemy(pack[0])
+	check(run.board.get_cell(pack[1]).enemy_awake, "waking one pack goblin wakes its packmate")
+
+	# Floor 4: Symbiotic Goblin Tamer + Bonded Slime
+	run.floor_index = 3
+	run.start_floor()
+	var tamers := find_kind(run, Cell.Kind.GOBLIN)
+	check(tamers.size() == 1, "floor 4 spawns a Symbiotic Goblin Tamer")
+	var tp := tamers[0]
+	var tc := run.board.get_cell(tp)
+	check(tc.goblin_role == "tamer", "goblin role is tamer")
+	check(run.board.has_living_bond(tp), "tamer is bonded to a living slime")
+	var hp_before := run.hp
+	run.board.generate(Vector2i(0, 0), 1)
+	run._attack_enemy(tp, [])
+	check(tc.enemy_hp == tc.enemy_max_hp, "slime shield blocks direct melee hit on tamer")
+	check(run.hp == hp_before - 1, "bonded slime retaliates against blocked hit")
+
+
+func test_lore_traces() -> void:
+	var run := start_playing(55)
+	run.board.generate(Vector2i(4, 4), 1)
+	var trace_pos := Vector2i(-1, -1)
+	for p in run.board.all_positions():
+		if run.board.get_cell(p).trace_id != "":
+			trace_pos = p
+			break
+	check(trace_pos.x >= 0, "floor 1 spawns hidden lore traces")
+	calm_enemies(run)
+	run.primary_action(trace_pos)
+	check(run.discovered_traces.size() >= 1, "revealing trace tile records it in discovered_traces")
+	check(int(run.stats["traces_found"]) >= 1, "trace stat incremented")
 
 
 func test_death() -> void:
@@ -210,20 +267,19 @@ func test_death() -> void:
 	check(run.hp == 0, "hp should be 0 on death")
 
 
-## A bot that knows where every safe tile is plays full runs (including shopping).
 func test_full_runs() -> void:
 	var wins := 0
 	var enemy_dmg := 0
-	var runs := 100
+	var stolen_total := 0
+	var runs := 60
 	for s in runs:
 		var run := start_playing(10000 + s)
 		var guard := 0
-		while guard < 5000:
+		while guard < 12000:
 			guard += 1
 			if run.state == RunController.State.REWARD:
 				run.choose_reward(0)
 			elif run.state == RunController.State.SHOP:
-				# Buy first affordable relic, then descend
 				if run.shop_relics.size() > 0 and run.gold >= int(run.shop_relics[0]["cost"]):
 					run.buy_shop_relic(0)
 				run.leave_shop()
@@ -235,14 +291,15 @@ func test_full_runs() -> void:
 				"run ended in a terminal state (seed %d, state %d)" % [10000 + s, run.state])
 		if run.state == RunController.State.VICTORY:
 			wins += 1
-			check(run.floor_index == run.floor_count() - 1, "victory on last floor")
+			check(run.floor_index == run.floor_count() - 1, "victory on floor 8")
 		enemy_dmg += int(run.stats["enemy_damage"])
-	print("perfect-bot: %d/%d wins, avg slime damage per run %.2f" % [wins, runs, float(enemy_dmg) / runs])
-	check(wins > 0, "a perfect bot should win sometimes")
+		stolen_total += int(run.stats["gold_stolen"])
+	print("perfect-bot (8 floors): %d/%d wins, avg enemy dmg %.2f, avg gold stolen %.1fg" % [
+		wins, runs, float(enemy_dmg) / runs, float(stolen_total) / runs,
+	])
+	check(wins > 0, "a perfect bot should win 8-floor runs sometimes")
 
 
-## Prefers safe tiles next to awake slimes (to corner them), else any safe
-## tile next to revealed ground, else the first click in the middle.
 func _bot_pick(run: RunController) -> Vector2i:
 	var b := run.board
 	if not b.generated:

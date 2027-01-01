@@ -1,7 +1,8 @@
 class_name BoardView
 extends Control
 ## Renders the dungeon board using medieval pixel-art sprites, Balatro-style
-## cascade pop animations, particle bursts, screen shake, and floating text.
+## cascade pop animations, particle bursts, Goblin packs, glowing Slime-Tamer
+## symbiosis tethers, and worldbuilding lore trace relics.
 
 signal cell_pressed(pos: Vector2i, button: int)
 
@@ -25,7 +26,6 @@ const NUMBER_COLORS := [
 ]
 
 var run: RunController
-## Active ability being aimed ("scanner", "defuser", or "").
 var preview := ""
 var hover := Vector2i(-1, -1)
 
@@ -35,7 +35,6 @@ var _shake := 0.0
 var _floats: Array = []
 var _particles: Array = []
 var _rings: Array = []
-## Maps Vector2i -> float progress (negative values act as stagger delay).
 var _reveal_anim: Dictionary = {}
 var _time := 0.0
 var _font: Font
@@ -49,6 +48,10 @@ var _tex_vault: Texture2D
 var _tex_slime_sleep: Texture2D
 var _tex_slime_awake: Texture2D
 var _tex_slime_angry: Texture2D
+var _tex_goblin_exile: Texture2D
+var _tex_goblin_raider: Texture2D
+var _tex_goblin_tamer: Texture2D
+var _tex_traces: Dictionary = {}
 
 
 func _ready() -> void:
@@ -73,6 +76,11 @@ func _load_sprites() -> void:
 	_tex_slime_sleep = _load_tex("slime_sleep.png")
 	_tex_slime_awake = _load_tex("slime_awake.png")
 	_tex_slime_angry = _load_tex("slime_angry.png")
+	_tex_goblin_exile = _load_tex("goblin_exile.png")
+	_tex_goblin_raider = _load_tex("goblin_raider.png")
+	_tex_goblin_tamer = _load_tex("goblin_tamer.png")
+	for f: String in ["company", "search", "ancient", "shadow"]:
+		_tex_traces[f] = _load_tex("trace_" + f + ".png")
 
 
 func _load_tex(filename: String) -> Texture2D:
@@ -143,6 +151,16 @@ func trigger_vfx(kind: String, pos: Vector2i, meta: Dictionary) -> void:
 			_spawn_burst(pos, 20, Color("50d890"), 135.0, 0.56)
 			_spawn_burst(pos, 10, Color("ffd166"), 105.0, 0.50)
 			_spawn_ring(pos, Color("66eb8a"), _cell * 1.7, 0.40)
+		"goblin_steal":
+			_spawn_burst(pos, 14, Color("f5c542"), 115.0, 0.46)
+			_spawn_ring(pos, Color("f5c542"), _cell * 1.4, 0.34)
+		"goblin_die":
+			_spawn_burst(pos, 22, Color("ffd166"), 145.0, 0.60)
+			_spawn_burst(pos, 10, Color("9ee06e"), 100.0, 0.45)
+			_spawn_ring(pos, Color("f5c542"), _cell * 1.8, 0.42)
+		"trace_found":
+			_spawn_burst(pos, 14, Color("d8b4fe"), 105.0, 0.55)
+			_spawn_ring(pos, Color("f5c542"), _cell * 1.5, 0.42)
 		"scan":
 			_spawn_ring(pos, Color("38b6ff"), _cell * 2.5, 0.50)
 			_spawn_burst(pos, 14, Color("7fd6ff"), 110.0, 0.48)
@@ -232,7 +250,7 @@ func _gui_input(event: InputEvent) -> void:
 
 func _layout(b: Board) -> void:
 	_cell = floorf(minf((size.x - 32.0) / b.width, (size.y - 32.0) / b.height))
-	_cell = clampf(_cell, 16.0, 58.0)
+	_cell = clampf(_cell, 16.0, 56.0)
 	_origin = ((size - Vector2(b.width, b.height) * _cell) * 0.5).floor()
 
 
@@ -261,6 +279,7 @@ func _draw() -> void:
 			var r := Rect2(_origin + off + Vector2(x, y) * _cell, Vector2(_cell, _cell))
 			_draw_cell(b.get_cell(p), p, r, show_all)
 
+	_draw_symbiosis_tethers(b, off)
 	_draw_preview(b, off)
 	_draw_rings(off)
 	_draw_particles(off)
@@ -270,14 +289,11 @@ func _draw() -> void:
 func _draw_board_frame(b: Board, off: Vector2) -> void:
 	var board_size := Vector2(b.width, b.height) * _cell
 	var pos := _origin + off
-	# Drop shadow beneath the dungeon slab
 	draw_rect(Rect2(pos - Vector2(8, 6) + Vector2(0, 8), board_size + Vector2(16, 18)), Color(0, 0, 0, 0.48))
-	# Ornate chiseled stone & iron frame
 	draw_rect(Rect2(pos - Vector2(10, 10), board_size + Vector2(20, 20)), C_FRAME_OUTER)
 	draw_rect(Rect2(pos - Vector2(8, 8), board_size + Vector2(16, 16)), C_FRAME_MID)
 	draw_rect(Rect2(pos - Vector2(8, 8), board_size + Vector2(16, 16)), C_FRAME_BEVEL, false, 2.0)
 	draw_rect(Rect2(pos - Vector2(3, 3), board_size + Vector2(6, 6)), C_FRAME_OUTER)
-	# Corner brass rivets
 	var corners := [
 		pos - Vector2(5, 5),
 		pos + Vector2(board_size.x + 5, -5),
@@ -294,14 +310,18 @@ func _draw_cell(c: Cell, p: Vector2i, r: Rect2, show_all: bool) -> void:
 	var hovered := p == hover and run.state == RunController.State.PLAYING
 	var s := _cell
 
-	# Check staggered pop-in animation for freshly revealed cells
 	var anim_t := 1.0
 	if _reveal_anim.has(p):
 		anim_t = float(_reveal_anim[p])
 
-	if c.is_living_enemy():
+	if c.is_slime():
 		_draw_floor_tile(r, variant)
 		_draw_slime(c, p, r, hovered)
+		return
+
+	if c.is_goblin():
+		_draw_floor_tile(r, variant)
+		_draw_goblin(c, p, r, hovered)
 		return
 
 	if c.kind == Cell.Kind.LOCKED:
@@ -328,7 +348,6 @@ func _draw_cell(c: Cell, p: Vector2i, r: Rect2, show_all: bool) -> void:
 				draw_texture_rect(tex, dr, false, Color(1, 1, 1, 0.65))
 		return
 
-	# Revealed floor cell (with spring scale-pop when freshly opened!)
 	var pop_rect := r
 	if anim_t < 1.0:
 		var scale_f := 0.78 + 0.28 * sin(minf(1.0, anim_t) * PI * 0.85)
@@ -341,15 +360,36 @@ func _draw_cell(c: Cell, p: Vector2i, r: Rect2, show_all: bool) -> void:
 		draw_rect(pop_rect.grow(-1.0), C_DEFUSED)
 	else:
 		_draw_floor_tile(pop_rect, variant)
-		if hovered and c.adjacent > 0:
-			draw_rect(pop_rect.grow(-1.5), Color(1, 1, 1, 0.08))
+		if hovered and (c.adjacent > 0 or c.trace_id != ""):
+			draw_rect(pop_rect.grow(-1.5), Color(1, 1, 1, 0.09))
 
 	if c.is_danger():
 		var tex := _tex_trap if c.kind == Cell.Kind.TRAP else _tex_mine
 		if tex != null:
 			draw_texture_rect(tex, pop_rect.grow(-s * 0.06), false)
-	elif c.adjacent > 0:
-		_draw_number(c.adjacent, pop_rect)
+	else:
+		# Draw subtle physical lore trace relic on revealed trace tiles!
+		if c.trace_id != "" and Lore.TRACES.has(c.trace_id):
+			_draw_trace_pip(c.trace_id, pop_rect, c.adjacent > 0)
+		if c.adjacent > 0:
+			_draw_number(c.adjacent, pop_rect)
+
+
+func _draw_trace_pip(trace_id: String, r: Rect2, has_number: bool) -> void:
+	var faction: String = Lore.TRACES[trace_id]["faction"]
+	var tex: Texture2D = _tex_traces.get(faction, null)
+	if tex == null:
+		return
+	var pulse := 0.75 + 0.25 * sin(_time * 3.0)
+	if has_number:
+		# Small gleaming relic tucked into top-left corner so number stays crisp
+		var sz := r.size.x * 0.42
+		draw_texture_rect(tex, Rect2(r.position + Vector2(2, 2), Vector2(sz, sz)), false, Color(1, 1, 1, 0.85 * pulse))
+	else:
+		# Centered atmospheric dungeon trace!
+		var glow := Lore.color_of_faction(faction)
+		draw_circle(r.get_center(), r.size.x * 0.34, Color(glow, 0.14 * pulse))
+		draw_texture_rect(tex, r.grow(-r.size.x * 0.16), false, Color(1, 1, 1, 0.95))
 
 
 func _draw_stone_tile(r: Rect2, variant: int, hovered: bool) -> void:
@@ -392,7 +432,6 @@ func _draw_slime(c: Cell, p: Vector2i, r: Rect2, hovered: bool) -> void:
 	var s := _cell
 	var angry := c.enemy_awake and c.enemy_timer <= 2
 	var tex := _tex_slime_angry if angry else (_tex_slime_awake if c.enemy_awake else _tex_slime_sleep)
-	# Organic squash-and-stretch breathing
 	var speed := 5.5 if angry else (3.6 if c.enemy_awake else 1.8)
 	var wave := sin(_time * speed + float(p.x * 5 + p.y * 3))
 	var sx := 1.0 + wave * (0.06 if angry else 0.04)
@@ -404,7 +443,41 @@ func _draw_slime(c: Cell, p: Vector2i, r: Rect2, hovered: bool) -> void:
 		draw_rect(r.grow(-1.0), Color("fe5f55", 0.7), false, 2.0)
 	if tex != null:
 		draw_texture_rect(tex, sr, false)
-	# HP pips along top
+	_draw_enemy_overlay(c, r, angry)
+
+
+func _draw_goblin(c: Cell, p: Vector2i, r: Rect2, hovered: bool) -> void:
+	var s := _cell
+	var angry := c.enemy_awake and c.enemy_timer <= 2
+	var tex := _tex_goblin_raider
+	if c.goblin_role == "exile":
+		tex = _tex_goblin_exile
+	elif c.goblin_role == "tamer":
+		tex = _tex_goblin_tamer
+	# Energetic mischievous bounce when awake!
+	var bob := absf(sin(_time * (5.2 if c.enemy_awake else 1.6) + float(p.x * 3 + p.y * 7))) * (s * 0.06 if c.enemy_awake else s * 0.02)
+	var gr := r.grow(-s * 0.05)
+	gr.position.y -= bob
+	if hovered:
+		draw_rect(r.grow(-1.0), Color("f5c542", 0.8), false, 2.0)
+	# Subtle emerald shield ring around a Symbiotic Tamer while its Slime lives!
+	if c.goblin_role == "tamer" and run.board.has_living_bond(p):
+		draw_arc(r.get_center(), s * 0.44, 0.0, TAU, 24, Color("4be89c", 0.75), 2.0)
+	if tex != null:
+		var mod := Color(0.82, 0.82, 0.90) if not c.enemy_awake else Color.WHITE
+		draw_texture_rect(tex, gr, false, mod)
+	_draw_enemy_overlay(c, r, angry)
+	# Stolen gold loot sack badge (bottom-left)!
+	if c.stolen_gold > 0:
+		var fs := maxi(9, int(s * 0.26))
+		var gpos := Vector2(r.position.x + s * 0.06, r.end.y - s * 0.05)
+		var gtxt := "%dg" % c.stolen_gold
+		draw_string_outline(_font, gpos, gtxt, HORIZONTAL_ALIGNMENT_LEFT, s, fs, 4, Color("0d0914"))
+		draw_string(_font, gpos, gtxt, HORIZONTAL_ALIGNMENT_LEFT, s, fs, Color("ffe066"))
+
+
+func _draw_enemy_overlay(c: Cell, r: Rect2, angry: bool) -> void:
+	var s := _cell
 	var pip := maxf(4.0, s * 0.11)
 	var gap := pip * 0.45
 	var total := c.enemy_max_hp * pip + (c.enemy_max_hp - 1) * gap
@@ -413,13 +486,27 @@ func _draw_slime(c: Cell, p: Vector2i, r: Rect2, hovered: bool) -> void:
 		var pr := Rect2(x0 + i * (pip + gap), r.position.y + s * 0.05, pip, pip)
 		draw_rect(pr.grow(1.0), Color("120d1a"))
 		draw_rect(pr, Color("fe5f55") if i < c.enemy_hp else Color("3a3344"))
-	# Countdown badge (bottom-right)
 	var fs := maxi(11, int(s * 0.32))
 	var txt := str(c.enemy_timer) if c.enemy_awake else "z"
 	var pos := Vector2(r.position.x, r.end.y - s * 0.05)
 	var tcol := Color("ff5a5a") if angry else (Color("ffd166") if c.enemy_awake else Color("9ec5ff"))
 	draw_string_outline(_font, pos, txt, HORIZONTAL_ALIGNMENT_RIGHT, s - s * 0.08, fs, 5, Color("0d0914"))
 	draw_string(_font, pos, txt, HORIZONTAL_ALIGNMENT_RIGHT, s - s * 0.08, fs, tcol)
+
+
+## Draws animated glowing emerald symbiosis tethers connecting Goblin Tamers to Bonded Slimes.
+func _draw_symbiosis_tethers(b: Board, off: Vector2) -> void:
+	for p in b.all_positions():
+		var c := b.get_cell(p)
+		if c.is_goblin() and c.goblin_role == "tamer" and b.has_living_bond(p):
+			var a := _origin + off + (Vector2(p) + Vector2(0.5, 0.5)) * _cell
+			var d := _origin + off + (Vector2(c.bond_pos) + Vector2(0.5, 0.5)) * _cell
+			var pulse := 0.55 + 0.35 * sin(_time * 4.5)
+			draw_line(a, d, Color("2be084", 0.35 * pulse), 5.0)
+			draw_line(a, d, Color("9effcb", 0.85 * pulse), 2.0)
+			# Travelling symbiosis orb along the tether
+			var frac := fmod(_time * 0.85, 1.0)
+			draw_circle(a.lerp(d, frac), 3.2, Color("d8ffea", 0.95))
 
 
 func _draw_preview(b: Board, off: Vector2) -> void:
@@ -459,9 +546,9 @@ func _draw_floats(off: Vector2) -> void:
 		var t: float = float(f["t"])
 		var p: Vector2i = f["pos"]
 		var center := _origin + off + (Vector2(p) + Vector2(0.5, 0.5)) * _cell
-		var pos := center + Vector2(-130.0, -_cell * 0.30 - t * 42.0 - float(f["stack"]) * fs)
+		var pos := center + Vector2(-220.0, -_cell * 0.30 - t * 42.0 - float(f["stack"]) * fs)
 		var col: Color = f["color"]
 		col.a = clampf(1.65 - t * 1.35, 0.0, 1.0)
 		var text: String = f["text"]
-		draw_string_outline(_font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, 260.0, fs, 5, Color(0.05, 0.03, 0.08, col.a))
-		draw_string(_font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, 260.0, fs, col)
+		draw_string_outline(_font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, 440.0, fs, 5, Color(0.05, 0.03, 0.08, col.a))
+		draw_string(_font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, 440.0, fs, col)

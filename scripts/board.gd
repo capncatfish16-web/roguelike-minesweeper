@@ -3,9 +3,10 @@ extends RefCounted
 ## Pure board logic (no rendering).
 ##
 ## Mutating calls append event dictionaries ({"type": String, "pos": Vector2i})
-## to an `events` array; RunController turns those into HP, loot, etc.
-## Visible specials (enemies, locked vaults) are placed in setup(); hidden
-## dangers and treasure are placed on the first click so it is always safe.
+## to an `events` array; RunController turns those into HP, gold, loot, etc.
+## Visible specials (slimes, goblins, locked vaults) are placed in setup();
+## hidden dangers, treasure, and lore traces are placed on the first click so it
+## is always safe.
 
 const OFFSETS := [
 	Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1),
@@ -24,6 +25,7 @@ var last_revealed: Array[Vector2i] = []
 var _mine_count := 0
 var _trap_count := 0
 var _treasure_count := 0
+var _trace_ids: Array[String] = []
 
 
 func _init(w: int, h: int, random: RandomNumberGenerator) -> void:
@@ -69,6 +71,27 @@ func living_enemies() -> Array[Vector2i]:
 	return out
 
 
+func living_packmates(p: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var c := get_cell(p)
+	if not c.is_goblin() or c.pack_id < 0:
+		return out
+	for q in all_positions():
+		if q == p:
+			continue
+		var other := get_cell(q)
+		if other.is_goblin() and other.pack_id == c.pack_id:
+			out.append(q)
+	return out
+
+
+func has_living_bond(p: Vector2i) -> bool:
+	var c := get_cell(p)
+	if c.bond_pos.x < 0 or not in_bounds(c.bond_pos):
+		return false
+	return get_cell(c.bond_pos).is_living_enemy()
+
+
 ## Hidden mines/traps minus flags: the classic "mines left" counter.
 func dangers_left() -> int:
 	if not generated:
@@ -92,7 +115,7 @@ func is_cleared() -> bool:
 	return true
 
 
-## Living enemies whose safe neighbours have all been revealed.
+## Living enemies (slimes & goblins) whose safe neighbours have all been revealed.
 func cornered_enemies() -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	if not generated:
@@ -115,10 +138,85 @@ func cornered_enemies() -> Array[Vector2i]:
 # --- Setup -----------------------------------------------------------------
 
 func setup(mines: int, traps: int, treasures: int, enemies: int, locked: int,
-		enemy_hp: int, enemy_period: int) -> void:
+		enemy_hp: int, enemy_period: int,
+		goblins: int = 0, goblin_exile: bool = false, symbiotic_pairs: int = 0,
+		trace_ids: Array[String] = [], goblin_period: int = 9) -> void:
 	_mine_count = mines
 	_trap_count = traps
 	_treasure_count = treasures
+	_trace_ids = trace_ids.duplicate()
+
+	# 1. Symbiotic Goblin Tamer + Bonded Slime pairs (adjacent tiles!)
+	for i in symbiotic_pairs:
+		var gp := _pick_spot(func(q: Vector2i) -> bool: return not _on_edge(q) and not _special_near(q, 2))
+		if gp.x < 0:
+			break
+		var adj_empty: Array[Vector2i] = []
+		for q in neighbors(gp):
+			if get_cell(q).kind == Cell.Kind.EMPTY and not _on_edge(q):
+				adj_empty.append(q)
+		if adj_empty.is_empty():
+			for q in neighbors(gp):
+				if get_cell(q).kind == Cell.Kind.EMPTY:
+					adj_empty.append(q)
+		if adj_empty.is_empty():
+			break
+		var sp: Vector2i = adj_empty[rng.randi_range(0, adj_empty.size() - 1)]
+		var gc := get_cell(gp)
+		gc.kind = Cell.Kind.GOBLIN
+		gc.goblin_role = "tamer"
+		gc.pack_id = -1
+		gc.enemy_hp = 2
+		gc.enemy_max_hp = 2
+		gc.enemy_period = goblin_period
+		gc.enemy_timer = goblin_period
+		gc.bond_pos = sp
+
+		var sc := get_cell(sp)
+		sc.kind = Cell.Kind.ENEMY
+		sc.enemy_hp = enemy_hp
+		sc.enemy_max_hp = enemy_hp
+		sc.enemy_period = maxi(5, enemy_period - 2) # Tamer Surge: bonded slime ticks faster!
+		sc.enemy_timer = sc.enemy_period
+		sc.bond_pos = gp
+
+	# 2. Exiled Goblin (solo intro) OR Goblin Pack (clustered group sharing pack_id)
+	if goblin_exile:
+		var ep := _pick_spot(func(q: Vector2i) -> bool: return not _on_edge(q) and not _special_near(q, 2))
+		if ep.x >= 0:
+			var ec := get_cell(ep)
+			ec.kind = Cell.Kind.GOBLIN
+			ec.goblin_role = "exile"
+			ec.pack_id = -1
+			ec.enemy_hp = 2
+			ec.enemy_max_hp = 2
+			ec.enemy_period = goblin_period
+			ec.enemy_timer = goblin_period
+	elif goblins > 0:
+		var anchor := _pick_spot(func(q: Vector2i) -> bool: return not _on_edge(q) and not _special_near(q, 2))
+		if anchor.x >= 0:
+			var placed: Array[Vector2i] = [anchor]
+			for i in range(1, goblins):
+				var near: Array[Vector2i] = []
+				for q in all_positions():
+					if get_cell(q).kind == Cell.Kind.EMPTY and not _on_edge(q) and not placed.has(q):
+						var d := _cheb(q, anchor)
+						if d >= 1 and d <= 2:
+							near.append(q)
+				if near.is_empty():
+					break
+				placed.append(near[rng.randi_range(0, near.size() - 1)])
+			for gp in placed:
+				var gc := get_cell(gp)
+				gc.kind = Cell.Kind.GOBLIN
+				gc.goblin_role = "raider"
+				gc.pack_id = 1 if placed.size() > 1 else -1
+				gc.enemy_hp = 2
+				gc.enemy_max_hp = 2
+				gc.enemy_period = goblin_period
+				gc.enemy_timer = goblin_period
+
+	# 3. Standard Slimes
 	for i in enemies:
 		var p := _pick_spot(func(q: Vector2i) -> bool: return not _on_edge(q) and not _special_near(q, 2))
 		if p.x < 0:
@@ -129,6 +227,8 @@ func setup(mines: int, traps: int, treasures: int, enemies: int, locked: int,
 		c.enemy_max_hp = enemy_hp
 		c.enemy_period = enemy_period
 		c.enemy_timer = enemy_period
+
+	# 4. Locked Vaults
 	for i in locked:
 		var p := _pick_spot(func(q: Vector2i) -> bool: return not _special_near(q, 1))
 		if p.x < 0:
@@ -137,8 +237,8 @@ func setup(mines: int, traps: int, treasures: int, enemies: int, locked: int,
 	recompute_all()
 
 
-## Places hidden dangers and treasure, keeping a square of `radius` around
-## `center` free of dangers.
+## Places hidden dangers, treasure, and worldbuilding lore traces while keeping
+## a square of `radius` around `center` free of dangers.
 func generate(center: Vector2i, radius: int) -> void:
 	var needed := _mine_count + _trap_count
 	var r := radius
@@ -168,6 +268,17 @@ func generate(center: Vector2i, radius: int) -> void:
 			break
 		get_cell(pool[idx]).kind = Cell.Kind.TREASURE
 		idx += 1
+
+	# Place worldbuilding traces on safe EMPTY tiles (excluding the exact first-click tile)
+	if not _trace_ids.is_empty():
+		var safe_pool: Array[Vector2i] = []
+		for p in all_positions():
+			if p != center and get_cell(p).kind == Cell.Kind.EMPTY:
+				safe_pool.append(p)
+		_shuffle(safe_pool)
+		for i in mini(_trace_ids.size(), safe_pool.size()):
+			get_cell(safe_pool[i]).trace_id = _trace_ids[i]
+
 	generated = true
 	recompute_all()
 
@@ -183,7 +294,7 @@ func reveal(p: Vector2i, events: Array) -> void:
 	if not in_bounds(p):
 		return
 	var c := get_cell(p)
-	if c.revealed or c.flagged or c.kind == Cell.Kind.ENEMY or c.kind == Cell.Kind.LOCKED:
+	if c.revealed or c.flagged or c.is_living_enemy() or c.kind == Cell.Kind.LOCKED:
 		return
 	if c.is_danger():
 		c.revealed = true
@@ -215,7 +326,7 @@ func chord(p: Vector2i, events: Array) -> bool:
 
 func toggle_flag(p: Vector2i) -> bool:
 	var c := get_cell(p)
-	if c.revealed or c.kind == Cell.Kind.ENEMY or c.kind == Cell.Kind.LOCKED:
+	if c.revealed or c.is_living_enemy() or c.kind == Cell.Kind.LOCKED:
 		return false
 	c.flagged = not c.flagged
 	return true
@@ -223,8 +334,16 @@ func toggle_flag(p: Vector2i) -> bool:
 
 func kill_enemy(p: Vector2i, events: Array) -> void:
 	var c := get_cell(p)
+	# Sever symbiotic bond cleanly
+	if c.bond_pos.x >= 0 and in_bounds(c.bond_pos):
+		var partner := get_cell(c.bond_pos)
+		partner.bond_pos = Vector2i(-1, -1)
+	c.bond_pos = Vector2i(-1, -1)
 	c.kind = Cell.Kind.EMPTY
 	c.enemy_hp = 0
+	c.goblin_role = ""
+	c.pack_id = -1
+	c.stolen_gold = 0
 	c.revealed = true
 	_recompute(p)
 	for q in neighbors(p):
@@ -266,7 +385,7 @@ func scan(center: Vector2i, radius: int, events: Array) -> void:
 ## Defuser Kit: a danger is neutralised; a safe tile is revealed normally.
 func defuse(p: Vector2i, events: Array) -> bool:
 	var c := get_cell(p)
-	if c.revealed or c.kind == Cell.Kind.ENEMY or c.kind == Cell.Kind.LOCKED:
+	if c.revealed or c.is_living_enemy() or c.kind == Cell.Kind.LOCKED:
 		return false
 	c.flagged = false
 	if c.is_danger():
@@ -310,7 +429,7 @@ func _flood(start: Vector2i, events: Array) -> void:
 			continue
 		seen[p] = true
 		var c := get_cell(p)
-		if c.flagged or c.is_danger() or c.kind == Cell.Kind.ENEMY or c.kind == Cell.Kind.LOCKED:
+		if c.flagged or c.is_danger() or c.is_living_enemy() or c.kind == Cell.Kind.LOCKED:
 			continue
 		if not c.revealed:
 			c.revealed = true
@@ -318,6 +437,9 @@ func _flood(start: Vector2i, events: Array) -> void:
 			if c.kind == Cell.Kind.TREASURE:
 				c.kind = Cell.Kind.EMPTY
 				events.append({"type": "treasure", "pos": p})
+			if c.trace_id != "" and not c.trace_read:
+				c.trace_read = true
+				events.append({"type": "trace", "pos": p, "id": c.trace_id})
 		if c.adjacent == 0:
 			for q in neighbors(p):
 				if not seen.has(q):
@@ -352,8 +474,8 @@ func _on_edge(p: Vector2i) -> bool:
 
 func _special_near(p: Vector2i, dist: int) -> bool:
 	for q in all_positions():
-		var k := get_cell(q).kind
-		if (k == Cell.Kind.ENEMY or k == Cell.Kind.LOCKED) and _cheb(p, q) <= dist:
+		var c := get_cell(q)
+		if (c.is_living_enemy() or c.kind == Cell.Kind.LOCKED) and _cheb(p, q) <= dist:
 			return true
 	return false
 

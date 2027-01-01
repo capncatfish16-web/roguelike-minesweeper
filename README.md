@@ -1,85 +1,46 @@
 # Delvesweeper
 
-A medieval dungeon roguelike take on Minesweeper, built with **Godot 4.8** (GDScript, Compatibility renderer) — combining **Balatro-inspired tactile juice & economy**, **custom pixel art & shaders**, and **original Zelda-inspired modal music & crunchy SFX**.
+A medieval dungeon roguelike take on Minesweeper, built with **Godot 4.8** (GDScript, Compatibility renderer) — combining **Balatro-inspired tactile juice & economy**, **custom pixel art & shaders**, **original Zelda-inspired modal music & crunchy SFX**, an **animated intro story cutscene**, **Goblin packs & Slime symbiosis**, and **16 worldbuilding dungeon traces**.
 
-![Floor](docs/screenshots/03_floor.png)
+![Floor 4 Symbiosis](docs/screenshots/04_floor4_symbiosis.png)
+
+> **Design & Storyboard Board (outside the game):** Open `docs/design_board.html` in a browser to inspect concept art, the 4-panel intro storyboard, proposed Slime variants, Goblin pack designs, and the 8-floor progression table.
 
 ## How to play
 
 | Input | Action |
 |---|---|
-| Left-click | Reveal a tile, attack a slime, open a vault (costs a key), or chord a number |
+| Left-click | Reveal a tile, attack an enemy, open a vault (costs a key), chord a number, or re-read a trace |
 | Right-click | Flag / unflag |
 | `F` | Toggle flag mode (left-click places flags) |
+| `J` | Open Dungeon Journal Codex (fallen traces & lore) |
 | `M` | Toggle background music |
 | `C` | Toggle CRT scanline overlay |
-| `Esc` / right-click | Cancel an aimed ability |
+| `Esc` / right-click | Cancel an aimed ability (or skip intro cutscene) |
 
-### Core Rules
-- **Numbers** count mines, traps **and** living slimes.
-- **Mines:** hitting one costs 1 HP (starts at 3 HP). Your first click on each floor is always safe.
-- **Traps:** an alarm wakes every slime and cuts 4 turns off their timers. If no slimes are alive, the trap deals 1 damage instead.
-- **Slimes** are visible from the start. A slime sleeps until you reveal a tile next to it. Once awake, it strikes every 10 turns (flags are free).
-  - **Corner** a slime by revealing every safe tile around it to slay it for free.
-  - **Attack** it directly (it hits back while alive). Slimes drop gold and keys.
-- **Treasure** is hidden and grants a heal, a key, or gold when revealed.
-- **Vaults** (gilded padlocks) need a key and hold a random relic.
-- Clear every safe tile to descend. Survive all 5 floors (*Amethyst Crypt → Mossy Catacomb → Flooded Vaults → Cinder Forge → Obsidian Keep*) to win.
+### Core Rules & Enemies
+- **8 Escalating Floors:** *Amethyst Crypt → Mossy Catacomb → Flooded Vaults → Fungal Warren → Cinder Forge → Sunken Ossuary → Eclipse Gallery → Hollow Sanctum*.
+- **Numbers** count mines, traps, living slimes **and** living goblins. Your first click each floor is always safe.
+- **Slimes:** Sleep until you reveal a neighbour, then strike for HP every 10 turns. Corner by revealing every safe neighbour to slay for free, or attack directly (they hit back).
+- **Goblins (Gold Raiders):**
+  - **Exiled Goblin (Floor 2 solo intro):** Steals `6g` into its loot sack every 9 turns (slashes for 1 HP if you have `0g`). Slaying or cornering it recovers **100% of stolen gold + bounty**!
+  - **Goblin Packs (Floors 3–8):** Spawn in tight groups of 2–3. Waking one alerts the whole pack, and attacking a goblin with living packmates triggers a Pack Ambush (`-5g` & `-1 HP`). Corner pack members cleanly — the last remaining goblin panics and loses its counter-attack!
+  - **Goblin–Slime Symbiosis (Floors 4, 6 & 8):** A **Goblin Tamer** is tethered by a glowing emerald link to a **Bonded Slime**. While the Slime lives, it shields the Tamer from direct melee hits; while the Tamer lives, the Slime ticks faster and regenerates HP. Corner the Slime first — or corner the Tamer to break the tether and stun the Slime (`+4` turns)!
+- **Lore Traces & Journal (`[J]`):** Uncover 16 hidden traces left by your missing **Ironclad Company**, the **Search Party**, **Long-Lost Delvers**, and **Victims of the Hollow Sovereign** — persisted in your Journal across runs.
 
 ## Gold Economy & Peddler's Shop
 
-Inspired by *Balatro*, *Slay the Spire*, and *Hades* (see [DESIGN_RESEARCH.md](docs/DESIGN_RESEARCH.md)):
+- **Interest Breakpoints:** Start with `10g` and earn **+1g per 5g held** at floor clear (capped at **+8g** at `40g`; **Golden Chalice** raises it to `+1g` per `4g`, cap `+15g`).
+- **Flawless Bonus & Skip Spoils:** Clear a floor without damage for **+10g**, or skip free spoils for **+12g** before visiting the shop.
+- **The Peddler's Camp (between floors):** Buy 2 Relics & 2 Dungeon Supplies, **Reroll** wares (`10g`, `+5g` per reroll), or click any owned relic in the bottom bar to sell it for 50% gold. Prices scale gently with depth (`+10%` per 2 floors).
 
-- **Interest Breakpoints:** Hold gold between floors to earn **+1g per 5g held** (capped at **+10g** at 50g; **Golden Chalice** raises it to +1g per 4g, cap +20g).
-- **Flawless Bonus:** Clear a floor without taking damage for **+12g** extra.
-- **Skip Spoils:** After clearing a floor, pick 1 of 3 free spoils — or skip them to pocket **+15g** before visiting the shop.
-- **The Peddler's Camp (Between-Floor Shop):**
-  - Buy **2 Relics** and **2 Dungeon Supplies** (Crimson Tonic, Vitality Elixir, Iron Key, Scout Scroll, Runed Whetstone, Arcane Crystal).
-  - **Reroll Wares:** Starts at `8g`, rises `+4g` per reroll in the same shop, resets next floor.
-  - **Relic Salvage:** Click any owned relic in the bottom bar while in the shop to sell it for 50% gold.
-
-## Relics (15)
-
-| Relic | Effect |
-|---|---|
-| Heart Locket | +1 max HP, heal 1 |
-| Bomb Suit | First mine each floor deals no damage |
-| Lucky Charm | Bigger safe opening on your first click |
-| Metal Detector | 2 mines exposed and defused after your first click |
-| Skeleton Key | +2 keys now, +1 per floor |
-| Vampire Fang | Killing a slime heals 1 |
-| Thick Skin | Slimes attack 5 turns slower |
-| Greed Idol | Double gold from treasure, slimes, floor clears & flawless bonuses |
-| Healing Herb | Heal 1 at the start of each floor |
-| Iron Boots | Traps don't trigger |
-| Sharp Sword | Attacks deal 2 damage |
-| Merchant Ledger | Shop items 25% off, first reroll each shop is free |
-| Golden Chalice | +1g interest per 4g held, cap raised to +20g |
-| Scanner Orb *(active, 1/floor)* | Safely reveal a 3×3 area; dangers get flagged |
-| Defuser Kit *(active, 2/floor)* | Probe a tile; a mine or trap there is defused safely |
-
-## Audio & Visual Craft
-
-- **Zelda-Inspired Modal OST (`assets/audio/`):** Two seamless hardware-looping tracks synthesized via physical modeling (Karplus-Strong Celtic harp & lute, breathy wooden ocarina with vibrato, bowed cello, frame drum, stereo cavern reverb) — a **D Dorian** dungeon delve theme that crossfades into a cozy **G Major** tavern waltz in the Peddler's Shop.
-- **Crunchy, Pitch-Escalating SFX:** 26 layered sound effects including Dorian-scale pitch-escalating stone tile reveals, flood-fill cascade arpeggios, rupee-style coin shimmers, Joker-style relic trigger pops, iron lock tumblers, wooden dice rerolls, and weighty dungeon explosions.
-- **Medieval Fantasy × Balatro Aesthetics:** 44 custom 32×32/24×24 pixel-art sprites, animated hypnotic dungeon swirl shader (unique color palette per floor + warm tavern shop), toggleable CRT scanline/vignette shader, foil card shimmer shader, rolling gold counter, relic trigger bounces, and particle bursts.
-
-## Running
+## Running & Testing
 
 1. Install [Godot 4.8](https://godotengine.org/download) (standard build, no .NET needed).
-2. Download or clone this repository, click **Import** in the Godot Project Manager, select `project.godot`, and press **F5** — or run:
-   ```bash
-   godot --path .
-   ```
-
-## Regenerating Assets & Running Tests
+2. Import `project.godot` and press **F5**, or run `godot --path .`.
 
 ```bash
-# Regenerate sprites or audio (requires Python 3 + Pillow + NumPy):
-python3 tools/generate_art.py
-python3 tools/generate_audio.py
-
-# Headless logic & economy tests (includes 100 full simulated runs):
+# Headless logic, economy, Goblin, Symbiosis & Lore tests:
 godot --headless --path . --import
 godot --headless --path . -s res://tests/run_tests.gd
 

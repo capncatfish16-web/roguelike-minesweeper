@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delvesweeper — Studio Concept & Storyboard Board</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .tab-btn[data-active="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .vote-pill[data-state="keep"] {
+      border-color: var(--success);
+      color: var(--success);
+    }
+    .vote-pill[data-state="cut"] {
+      border-color: var(--error);
+      color: var(--error);
+      opacity: 0.65;
+    }
+    .storyboard-frame {
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+    .storyboard-frame:hover {
+      transform: translateY(-2px);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
+  <div class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+    <!-- Header -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="space-y-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--border)] text-[var(--muted-foreground)]">PROJECT 1 • STUDIO BOARD</span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--warning)] text-[var(--warning)]">NOT IN GAME — PLANNING WALL</span>
+        </div>
+        <h1 class="text-2xl font-bold tracking-tight">Delvesweeper — Concept Art, Storyboard &amp; Enemy Lab</h1>
+        <p class="text-sm text-[var(--muted-foreground)]">
+          Visual planning board for the intro cutscene, 6 proposed Slime variants (awaiting your vote), Goblin packs &amp; symbiosis, 8-floor difficulty curve, and dungeon lore traces.
+        </p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0 text-xs">
+        <div class="px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-center">
+          <div class="font-bold text-base" id="keep-count">6 / 6</div>
+          <div class="text-[var(--muted-foreground)]">Slimes Shortlisted</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Tabs -->
+    <nav class="flex gap-2 overflow-x-auto pb-1 whitespace-nowrap" role="tablist">
+      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="storyboard" data-active="true">1. Storyboard &amp; Cutscene</button>
+      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="slimes">2. Slime Proposals (Vote)</button>
+      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="goblins">3. Goblins &amp; Symbiosis</button>
+      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="floors">4. 8 Floors &amp; Economy</button>
+      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="lore">5. Dungeon Traces &amp; Lore</button>
+    </nav>
+
+    <!-- TAB 1: STORYBOARD -->
+    <section id="panel-storyboard" class="space-y-5">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold">Intro Cutscene Storyboard — "The Subjugation &amp; The Eclipse"</h2>
+            <p class="text-sm text-[var(--muted-foreground)]">
+              4 animated scenes implemented in Godot with camera pan/zoom, screen shake, eclipse lightning flash, typewriter narration, and bespoke Zelda-meets-boss-dread audio.
+            </p>
+          </div>
+          <button id="play-sb-btn" class="px-4 py-2 rounded-lg text-sm font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer shrink-0">
+            ▶ Preview Beat Sequence
+          </button>
+        </div>
+
+        <!-- Interactive Preview Player -->
+        <div id="sb-player" class="hidden rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--background)]">
+          <div class="relative aspect-video w-full overflow-hidden">
+            <img id="sb-img" src="./concept_art/cutscene_march.jpg" alt="Storyboard frame" class="w-full h-full object-cover transition-all duration-700" />
+            <div class="absolute inset-x-0 bottom-0 p-5 bg-gradient-to-t from-black/90 via-black/60 to-transparent text-white space-y-1">
+              <div class="flex items-center justify-between text-xs uppercase tracking-wider opacity-80">
+                <span id="sb-scene-tag">SCENE 1 / 4</span>
+                <span id="sb-audio-tag">AUDIO: Dorian March + Torch Crackle</span>
+              </div>
+              <p id="sb-caption" class="text-base sm:text-lg font-medium leading-snug"></p>
+            </div>
+          </div>
+          <div class="p-3 flex items-center justify-between border-t border-[var(--border)] text-xs">
+            <button id="sb-prev" class="px-3 py-1.5 rounded border border-[var(--border)] bg-[var(--card)] cursor-pointer">← Previous</button>
+            <span id="sb-motion" class="text-[var(--muted-foreground)]"></span>
+            <button id="sb-next" class="px-3 py-1.5 rounded border border-[var(--border)] bg-[var(--card)] cursor-pointer">Next →</button>
+          </div>
+        </div>
+
+        <!-- 4-Panel Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <article class="storyboard-frame rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--background)]">
+            <img src="./concept_art/cutscene_march.jpg" alt="Scene 1 Descent" class="w-full aspect-video object-cover" />
+            <div class="p-4 space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-[var(--primary)]">SHOT 01 • THE MISSION</span>
+                <span class="text-[var(--muted-foreground)]">Slow zoom-in • Torchlight drone</span>
+              </div>
+              <p class="text-sm font-medium">"Four of us descended the Amethyst Steps — Sir Aldric, Mira, Bren, and Captain Veyra. One contract: end the Crystal Wyrm beneath the keep."</p>
+              <p class="text-xs text-[var(--muted-foreground)]">Establishes the Ironclad Vanguard, warm golden camaraderie, and the glowing violet depths below.</p>
+            </div>
+          </article>
+
+          <article class="storyboard-frame rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--background)]">
+            <img src="./concept_art/storyboard_boss_fight.jpg" alt="Scene 2 Boss Stand" class="w-full aspect-video object-cover" />
+            <div class="p-4 space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-[var(--warning)]">SHOT 02 • THE FINAL BLOW</span>
+                <span class="text-[var(--muted-foreground)]">Micro-shake • Heroic brass swell</span>
+              </div>
+              <p class="text-sm font-medium">"We broke Vaelkor's crystal scales. The beast knelt. I raised my greatsword to finish the subjugation..."</p>
+              <p class="text-xs text-[var(--muted-foreground)]">High-energy triumph peak right before the rug pull. Steel ring + Wyrm roar SFX.</p>
+            </div>
+          </article>
+
+          <article class="storyboard-frame rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--background)]">
+            <img src="./concept_art/storyboard_ambush_shadow.jpg" alt="Scene 3 Shadowy Ambush" class="w-full aspect-video object-cover" />
+            <div class="p-4 space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-[var(--error)]">SHOT 03 • THE THIRD PARTY</span>
+                <span class="text-[var(--muted-foreground)]">Violet flash + heavy shake + heartbeat</span>
+              </div>
+              <p class="text-sm font-medium">"Then the ceiling split with violet fire. Something else had waited for us to weaken the beast. Before darkness took me... I saw its eyes."</p>
+              <p class="text-xs text-[var(--muted-foreground)]">First-person fallen POV. Camera blinks dark twice as the Hollow Sovereign steps forward, then blacks out.</p>
+            </div>
+          </article>
+
+          <article class="storyboard-frame rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--background)]">
+            <img src="./concept_art/cutscene_awakening.jpg" alt="Scene 4 Awakening" class="w-full aspect-video object-cover" />
+            <div class="p-4 space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-[var(--success)]">SHOT 04 • AWAKENING ALONE</span>
+                <span class="text-[var(--muted-foreground)]">Fade from black • Distant drip + Dorian harp</span>
+              </div>
+              <p class="text-sm font-medium">"I woke in a silent crypt. The Wyrm was gone. My company was gone. Only a chalk arrow, a torn ribbon, and a floor rigged with mines remained."</p>
+              <p class="text-xs text-[var(--muted-foreground)]">Transitions cleanly into the Starting Relic Pick &amp; Floor 1: Amethyst Crypt.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: SLIME PROPOSALS -->
+    <section id="panel-slimes" class="hidden space-y-5">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold">Proposed Slime Variants — Awaiting Your Approval!</h2>
+            <p class="text-sm text-[var(--muted-foreground)]">
+              Not added to the game yet as requested. Click cards to toggle <strong>Keep</strong> vs <strong>Cut</strong> while reviewing, then tell me which ones to ship!
+            </p>
+          </div>
+          <span class="px-3 py-1 rounded-full text-xs font-semibold border border-[var(--warning)] text-[var(--warning)] shrink-0">PENDING APPROVAL</span>
+        </div>
+
+        <div class="rounded-xl overflow-hidden border border-[var(--border)]">
+          <img src="./concept_art/slime_concepts.jpg" alt="Slime Variants Concept Art" class="w-full object-cover" />
+        </div>
+
+        <div id="slime-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: GOBLINS & SYMBIOSIS -->
+    <section id="panel-goblins" class="hidden space-y-5">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+        <div>
+          <h2 class="text-lg font-bold">Goblin Tribe, Gold Theft &amp; Slime Symbiosis</h2>
+          <p class="text-sm text-[var(--muted-foreground)]">
+            Designed to solve late-run gold overflow while creating thrilling pack tactics and risk/reward chases.
+          </p>
+        </div>
+
+        <div class="rounded-xl overflow-hidden border border-[var(--border)]">
+          <img src="./concept_art/goblin_concepts.jpg" alt="Goblin Archetypes Concept Art" class="w-full object-cover" />
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-[var(--warning)]">1. EXILED GOBLIN</span>
+              <span class="px-2 py-0.5 rounded border border-[var(--border)]">Floor 2 Solo Intro</span>
+            </div>
+            <p class="text-sm">Always spawns <strong>alone</strong> on Floor 2 — cast out from its tribe. Teaches gold-stealing safely before packs appear.</p>
+            <ul class="text-xs text-[var(--muted-foreground)] space-y-1 list-disc pl-4">
+              <li><strong>2 HP • Timer 9:</strong> Steals <strong>6g</strong> into its loot sack (or hits 1 HP if you have 0g).</li>
+              <li><strong>How to beat:</strong> Corner it or strike it down — drops <strong>100% of stolen gold + 6g bounty</strong>!</li>
+            </ul>
+          </div>
+
+          <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-[var(--error)]">2. GOBLIN PACKS</span>
+              <span class="px-2 py-0.5 rounded border border-[var(--border)]">Floors 3–8 (Groups of 2–3)</span>
+            </div>
+            <p class="text-sm">Spawn within 2 tiles of each other. Waking one wakes the entire pack!</p>
+            <ul class="text-xs text-[var(--muted-foreground)] space-y-1 list-disc pl-4">
+              <li><strong>Pack Courage:</strong> Attacking a goblin directly while a packmate lives nearby triggers a <strong>counter-steal (-5g &amp; 1 HP)</strong>!</li>
+              <li><strong>How to beat:</strong> Corner pack members one by one via minesweeper logic — the <em>last lone goblin</em> panics and loses its counter-attack!</li>
+            </ul>
+          </div>
+
+          <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-[var(--success)]">3. GOBLIN–SLIME SYMBIOSIS</span>
+              <span class="px-2 py-0.5 rounded border border-[var(--border)]">Floors 4, 6 &amp; 8</span>
+            </div>
+            <p class="text-sm">A <strong>Goblin Tamer</strong> spawns tethered by a glowing emerald link to a <strong>Bonded Slime</strong>.</p>
+            <ul class="text-xs text-[var(--muted-foreground)] space-y-1 list-disc pl-4">
+              <li><strong>Slime Shield:</strong> While the Slime lives, the Tamer ignores direct melee hits!</li>
+              <li><strong>Tamer Surge:</strong> While the Tamer lives, the Slime ticks faster and heals 1 HP if left wounded!</li>
+              <li><strong>Counterplay:</strong> <em>Corner the Slime first</em> to drop the shield, OR <em>corner the Tamer</em> to sever the tether and stun the Slime (+4 turns)!</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: 8 FLOORS & ECONOMY -->
+    <section id="panel-floors" class="hidden space-y-5">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+        <div>
+          <h2 class="text-lg font-bold">Expanded 8-Floor Dungeon &amp; Tightened Economy</h2>
+          <p class="text-sm text-[var(--muted-foreground)]">
+            Expanded from 5 floors to 8 with escalating board sizes, denser minefields, packs, symbiotic pairs, and tighter gold flow so every shop decision hurts.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-[var(--muted-foreground)]">Starting Gold</div>
+            <div class="text-base font-bold">10g <span class="text-[var(--muted-foreground)] font-normal">(was 15g)</span></div>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-[var(--muted-foreground)]">Interest Cap</div>
+            <div class="text-base font-bold">+8g @ 40g <span class="text-[var(--muted-foreground)] font-normal">(was +10g)</span></div>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-[var(--muted-foreground)]">Shop Reroll</div>
+            <div class="text-base font-bold">10g (+5g) <span class="text-[var(--muted-foreground)] font-normal">(was 8g)</span></div>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-[var(--muted-foreground)]">Depth Inflation</div>
+            <div class="text-base font-bold">+10% / 2 floors</div>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs sm:text-sm border-collapse">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-2 pr-3">Floor</th>
+                <th class="py-2 pr-3">Biome</th>
+                <th class="py-2 pr-3">Grid</th>
+                <th class="py-2 pr-3">Mines / Traps</th>
+                <th class="py-2 pr-3">Enemies</th>
+                <th class="py-2">Lore Traces</th>
+              </tr>
+            </thead>
+            <tbody id="floor-table" class="divide-y divide-[var(--border)]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: LORE TRACES -->
+    <section id="panel-lore" class="hidden space-y-5">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+        <div>
+          <h2 class="text-lg font-bold">Worldbuilding Traces &amp; Dungeon Journal ([J])</h2>
+          <p class="text-sm text-[var(--muted-foreground)]">
+            16 atmospheric notes &amp; physical traces hidden across the 8 floors. Uncovering a trace tile opens a parchment whisper and logs it permanently into your Journal Codex.
+          </p>
+        </div>
+
+        <div class="rounded-xl overflow-hidden border border-[var(--border)]">
+          <img src="./concept_art/dungeon_traces_mood.jpg" alt="Dungeon Traces Concept Art" class="w-full object-cover" />
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+          <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-1.5">
+            <div class="text-xs font-bold text-[var(--error)]">FACTION 1 • THE IRONCLAD COMPANY (YOUR TEAM)</div>
+            <p class="italic text-[var(--muted-foreground)]">"Aldric — if you wake, follow my red ribbon downward. Bren's mine-charts are torn, and something took the Wyrm's heart while we bled." — Captain Veyra</p>
+            <p class="text-xs text-[var(--muted-foreground)]">4 traces (Veyra, Mira the Cleric, Bren the Sapper, Torn Company Standard) piecing together who survived the ambush.</p>
+          </div>
+          <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-1.5">
+            <div class="text-xs font-bold text-[var(--warning)]">FACTION 2 • THE SEARCH PARTY</div>
+            <p class="italic text-[var(--muted-foreground)]">"Day 19 since the Vanguard vanished. We painted chalk arrows at every stair, yet the stones rearranged behind us. Who is herding us deeper?" — Scout Torin</p>
+            <p class="text-xs text-[var(--muted-foreground)]">4 traces showing the rescue squad sent when you went missing too long — realizing the dungeon itself is a trap.</p>
+          </div>
+          <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-1.5">
+            <div class="text-xs font-bold text-[var(--success)]">FACTION 3 • LONG-LOST DELVERS</div>
+            <p class="italic text-[var(--muted-foreground)]">"Year 412 of the Old Crown. We laid black-iron mines to keep the Geode Wyrm asleep forever. May no fool ever clear the seals." — Master Sapper Orin</p>
+            <p class="text-xs text-[var(--muted-foreground)]">4 ancient traces explaining WHY the dungeon is filled with mines, vaults, and goblins domesticating slimes.</p>
+          </div>
+          <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-1.5">
+            <div class="text-xs font-bold text-[var(--primary)]">FACTION 4 • VICTIMS OF THE SHADOWY FIGURE</div>
+            <p class="italic text-[var(--muted-foreground)]">"It never swings first. It waits until heroes break the monster, then harvests both. If you see twin pale eyes in the dark — drop your torch." — Nameless Survivor</p>
+            <p class="text-xs text-[var(--muted-foreground)]">4 chilling obsidian-shard whispers revealing the true predator behind the ambush: The Hollow Sovereign.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // Tabs
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const panels = ['storyboard', 'slimes', 'goblins', 'floors', 'lore'];
+    tabBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        tabBtns.forEach(b => b.dataset.active = (b.dataset.tab === target) ? 'true' : 'false');
+        panels.forEach(p => {
+          document.getElementById('panel-' + p).classList.toggle('hidden', p !== target);
+        });
+      });
+    });
+
+    // Interactive Storyboard Beat Player
+    const beats = [
+      {
+        img: './concept_art/cutscene_march.jpg',
+        tag: 'SCENE 1 / 4 — THE IRONCLAD VANGUARD',
+        audio: 'AUDIO: D Dorian March + Torch Crackle',
+        motion: 'Camera: Slow 1.0x → 1.08x push down the Amethyst Steps',
+        caption: 'Four of us descended the Amethyst Steps — Sir Aldric, Mira, Bren, and Captain Veyra. One contract: subjugate the Crystal Wyrm beneath the keep.'
+      },
+      {
+        img: './concept_art/storyboard_boss_fight.jpg',
+        tag: 'SCENE 2 / 4 — THE SUBJUGATION',
+        audio: 'AUDIO: Heroic Brass Swell + Steel Clash',
+        motion: 'Camera: Subtle combat shake + golden lantern bloom',
+        caption: 'After hours of blood and shattered crystal, Vaelkor finally knelt. I raised my greatsword to end our mission...'
+      },
+      {
+        img: './concept_art/storyboard_ambush_shadow.jpg',
+        tag: 'SCENE 3 / 4 — THE UNKNOWN THIRD PARTY',
+        audio: 'AUDIO: Violet Thunder Crack + Sub-Bass Drop + Slow Heartbeat',
+        motion: 'Camera: Violent shockwave shake + violet flash + twin eyelid blackout',
+        caption: 'The ceiling tore open in violet fire. Something had waited for us to break the beast. Before darkness swallowed me... I caught a glimpse of its eyes.'
+      },
+      {
+        img: './concept_art/cutscene_awakening.jpg',
+        tag: 'SCENE 4 / 4 — AWAKENING ALONE',
+        audio: 'AUDIO: Cavern Silence → Lone Dorian Harp Note',
+        motion: 'Camera: Slow fade from black + warm amber lantern pulse',
+        caption: 'I woke alone in the cold crypt. The Wyrm was gone. My company was gone. Only a chalk arrow, a torn ribbon, and a floor rigged with mines remained.'
+      }
+    ];
+    let curBeat = 0;
+    const sbPlayer = document.getElementById('sb-player');
+    function renderBeat() {
+      const b = beats[curBeat];
+      document.getElementById('sb-img').src = b.img;
+      document.getElementById('sb-scene-tag').textContent = b.tag;
+      document.getElementById('sb-audio-tag').textContent = b.audio;
+      document.getElementById('sb-caption').textContent = b.caption;
+      document.getElementById('sb-motion').textContent = b.motion;
+    }
+    document.getElementById('play-sb-btn').addEventListener('click', () => {
+      sbPlayer.classList.toggle('hidden');
+      curBeat = 0;
+      renderBeat();
+    });
+    document.getElementById('sb-prev').addEventListener('click', () => {
+      curBeat = (curBeat - 1 + beats.length) % beats.length;
+      renderBeat();
+    });
+    document.getElementById('sb-next').addEventListener('click', () => {
+      curBeat = (curBeat + 1) % beats.length;
+      renderBeat();
+    });
+
+    // Slime Proposal Cards with Keep/Cut voting
+    const slimes = [
+      {
+        name: 'Emerald Ooze (Classic)', color: 'Emerald Green', hp: '2 HP', timer: '10t', dmg: '1 HP',
+        ability: 'Baseline Sleeper',
+        desc: 'Our existing trusty slime. Sleeps until disturbed, attacks every 10 turns, dies cleanly when cornered. Anchor for Floor 1.'
+      },
+      {
+        name: 'Frost Slime (Glacier)', color: 'Icy Sapphire', hp: '2 HP', timer: '12t', dmg: '1 HP',
+        ability: 'Permafrost Seal',
+        desc: 'When it attacks, it refreezes 2 nearby revealed tiles back into icy stone — hiding their numbers again until you re-open them!'
+      },
+      {
+        name: 'Cinder Slime (Pyro)', color: 'Molten Orange', hp: '2 HP', timer: '8t (Fast!)', dmg: '2 HP!',
+        ability: 'Volatile Core',
+        desc: 'Hits hard and fast. If slain by melee attack instead of cornering, it detonates for 1 burn damage — rewards pure minesweeper deduction!'
+      },
+      {
+        name: 'Venom Slime (Blight)', color: 'Toxic Amethyst', hp: '2 HP', timer: '9t', dmg: '1 HP',
+        ability: 'Spore Cloud',
+        desc: 'While awake, coats 1 adjacent revealed number in toxic mist ("?") until you kill it — directly messes with your board deduction!'
+      },
+      {
+        name: 'Bone Slime (Armored)', color: 'Iron & Bone', hp: '3 HP', timer: '11t', dmg: '1 HP',
+        ability: 'Cracked Visor Shell',
+        desc: 'First melee hit shatters its rusted helm for 0 dmg; cannot be corner-killed until its shell is cracked once. Forces melee + deduction combo!'
+      },
+      {
+        name: 'Gilded Mimic Slime', color: 'Royal Gold', hp: '3 HP', timer: '7t (Flees!)', dmg: '0 HP',
+        ability: 'Treasure Rush',
+        desc: 'Never hurts your HP, but tunnels away forever if its 7-turn timer runs out! Slay or corner it fast for a 25g + Key jackpot.'
+      }
+    ];
+    const votes = slimes.map(() => 'keep');
+    const slimeGrid = document.getElementById('slime-grid');
+    function renderSlimes() {
+      slimeGrid.innerHTML = '';
+      let kept = 0;
+      slimes.forEach((s, i) => {
+        if (votes[i] === 'keep') kept++;
+        const card = document.createElement('div');
+        card.className = 'p-4 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-2.5 flex flex-col justify-between';
+        card.innerHTML = `
+          <div class="space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h3 class="font-bold text-sm">${s.name}</h3>
+                <div class="text-xs text-[var(--muted-foreground)]">${s.color}</div>
+              </div>
+              <button data-idx="${i}" class="vote-pill px-2.5 py-1 rounded-full text-xs font-semibold border cursor-pointer shrink-0" data-state="${votes[i]}">
+                ${votes[i] === 'keep' ? '✓ KEEP' : '✕ CUT'}
+              </button>
+            </div>
+            <div class="flex flex-wrap gap-1.5 text-xs">
+              <span class="px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]">${s.hp}</span>
+              <span class="px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]">Timer: ${s.timer}</span>
+              <span class="px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]">Dmg: ${s.dmg}</span>
+            </div>
+            <div class="text-xs font-semibold text-[var(--primary)]">Ability: ${s.ability}</div>
+            <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${s.desc}</p>
+          </div>
+        `;
+        slimeGrid.appendChild(card);
+      });
+      document.getElementById('keep-count').textContent = `${kept} / ${slimes.length}`;
+      slimeGrid.querySelectorAll('.vote-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.dataset.idx);
+          votes[i] = votes[i] === 'keep' ? 'cut' : 'keep';
+          renderSlimes();
+        });
+      });
+    }
+    renderSlimes();
+
+    // 8 Floors table
+    const floors = [
+      ['1', 'Amethyst Crypt', '9×9', '10 / 0', '1 Slime', '1 Trace (Company)'],
+      ['2', 'Mossy Catacomb', '10×10', '14 / 1', '1 Slime + 1 Exiled Goblin (Solo Intro)', '2 Traces'],
+      ['3', 'Flooded Vaults', '11×11', '18 / 2', '1 Slime + 2 Pack Goblins', '2 Traces'],
+      ['4', 'Fungal Warren', '12×11', '22 / 2', '1 Slime + 1 Symbiotic Tamer & Slime', '2 Traces'],
+      ['5', 'Cinder Forge', '13×12', '27 / 3', '2 Slimes + 2 Pack Goblins', '2 Traces'],
+      ['6', 'Sunken Ossuary', '14×12', '32 / 3', '2 Slimes + 1 Symbiotic Pair + 1 Goblin', '2 Traces'],
+      ['7', 'Eclipse Gallery', '15×13', '38 / 4', '3 Slimes + 3 Pack Goblins', '2 Traces'],
+      ['8', 'Sanctum of the Hollow Sovereign', '16×14', '44 / 5', '3 Slimes + 2 Symbiotic Pairs', '3 Traces (Finale)']
+    ];
+    const ft = document.getElementById('floor-table');
+    floors.forEach(r => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = r.map((c, idx) => `<td class="py-2.5 pr-3 ${idx === 1 ? 'font-semibold' : ''}">${c}</td>`).join('');
+      ft.appendChild(tr);
+    });
+  </script>
+</body>
+</html>

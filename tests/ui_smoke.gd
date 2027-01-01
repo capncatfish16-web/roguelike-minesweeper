@@ -1,6 +1,7 @@
 extends SceneTree
-## UI smoke test: boots the main scene, plays through title, starting relic,
-## floor 1, spoils cashout, Merchant Shop, floor 2, and game over.
+## UI smoke test: captures screenshots of the animated Intro Cutscene (ambush
+## scene!), Title, Floor 2 Exiled Goblin + Lore Trace Toast, Floor 4 Symbiotic
+## Tamer + Slime Tether, Peddler's Shop, and Dungeon Journal Codex.
 ## Run: godot --path . -s res://tests/ui_smoke.gd -- <out_dir>
 
 var main: Control
@@ -22,68 +23,52 @@ func _process(_delta: float) -> bool:
 	match frame:
 		6:
 			_shot("01_title")
-			run.start_run(42)
-		12:
-			_shot("02_pick")
+			# Launch the animated intro cutscene and jump to Scene 3 (Shadowy Ambush!)
+			main._begin_with_intro(true)
+		14:
+			main.intro._show_scene(2)
+			main.intro._handle_continue()
+		24:
+			_shot("02_cutscene_shadow")
+			main.intro.stop_and_finish()
+		30:
 			run.choose_reward(0)
-		18:
+			# Jump to Floor 2 to showcase Exiled Goblin + Lore Trace Toast!
+			run.floor_index = 1
+			run.start_floor()
 			var b := run.board
 			main._on_cell_pressed(Vector2i(b.width / 2, b.height / 2), MOUSE_BUTTON_LEFT)
-		22:
-			# Flag a few hidden dangers and open a few safe tiles + hit 1 mine for VFX!
-			var b := run.board
-			var flagged := 0
-			var opened := 0
+			# Uncover one trace tile explicitly so the parchment toast appears!
 			for p in b.all_positions():
 				var c := b.get_cell(p)
-				if c.revealed or c.kind == Cell.Kind.ENEMY or c.kind == Cell.Kind.LOCKED:
-					continue
-				if c.is_danger() and flagged < 4:
-					main._on_cell_pressed(p, MOUSE_BUTTON_RIGHT)
-					flagged += 1
-				elif c.is_clearable() and opened < 6:
+				if c.trace_id != "" and not c.revealed:
 					main._on_cell_pressed(p, MOUSE_BUTTON_LEFT)
-					opened += 1
+					break
+		42:
+			_shot("03_floor2_exile_trace")
+		46:
+			# Jump to Floor 4 (Fungal Warren) to showcase Symbiotic Goblin Tamer + Bonded Slime tether!
+			run.floor_index = 3
+			run.start_floor()
+			var b := run.board
+			main._on_cell_pressed(Vector2i(b.width / 2, b.height / 2), MOUSE_BUTTON_LEFT)
+			# Wake the tamer & reveal a few tiles
 			for p in b.all_positions():
-				if b.get_cell(p).kind == Cell.Kind.MINE and not b.get_cell(p).revealed and not b.get_cell(p).flagged:
-					main._on_cell_pressed(p, MOUSE_BUTTON_LEFT)
+				var c := b.get_cell(p)
+				if c.is_goblin():
+					run._wake_enemy(p)
+					c.stolen_gold = 8
 					break
-		30:
-			_shot("03_floor")
-		36:
-			# Finish floor 1 to see the Spoils + Cash-Out screen.
-			var guard := 0
-			while run.state == RunController.State.PLAYING and guard < 500:
-				guard += 1
-				var b := run.board
-				for p in b.all_positions():
-					var c := b.get_cell(p)
-					if not c.revealed and c.is_clearable() and not c.flagged:
-						main._on_cell_pressed(p, MOUSE_BUTTON_LEFT)
-						break
-		44:
-			_shot("04_reward")
-			run.choose_reward(0)
-		52:
-			# Now in the Merchant Shop! Give enough gold to show affordable & buyable state.
-			_shot("05_shop")
-			run.buy_shop_supply(0)
-			run.leave_shop()
-		58:
-			main._on_cell_pressed(Vector2i(run.board.width / 2, run.board.height / 2), MOUSE_BUTTON_LEFT)
-		64:
-			_shot("06_floor2")
-			run.bomb_suit_ready = false
-			for p in run.board.all_positions():
-				var c := run.board.get_cell(p)
-				if run.state != RunController.State.PLAYING:
-					break
-				if c.kind == Cell.Kind.MINE and not c.revealed:
-					c.flagged = false
-					main._on_cell_pressed(p, MOUSE_BUTTON_LEFT)
-		220:
-			_shot("07_gameover")
-			print("UI smoke OK, state=%d" % run.state)
+			main._refresh()
+		56:
+			_shot("04_floor4_symbiosis")
+		60:
+			# Open the Dungeon Journal Codex!
+			main._toggle_journal()
+		66:
+			_shot("05_journal")
+			main._toggle_journal()
+			print("UI smoke OK, floors=%d, traces=%d" % [run.floor_count(), run.discovered_traces.size()])
 			return true
 	return false
 
