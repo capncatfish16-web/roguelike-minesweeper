@@ -4,7 +4,30 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Delvesweeper — Studio Concept & Storyboard Board</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23191326'/><path d='M16 5l9 11-9 11-9-11z' fill='%23a675f5'/></svg>" />
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <script>
+    // Apply Delvesweeper dark-fantasy defaults only if opened standalone without host CSS tokens
+    (function () {
+      const root = document.documentElement;
+      const cs = getComputedStyle(root);
+      if (!cs.getPropertyValue('--background').trim()) {
+        const defaults = {
+          '--background': '#0e0a18',
+          '--card': '#191326',
+          '--border': '#322847',
+          '--primary': '#a675f5',
+          '--primary-foreground': '#0c0714',
+          '--foreground': '#f3edf9',
+          '--muted-foreground': '#a59bb8',
+          '--success': '#50d890',
+          '--warning': '#f5c542',
+          '--error': '#fe5f55',
+        };
+        for (const [k, v] of Object.entries(defaults)) root.style.setProperty(k, v);
+      }
+    })();
+  </script>
   <style>
     .tab-btn[data-active="true"] {
       background: var(--primary);
@@ -56,6 +79,15 @@
         </button>
       </div>
     </header>
+
+    <!-- Global Copy Picks Toast (visible from any tab) -->
+    <div id="copy-toast" class="hidden rounded-xl border border-[var(--success)] bg-[var(--card)] p-3.5 text-xs space-y-2" role="status" aria-live="polite">
+      <div class="flex items-center justify-between gap-2">
+        <span id="copy-toast-msg" class="font-semibold text-[var(--success)]"></span>
+        <button id="copy-toast-close" type="button" class="px-2 py-0.5 rounded border border-[var(--border)] text-[var(--muted-foreground)] cursor-pointer">Dismiss</button>
+      </div>
+      <textarea id="copy-toast-text" readonly rows="2" class="w-full rounded-lg bg-[var(--background)] border border-[var(--border)] p-2 font-mono text-[11px] text-[var(--foreground)]"></textarea>
+    </div>
 
     <!-- Studio Wall Cross-Links -->
     <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -167,7 +199,6 @@
             Next Picks: <span id="next-pick-summary" class="font-bold text-[var(--primary)]">N1 + N2</span>
           </div>
         </div>
-        <div id="copy-toast" class="hidden text-xs px-3 py-2 rounded-lg border border-[var(--success)] bg-[var(--background)] text-[var(--success)]"></div>
         <div id="next-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
       </div>
     </section>
@@ -737,56 +768,6 @@
       }
     ];
 
-    const pickedFlags = new Set(['A1']);
-    const pickedGoblins = new Set(['B1', 'B2', 'C1', 'C2']);
-
-    function renderChoiceGrid(containerId, items, pickSet, summaryElId, isFlag) {
-      const el = document.getElementById(containerId);
-      el.innerHTML = '';
-      items.forEach(opt => {
-        const active = pickSet.has(opt.id);
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.className = `text-left p-4 rounded-xl border transition cursor-pointer space-y-2 ${active ? 'border-[var(--success)] bg-[var(--background)]' : 'border-[var(--border)] bg-[var(--background)]/60 opacity-80'}`;
-        card.innerHTML = `
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-[var(--card)] border border-[var(--border)]">${opt.id}</span>
-                <span class="text-[11px] font-bold uppercase tracking-wider ${opt.badge === 'RECOMMENDED' ? 'text-[var(--success)]' : 'text-[var(--muted-foreground)]'}">${opt.badge}</span>
-              </div>
-              <h4 class="font-bold text-sm mt-1.5">${opt.name}</h4>
-            </div>
-            <span class="px-2.5 py-1 rounded-full text-xs font-semibold border ${active ? 'border-[var(--success)] text-[var(--success)]' : 'border-[var(--border)] text-[var(--muted-foreground)]'} shrink-0">
-              ${active ? '✓ PICK' : '+ ADD'}
-            </span>
-          </div>
-          <div class="text-xs font-semibold text-[var(--primary)]">${opt.tag}</div>
-          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${opt.desc}</p>
-        `;
-        card.addEventListener('click', () => {
-          if (active && pickSet.size > 1) pickSet.delete(opt.id);
-          else if (active) pickSet.delete(opt.id);
-          else pickSet.add(opt.id);
-          renderAllMech();
-        });
-        el.appendChild(card);
-      });
-      if (summaryElId) {
-        const arr = Array.from(pickSet);
-        document.getElementById(summaryElId).textContent = arr.length ? arr.join(' + ') : 'None selected';
-      }
-    }
-
-    function renderAllMech() {
-      renderChoiceGrid('flag-grid', flagOptions, pickedFlags, 'flag-pick-summary');
-      renderChoiceGrid('goblin-esc-grid', goblinEscOptions, pickedGoblins, 'goblin-pick-summary');
-      renderChoiceGrid('sink-grid', sinkOptions, pickedGoblins, 'goblin-pick-summary');
-      if (typeof renderNextSteps === 'function') renderNextSteps();
-      if (typeof renderBossAndUI === 'function') renderBossAndUI();
-    }
-    renderAllMech();
-
     // TAB 7: NEXT STEPS LAB (Roadmap Ideas to Vote On While Playtesting!)
     const nextIdeas = [
       {
@@ -820,11 +801,6 @@
         desc: 'Collect themed relic pairs to awaken bonus Set Effects — e.g. Goblin Hunter (Goblin Snare + Warhammer = Goblins drop +1 Key), Frostfire Alchemist, or Master Sapper!'
       }
     ];
-    const pickedNext = new Set(['N1', 'N2']);
-    function renderNextSteps() {
-      renderChoiceGrid('next-grid', nextIdeas, pickedNext, 'next-pick-summary');
-    }
-    renderNextSteps();
 
     // TAB 8: BOSS FIGHTS (N1) & UI READABILITY PROPOSALS
     const vaelkorOpts = [
@@ -874,36 +850,117 @@
       }
     ];
 
+    // All Vote State Sets (declared BEFORE any render calls!)
+    const pickedFlags = new Set(['A1']);
+    const pickedGoblins = new Set(['B1', 'B2', 'C1', 'C2']);
+    const pickedNext = new Set(['N1', 'N2']);
     const pickedBosses = new Set(['V1', 'S1', 'S3']);
     const pickedUI = new Set(['UI-1', 'UI-2', 'UI-3']);
+
+    function renderChoiceGrid(containerId, items, pickSet, summaryElId) {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      el.innerHTML = '';
+      items.forEach(opt => {
+        const active = pickSet.has(opt.id);
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.dataset.optId = opt.id;
+        card.dataset.picked = String(active);
+        card.className = `text-left p-4 rounded-xl border transition cursor-pointer space-y-2 ${active ? 'border-[var(--success)] bg-[var(--background)]' : 'border-[var(--border)] bg-[var(--background)]/60 opacity-80'}`;
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-[var(--card)] border border-[var(--border)]">${opt.id}</span>
+                <span class="text-[11px] font-bold uppercase tracking-wider ${opt.badge === 'RECOMMENDED' ? 'text-[var(--success)]' : 'text-[var(--muted-foreground)]'}">${opt.badge}</span>
+              </div>
+              <h4 class="font-bold text-sm mt-1.5">${opt.name}</h4>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-semibold border ${active ? 'border-[var(--success)] text-[var(--success)]' : 'border-[var(--border)] text-[var(--muted-foreground)]'} shrink-0">
+              ${active ? '✓ PICK' : '+ ADD'}
+            </span>
+          </div>
+          <div class="text-xs font-semibold text-[var(--primary)]">${opt.tag}</div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${opt.desc}</p>
+        `;
+        card.addEventListener('click', () => {
+          if (active) pickSet.delete(opt.id);
+          else pickSet.add(opt.id);
+          renderAllMech();
+        });
+        el.appendChild(card);
+      });
+      if (summaryElId) {
+        const sumEl = document.getElementById(summaryElId);
+        if (sumEl) {
+          const arr = Array.from(pickSet);
+          sumEl.textContent = arr.length ? arr.join(' + ') : 'None selected';
+        }
+      }
+    }
+
+    function renderNextSteps() {
+      renderChoiceGrid('next-grid', nextIdeas, pickedNext, 'next-pick-summary');
+    }
 
     function renderBossAndUI() {
       renderChoiceGrid('vaelkor-grid', vaelkorOpts, pickedBosses, 'boss-pick-summary');
       renderChoiceGrid('sovereign-grid', sovereignOpts, pickedBosses, 'boss-pick-summary');
       renderChoiceGrid('ui-grid', uiOpts, pickedUI, 'ui-pick-summary');
     }
-    renderBossAndUI();
+
+    function renderAllMech() {
+      renderChoiceGrid('flag-grid', flagOptions, pickedFlags, 'flag-pick-summary');
+      renderChoiceGrid('goblin-esc-grid', goblinEscOptions, pickedGoblins, 'goblin-pick-summary');
+      renderChoiceGrid('sink-grid', sinkOptions, pickedGoblins, 'goblin-pick-summary');
+      renderNextSteps();
+      renderBossAndUI();
+    }
 
     // 1-Click Copy My Picks button so clicking cards translates straight into a chat paste!
     const copyBtn = document.getElementById('copy-votes-btn');
     const copyToast = document.getElementById('copy-toast');
+    const copyToastMsg = document.getElementById('copy-toast-msg');
+    const copyToastText = document.getElementById('copy-toast-text');
+    const copyToastClose = document.getElementById('copy-toast-close');
+    if (copyToastClose && copyToast) {
+      copyToastClose.addEventListener('click', () => copyToast.classList.add('hidden'));
+    }
     if (copyBtn) {
       copyBtn.addEventListener('click', () => {
         const bArr = Array.from(pickedBosses);
         const uArr = Array.from(pickedUI);
         const nArr = Array.from(pickedNext);
+        const fArr = Array.from(pickedFlags);
+        const gArr = Array.from(pickedGoblins);
+        const cutSlimes = slimes.filter((_, i) => votes[i] === 'cut').map(s => s.name);
         const parts = [];
         if (bArr.length) parts.push(`Bosses: ${bArr.join(' + ')}`);
         if (uArr.length) parts.push(`UI: ${uArr.join(' + ')}`);
         if (nArr.length) parts.push(`Next: ${nArr.join(' + ')}`);
+        if (fArr.length) parts.push(`Flags: ${fArr.join(' + ')}`);
+        if (gArr.length) parts.push(`Goblins/Sinks: ${gArr.join(' + ')}`);
+        if (cutSlimes.length) parts.push(`Cut Slimes: ${cutSlimes.join(', ')}`);
         const msg = parts.length ? `My Design Board picks — ${parts.join(' | ')}` : 'Click cards first to build your vote!';
+        const showCopyBanner = (label) => {
+          if (copyToastMsg) copyToastMsg.textContent = label;
+          if (copyToastText) copyToastText.value = msg;
+          if (copyToast) copyToast.classList.remove('hidden');
+        };
+        showCopyBanner('Ready to paste in chat (select & copy below):');
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(msg).catch(() => {});
+          navigator.clipboard.writeText(msg)
+            .then(() => showCopyBanner('Copied picks to clipboard — ready to paste in chat!'))
+            .catch(() => {});
         }
-        copyToast.textContent = `Ready to paste in chat (copied!): "${msg}"`;
-        copyToast.classList.remove('hidden');
       });
     }
+
+    function init() {
+      renderAllMech();
+    }
+    init();
   </script>
 </body>
 </html>

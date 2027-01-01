@@ -25,6 +25,7 @@ func _init() -> void:
 	test_lore_traces()
 	test_bestiary_events()
 	test_death()
+	test_mobile_zoom_pan_and_touch()
 	test_full_runs()
 	print("%d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
@@ -743,3 +744,181 @@ func _bot_pick(run: RunController) -> Vector2i:
 		if not c.revealed and c.is_clearable():
 			return p
 	return Vector2i.ZERO
+
+
+func test_mobile_zoom_pan_and_touch() -> void:
+	var bv := BoardView.new()
+	bv.size = Vector2(430.0, 560.0)
+	var b := new_board(9, 9, 777)
+	bv.set_board(b)
+
+	check(bv.clip_contents, "BoardView enables clip_contents for clean zoomed clipping")
+	check(is_equal_approx(bv.get_zoom(), 1.0), "BoardView starts at 1.0x zoom")
+	check(bv.get_pan_offset() == Vector2.ZERO, "BoardView starts centered with zero pan")
+
+	# 1. Zoom clamping (0.5 -> 1.0, 5.0 -> 3.0) + zoom_changed signal
+	var zoom_events: Array[float] = []
+	bv.zoom_changed.connect(func(z: float) -> void: zoom_events.append(z))
+	bv.set_zoom(0.5)
+	check(is_equal_approx(bv.get_zoom(), BoardView.MIN_ZOOM), "zoom clamps 0.5 -> 1.0")
+	bv.set_zoom(5.0)
+	check(is_equal_approx(bv.get_zoom(), BoardView.MAX_ZOOM), "zoom clamps 5.0 -> 3.0")
+	check(zoom_events.size() == 1 and is_equal_approx(zoom_events[0], 3.0), "zoom_changed emits on change")
+	bv.set_zoom(1.0)
+	check(bv.get_pan_offset() == Vector2.ZERO, "returning to 1.0x zoom re-centers pan to ZERO")
+
+	# 2. _pos_at() coordinate accuracy at 1.0x, 2.0x, and 2.5x with pan offset
+	for cfg: Array in [[1.0, Vector2.ZERO], [2.0, Vector2(60.0, -45.0)], [2.5, Vector2(-80.0, 75.0)]]:
+		var z: float = cfg[0]
+		var pan: Vector2 = cfg[1]
+		bv.set_zoom(z)
+		bv.set_pan_offset(pan)
+		var orig := bv._tile_origin()
+		var cell_px := bv._cell
+		for tile: Vector2i in [Vector2i(0, 0), Vector2i(4, 4), Vector2i(8, 8), Vector2i(2, 6)]:
+			var center_pt := orig + (Vector2(tile) + Vector2(0.5, 0.5)) * cell_px
+			check(bv._pos_at(center_pt) == tile, "_pos_at accurate at %.1fx zoom & pan %s for tile %s" % [z, pan, tile])
+
+	# 3. Synthetic 2-finger pinch-out (zoom > 1.3) & pinch-in (shrinks toward 1.0) without firing tap!
+	var left_clicks: Array[Vector2i] = []
+	var right_clicks: Array[Vector2i] = []
+	bv.cell_left_clicked.connect(func(p: Vector2i) -> void: left_clicks.append(p))
+	bv.cell_right_clicked.connect(func(p: Vector2i) -> void: right_clicks.append(p))
+
+	bv.reset_view()
+	var t0 := InputEventScreenTouch.new()
+	t0.index = 0
+	t0.pressed = true
+	t0.position = Vector2(180.0, 280.0)
+	bv._gui_input(t0)
+
+	var t1 := InputEventScreenTouch.new()
+	t1.index = 1
+	t1.pressed = true
+	t1.position = Vector2(250.0, 280.0)
+	bv._gui_input(t1)
+
+	# Spread fingers apart from 70px -> 150px (> 2.1x)
+	var d0 := InputEventScreenDrag.new()
+	d0.index = 0
+	d0.position = Vector2(140.0, 280.0)
+	bv._gui_input(d0)
+
+	var d1 := InputEventScreenDrag.new()
+	d1.index = 1
+	d1.position = Vector2(290.0, 280.0)
+	bv._gui_input(d1)
+	var zoomed_after_out := bv.get_zoom()
+	check(zoomed_after_out > 1.3, "2-finger pinch-out zooms in > 1.3x (got %.2f)" % zoomed_after_out)
+
+	# Pinch fingers back together from 150px -> 75px -> shrinks back toward 1.0
+	var d0_in := InputEventScreenDrag.new()
+	d0_in.index = 0
+	d0_in.position = Vector2(178.0, 280.0)
+	bv._gui_input(d0_in)
+
+	var d1_in := InputEventScreenDrag.new()
+	d1_in.index = 1
+	d1_in.position = Vector2(252.0, 280.0)
+	bv._gui_input(d1_in)
+	check(bv.get_zoom() < zoomed_after_out - 0.3, "2-finger pinch-in shrinks zoom back toward 1.0x (got %.2f)" % bv.get_zoom())
+
+	# Lift both fingers -> MUST NOT trigger any tile click!
+	var u0 := InputEventScreenTouch.new()
+	u0.index = 0
+	u0.pressed = false
+	u0.position = Vector2(178.0, 280.0)
+	bv._gui_input(u0)
+
+	var u1 := InputEventScreenTouch.new()
+	u1.index = 1
+	u1.pressed = false
+	u1.position = Vector2(252.0, 280.0)
+	bv._gui_input(u1)
+	check(left_clicks.is_empty() and right_clicks.is_empty(), "releasing fingers after 2-finger pinch never triggers a tile click")
+
+	# 4. Synthetic 1-finger drag-pan when zoomed moves _pan_offset and does NOT emit cell_left_clicked
+	bv.set_zoom(2.0)
+	bv.set_pan_offset(Vector2.ZERO)
+	var p_down := InputEventScreenTouch.new()
+	p_down.index = 0
+	p_down.pressed = true
+	p_down.position = Vector2(215.0, 280.0)
+	bv._gui_input(p_down)
+
+	var p_drag := InputEventScreenDrag.new()
+	p_drag.index = 0
+	p_drag.position = Vector2(275.0, 230.0)
+	bv._gui_input(p_drag)
+
+	var p_up := InputEventScreenTouch.new()
+	p_up.index = 0
+	p_up.pressed = false
+	p_up.position = Vector2(275.0, 230.0)
+	bv._gui_input(p_up)
+	check(bv.get_pan_offset().length() > 20.0, "1-finger drag when zoomed moves _pan_offset (got %s)" % bv.get_pan_offset())
+	check(left_clicks.is_empty(), "1-finger drag-pan does NOT emit cell_left_clicked")
+
+	# 5. flag_mode = true causes tap on unrevealed tile to emit cell_right_clicked
+	bv.reset_view()
+	bv.set_flag_mode(true)
+	var target_tile := Vector2i(3, 3)
+	var tap_pt := bv._tile_origin() + (Vector2(target_tile) + Vector2(0.5, 0.5)) * bv._cell
+	var f_down := InputEventScreenTouch.new()
+	f_down.index = 0
+	f_down.pressed = true
+	f_down.position = tap_pt
+	bv._gui_input(f_down)
+	var f_up := InputEventScreenTouch.new()
+	f_up.index = 0
+	f_up.pressed = false
+	f_up.position = tap_pt
+	bv._gui_input(f_up)
+	check(right_clicks.size() == 1 and right_clicks[0] == target_tile, "flag_mode tap on unrevealed tile emits cell_right_clicked")
+	check(left_clicks.is_empty(), "flag_mode tap on unrevealed tile does NOT emit cell_left_clicked")
+
+	# 6. Mobile long-press (0.42s) emits cell_right_clicked and releasing does NOT also left-click
+	bv.set_flag_mode(false)
+	right_clicks.clear()
+	left_clicks.clear()
+	var lp_tile := Vector2i(5, 5)
+	var lp_pt := bv._tile_origin() + (Vector2(lp_tile) + Vector2(0.5, 0.5)) * bv._cell
+	var lp_down := InputEventScreenTouch.new()
+	lp_down.index = 0
+	lp_down.pressed = true
+	lp_down.position = lp_pt
+	bv._gui_input(lp_down)
+	bv._process(0.45)
+	var lp_up := InputEventScreenTouch.new()
+	lp_up.index = 0
+	lp_up.pressed = false
+	lp_up.position = lp_pt
+	bv._gui_input(lp_up)
+	check(right_clicks.size() == 1 and right_clicks[0] == lp_tile, "0.42s long-press emits cell_right_clicked")
+	check(left_clicks.is_empty(), "releasing after long-press does NOT emit cell_left_clicked")
+
+	# 7. Emulated mouse button (InputEvent.DEVICE_ID_EMULATION == -1) is ignored to prevent double-trigger
+	var emu := InputEventMouseButton.new()
+	emu.device = InputEvent.DEVICE_ID_EMULATION
+	emu.pressed = true
+	emu.button_index = MOUSE_BUTTON_LEFT
+	emu.position = lp_pt
+	bv._gui_input(emu)
+	check(left_clicks.is_empty(), "touch-emulated mouse event (device == -1) is ignored by BoardView")
+
+	# 8. set_board() resets zoom to 1.0 and pan to Vector2.ZERO
+	bv.set_zoom(2.4)
+	bv.set_pan_offset(Vector2(50.0, -40.0))
+	bv.set_board(new_board(10, 10, 888))
+	check(is_equal_approx(bv.get_zoom(), 1.0), "set_board() resets zoom to 1.0")
+	check(bv.get_pan_offset() == Vector2.ZERO, "set_board() resets pan_offset to Vector2.ZERO")
+
+	# 9. Verify HTML5 export preset parses cleanly and includes mobile viewport + touch-action CSS + pinch guard
+	var cfg_file := ConfigFile.new()
+	check(cfg_file.load("res://export_presets.cfg") == OK, "export_presets.cfg parses cleanly")
+	var head_inc := String(cfg_file.get_value("preset.0.options", "html/head_include", ""))
+	check(head_inc.contains("user-scalable=no") and head_inc.contains("viewport-fit=cover"), "HTML5 head_include sets mobile viewport meta")
+	check(head_inc.contains("touch-action: none") and head_inc.contains("gesturestart"), "HTML5 head_include disables browser pinch zoom so Godot receives multi-touch")
+
+	bv.free()
+

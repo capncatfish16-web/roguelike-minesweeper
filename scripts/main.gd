@@ -59,13 +59,23 @@ var interest_label: Label
 var gold_pill: PanelContainer
 var message_label: Label
 var flag_button: Button
+var mobile_flag_button: Button
+var zoom_out_button: Button
+var zoom_reset_button: Button
+var zoom_in_button: Button
+var zoom_hint_label: Label
+var zoom_bar_panel: PanelContainer
+var root_margin: MarginContainer
+var overlay_panel: PanelContainer
+var overlay_scroll: ScrollContainer
+var codex_panel: PanelContainer
 var journal_button: Button
 var bestiary_button: Button
 var items_button: Button
 var save_button: Button
 var music_button: Button
 var crt_button: Button
-var ability_box: HBoxContainer
+var ability_box: HFlowContainer
 var relic_box: HBoxContainer
 var flash: ColorRect
 var overlay: Control
@@ -80,13 +90,14 @@ var codex_overlay: Control
 var codex_tab_journal: Button
 var codex_tab_bestiary: Button
 var codex_tab_items: Button
-var codex_sub_bar: HBoxContainer
+var codex_sub_bar: HFlowContainer
 var codex_content: VBoxContainer
 var _codex_tab := "journal"       # "journal", "bestiary", or "items"
 var _journal_scope := "run"       # "run" (This Run) or "archive" (All Runs)
 var _expanded_trace_id := ""
 var _expanded_bestiary_id := ""
 var _expanded_item_id := ""
+var _last_narrow := false
 
 var selected_ability := ""
 var crt_enabled := true
@@ -128,6 +139,7 @@ func _ready() -> void:
 	board_view.run = run
 	board_view.cell_pressed.connect(_on_cell_pressed)
 	board_view.cell_hovered.connect(_on_cell_hovered)
+	board_view.zoom_changed.connect(_on_zoom_changed)
 	run.changed.connect(_refresh)
 	run.notified.connect(_on_notified)
 	run.damaged.connect(_on_damaged)
@@ -136,6 +148,10 @@ func _ready() -> void:
 	run.relic_triggered.connect(_on_relic_triggered)
 	run.trace_discovered.connect(_on_trace_discovered)
 	run.bestiary_event.connect(_on_bestiary_event)
+	_last_narrow = _is_narrow()
+	if get_viewport() != null:
+		get_viewport().size_changed.connect(_apply_responsive_layout)
+	_apply_responsive_layout()
 	_apply_palette(FLOOR_PALETTES[0], true)
 	audio.play_floor_bgm(0)
 	_show_title()
@@ -177,6 +193,167 @@ func _process(delta: float) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		_autosave_if_active()
+	elif what == NOTIFICATION_RESIZED:
+		_apply_responsive_layout()
+
+
+func _sync_mobile_scale() -> void:
+	var win := get_window()
+	if win == null:
+		return
+	var win_sz := win.size
+	if win_sz.x <= 0 or win_sz.y <= 0:
+		win_sz = DisplayServer.window_get_size()
+	if win_sz.x <= 0 or win_sz.y <= 0:
+		return
+	var dpr := maxf(1.0, DisplayServer.screen_get_scale())
+	var css_w := float(win_sz.x) / dpr
+	var css_h := float(win_sz.y) / dpr
+	var target: Vector2i
+	if css_w < 760.0 or css_h < 600.0:
+		target = Vector2i(maxi(320, int(round(css_w))), maxi(320, int(round(css_h))))
+	else:
+		target = Vector2i(1280, 800)
+	if win.content_scale_size != target:
+		win.content_scale_size = target
+
+
+func _is_narrow() -> bool:
+	var w := size.x
+	if w <= 0.0 and get_viewport() != null:
+		w = get_viewport().get_visible_rect().size.x
+	return w > 0.0 and w < 760.0
+
+
+func _apply_responsive_layout() -> void:
+	_sync_mobile_scale()
+	if root_margin == null:
+		return
+	var vw := size.x if size.x > 0.0 else 1280.0
+	var vh := size.y if size.y > 0.0 else 800.0
+	var narrow := _is_narrow()
+	var pad := 6 if narrow else 12
+	for side: String in ["left", "right", "top", "bottom"]:
+		root_margin.add_theme_constant_override("margin_" + side, pad)
+
+	# Keep toast inside viewport on phones
+	if trace_toast != null:
+		var tw := minf(700.0, maxf(260.0, vw - 24.0))
+		trace_toast.offset_left = -tw * 0.5
+		trace_toast.offset_right = tw * 0.5
+		trace_toast.offset_top = 48.0 if narrow else 60.0
+
+	# Keep Codex modal bounded cleanly inside viewport
+	if codex_panel != null:
+		var cw := minf(840.0, maxf(280.0, vw - 20.0))
+		var ch := minf(580.0, maxf(260.0, vh - 28.0))
+		codex_panel.custom_minimum_size = Vector2(cw, ch)
+
+	# Keep Primary Overlay (Title / Reward / Shop / End) bounded & scrollable on mobile
+	if overlay_panel != null and overlay_scroll != null:
+		var max_w := minf(980.0, maxf(300.0, vw - 20.0))
+		var max_h := maxf(240.0, vh - (88.0 if narrow else 110.0))
+		var pad_x := 14 if narrow else 26
+		var pad_y := 12 if narrow else 20
+		overlay_panel.add_theme_stylebox_override("panel", _box(PANEL_BG, GOLD.darkened(0.25), 3, 14 if narrow else 16, pad_x, pad_y))
+		if narrow or vh < 560.0:
+			overlay_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+			overlay_scroll.custom_minimum_size = Vector2(max_w - float(pad_x * 2), minf(max_h, 660.0) - float(pad_y * 2))
+			overlay_panel.custom_minimum_size = Vector2(max_w, minf(max_h, 660.0))
+		else:
+			overlay_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+			overlay_scroll.custom_minimum_size = Vector2(0.0, 0.0)
+			overlay_panel.custom_minimum_size = Vector2(0.0, 0.0)
+
+	# Compact top HUD labels on narrow screens; hide duplicate Flag button (mobile toolbar has ⛏ Dig / 🚩 Flag!)
+	if flag_button != null:
+		flag_button.visible = not narrow
+	if music_button != null and audio != null:
+		var on := not music_button.button_pressed
+		music_button.text = ("♪" if on else "✕") if narrow else ("♪ [M]" if on else "✕ [M]")
+	if crt_button != null:
+		crt_button.text = "CRT" if narrow else "CRT [C]"
+	if zoom_hint_label != null:
+		zoom_hint_label.text = "Pinch or +/− zoom • Hold or 🚩 flag" if narrow else "Pinch or +/− to zoom • Hold tile or 🚩 to flag"
+		zoom_hint_label.add_theme_font_size_override("font_size", 11 if narrow else 12)
+
+	_update_codex_buttons()
+	_update_flag_buttons()
+
+	if narrow != _last_narrow:
+		_last_narrow = narrow
+		if codex_overlay != null and codex_overlay.visible:
+			_rebuild_codex()
+		if overlay != null and overlay.visible:
+			match run.state:
+				RunController.State.TITLE:
+					_show_title()
+				RunController.State.PICK_START:
+					_show_pick("Choose a Starting Relic", "Your company is missing. Claim one relic before clearing Floor 1.", false)
+				RunController.State.REWARD:
+					_show_pick("Floor %d Cleared!" % (run.floor_index + 1), "Claim one spoil — or skip for extra gold before visiting the Peddler.", true)
+				RunController.State.SHOP:
+					_show_shop()
+				RunController.State.GAME_OVER:
+					_show_end(false)
+				RunController.State.VICTORY:
+					_show_end(true)
+
+
+func _set_flag_mode(enabled: bool, play_sfx: bool = false) -> void:
+	if board_view != null:
+		board_view.set_flag_mode(enabled)
+	if flag_button != null and flag_button.button_pressed != enabled:
+		flag_button.set_pressed_no_signal(enabled)
+	if mobile_flag_button != null and mobile_flag_button.button_pressed != enabled:
+		mobile_flag_button.set_pressed_no_signal(enabled)
+	_update_flag_buttons()
+	if play_sfx and audio != null:
+		audio.play_ui_click()
+
+
+func _update_flag_buttons() -> void:
+	var in_run := run != null and run.board != null
+	var is_flag := board_view != null and board_view.flag_mode
+	var rem := run.flags_remaining() if in_run else 0
+	var cap := run.flag_cap() if in_run else 0
+
+	if flag_button != null:
+		if in_run:
+			flag_button.text = "Flags %d/%d [F]" % [rem, cap]
+			var fcol := RUBY if rem == 0 else (GOLD if (is_flag or rem <= 2) else TEXT)
+			flag_button.add_theme_color_override("font_color", fcol)
+			flag_button.tooltip_text = "Flag Quiver: %d remaining of %d (~75%% of mines).\nUnflag tiles anytime to reclaim flags, or buy Flagsmith's Belt for +3!" % [rem, cap]
+		else:
+			flag_button.text = "Flag [F]"
+			flag_button.add_theme_color_override("font_color", TEXT)
+
+	if mobile_flag_button != null:
+		var suffix := " (%d/%d)" % [rem, cap] if in_run else ""
+		if is_flag:
+			mobile_flag_button.text = "🚩 Flag" + suffix
+			mobile_flag_button.add_theme_color_override("font_color", Color("fff2b2"))
+			mobile_flag_button.add_theme_stylebox_override("normal", _box(Color("4c3515"), GOLD, 2, 8, 12, 6))
+			mobile_flag_button.add_theme_stylebox_override("hover", _box(Color("5d421b"), GOLD.lightened(0.15), 2, 8, 12, 6))
+			mobile_flag_button.add_theme_stylebox_override("pressed", _box(Color("4c3515"), GOLD, 2, 8, 12, 6))
+		else:
+			mobile_flag_button.text = "⛏ Dig" + suffix
+			var dcol := RUBY if (in_run and rem == 0) else TEXT
+			mobile_flag_button.add_theme_color_override("font_color", dcol)
+			mobile_flag_button.add_theme_stylebox_override("normal", _box(CARD_BG, ACCENT.darkened(0.25), 2, 8, 12, 6))
+			mobile_flag_button.add_theme_stylebox_override("hover", _box(CARD_BG.lightened(0.1), ACCENT, 2, 8, 12, 6))
+			mobile_flag_button.add_theme_stylebox_override("pressed", _box(Color("4c3515"), GOLD, 2, 8, 12, 6))
+		if in_run:
+			mobile_flag_button.tooltip_text = "Tap mode: %s • Quiver: %d/%d flags left" % ["FLAG (tap to flag tiles)" if is_flag else "DIG (tap to reveal tiles)", rem, cap]
+
+
+func _on_zoom_changed(new_zoom: float) -> void:
+	if zoom_reset_button != null:
+		zoom_reset_button.text = "%d%%" % int(round(new_zoom * 100.0))
+	if zoom_out_button != null:
+		zoom_out_button.disabled = new_zoom <= BoardView.MIN_ZOOM + 0.01
+	if zoom_in_button != null:
+		zoom_in_button.disabled = new_zoom >= BoardView.MAX_ZOOM - 0.01
 
 
 func _autosave_if_active(manual: bool = false) -> void:
@@ -226,8 +403,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_F:
-				flag_button.button_pressed = not flag_button.button_pressed
-				audio.play_ui_click()
+				_set_flag_mode(not board_view.flag_mode, true)
+			KEY_EQUAL, KEY_PLUS, KEY_KP_ADD:
+				board_view.zoom_in()
+			KEY_MINUS, KEY_KP_SUBTRACT:
+				board_view.zoom_out()
+			KEY_0, KEY_KP_0:
+				board_view.reset_view()
 			KEY_J:
 				_open_or_toggle_codex("journal")
 			KEY_B:
@@ -279,8 +461,6 @@ func _on_cell_pressed(p: Vector2i, button: int) -> void:
 				var id := selected_ability
 				selected_ability = ""
 				run.use_ability(id, p)
-			elif flag_button.button_pressed:
-				run.secondary_action(p)
 			else:
 				var c := run.board.get_cell(p)
 				if c.revealed and c.trace_id != "" and c.adjacent == 0:
@@ -361,7 +541,7 @@ func _on_ability_pressed(id: String) -> void:
 
 func _toggle_music() -> void:
 	var on := audio.toggle_music()
-	music_button.text = "♪ [M]" if on else "✕ [M]"
+	music_button.text = ("♪" if on else "✕") if _is_narrow() else ("♪ [M]" if on else "✕ [M]")
 	music_button.button_pressed = not on
 	audio.play_ui_click()
 
@@ -502,12 +682,13 @@ func _close_codex() -> void:
 
 
 func _update_codex_buttons() -> void:
+	var narrow := _is_narrow()
 	if journal_button != null:
-		journal_button.text = "Journal (%d) [J]" % run.discovered_traces.size()
+		journal_button.text = ("Journal (%d)" if narrow else "Journal (%d) [J]") % run.discovered_traces.size()
 	if bestiary_button != null:
-		bestiary_button.text = "Almanac (%d) [B]" % _bestiary_stats.size()
+		bestiary_button.text = ("Almanac (%d)" if narrow else "Almanac (%d) [B]") % _bestiary_stats.size()
 	if items_button != null:
-		items_button.text = "Items (%d) [I]" % _item_stats.size()
+		items_button.text = ("Items (%d)" if narrow else "Items (%d) [I]") % _item_stats.size()
 
 
 func _rebuild_codex() -> void:
@@ -529,7 +710,10 @@ func _rebuild_codex() -> void:
 
 
 func _build_items_view() -> void:
-	var sub := _label("Item Vault — Relics & Supplies recovered across your delves. Click any discovered item for Masterwork +1 & Lore.", 13, MUTED)
+	var narrow := _is_narrow()
+	var sub := _label("Item Vault — Relics & Supplies recovered across your delves. Tap any discovered item for Masterwork +1 & Lore.", 13, MUTED)
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	codex_sub_bar.add_child(sub)
 
 	if _expanded_item_id != "" and (Relics.DEFS.has(_expanded_item_id) or Relics.SUPPLIES.has(_expanded_item_id)):
@@ -548,19 +732,19 @@ func _build_items_view() -> void:
 		codex_content.add_child(back)
 
 		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", _box(PARCHMENT_BG, col, 2, 12, 22, 18))
-		var hbox := HBoxContainer.new()
-		hbox.add_theme_constant_override("separation", 22)
-		card.add_child(hbox)
+		card.add_theme_stylebox_override("panel", _box(PARCHMENT_BG, col, 2, 12, 14 if narrow else 22, 14 if narrow else 18))
+		var layout_box: BoxContainer = VBoxContainer.new() if narrow else HBoxContainer.new()
+		layout_box.add_theme_constant_override("separation", 14 if narrow else 22)
+		card.add_child(layout_box)
 
 		var left := VBoxContainer.new()
-		left.custom_minimum_size = Vector2(180, 0)
+		left.custom_minimum_size = Vector2(0 if narrow else 180, 0)
 		left.add_theme_constant_override("separation", 8)
-		hbox.add_child(left)
+		layout_box.add_child(left)
 		var portrait_box := PanelContainer.new()
 		portrait_box.add_theme_stylebox_override("panel", _box(PILL_BG, col.darkened(0.25), 2, 12, 16, 16))
 		var sname := ("supply_" if is_sup else "relic_") + _expanded_item_id + ".png"
-		var port := _sprite_rect(sname, 88)
+		var port := _sprite_rect(sname, 72 if narrow else 88)
 		if port != null:
 			port.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			portrait_box.add_child(port)
@@ -575,8 +759,10 @@ func _build_items_view() -> void:
 		var right := VBoxContainer.new()
 		right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		right.add_theme_constant_override("separation", 10)
-		hbox.add_child(right)
-		right.add_child(_label(String(def["name"]), 26, col))
+		layout_box.add_child(right)
+		var name_l := _label(String(def["name"]), 22 if narrow else 26, col)
+		name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		right.add_child(name_l)
 
 		right.add_child(_label("EFFECT", 12, MUTED))
 		var eff := _label(String(def["desc"]), 15, TEXT)
@@ -588,7 +774,9 @@ func _build_items_view() -> void:
 			up_box.add_theme_stylebox_override("panel", _box(PILL_BG, GOLD.darkened(0.30), 2, 8, 12, 8))
 			var uv := VBoxContainer.new()
 			uv.add_theme_constant_override("separation", 3)
-			uv.add_child(_label("⚒ MERCHANT'S ANVIL — MASTERWORK +1 (%dg base)" % Relics.anvil_base_cost(_expanded_item_id), 11, GOLD))
+			var up_title := _label("⚒ MERCHANT'S ANVIL — MASTERWORK +1 (%dg base)" % Relics.anvil_base_cost(_expanded_item_id), 11, GOLD)
+			up_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			uv.add_child(up_title)
 			var ul := _label(String(def["up_desc"]), 14, Color("ffeeb5"))
 			ul.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			uv.add_child(ul)
@@ -602,9 +790,9 @@ func _build_items_view() -> void:
 		codex_content.add_child(card)
 		return
 
-	# Compact 2-Column Grid of all 25 Relics + 6 Supplies
+	# Compact 1-or-2 Column Grid of all 25 Relics + 6 Supplies
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 1 if narrow else 2
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 10)
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -675,6 +863,7 @@ func _build_items_view() -> void:
 
 
 func _build_journal_view() -> void:
+	var narrow := _is_narrow()
 	# Sub-filter: "This Run" (randomized per run!) vs "Archive (All Runs)" — ZERO floor/total spoilers!
 	var b_run := _button("This Run (%d found)" % run.discovered_traces.size(), GOLD, 14)
 	b_run.toggle_mode = true
@@ -698,12 +887,13 @@ func _build_journal_view() -> void:
 	)
 	codex_sub_bar.add_child(b_arch)
 
-	var tip := _label("Click any fragment to unfold the full illustrated journal page.", 13, MUTED)
+	var tip := _label("Tap any fragment to unfold the full illustrated journal page.", 13, MUTED)
 	tip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if narrow else HORIZONTAL_ALIGNMENT_RIGHT
 	codex_sub_bar.add_child(tip)
 
-	# Expanded full illustrated two-column journal page!
+	# Expanded full illustrated two-column (or stacked on mobile) journal page!
 	if _expanded_trace_id != "" and Lore.TRACES.has(_expanded_trace_id):
 		var t: Dictionary = Lore.TRACES[_expanded_trace_id]
 		var f: Dictionary = Lore.FACTIONS[String(t["faction"])]
@@ -719,16 +909,16 @@ func _build_journal_view() -> void:
 		codex_content.add_child(back)
 
 		var page := PanelContainer.new()
-		page.add_theme_stylebox_override("panel", _box(PARCHMENT_BG, col, 2, 12, 20, 18))
-		var hbox := HBoxContainer.new()
-		hbox.add_theme_constant_override("separation", 22)
-		page.add_child(hbox)
+		page.add_theme_stylebox_override("panel", _box(PARCHMENT_BG, col, 2, 12, 14 if narrow else 20, 14 if narrow else 18))
+		var layout_box: BoxContainer = VBoxContainer.new() if narrow else HBoxContainer.new()
+		layout_box.add_theme_constant_override("separation", 14 if narrow else 22)
+		page.add_child(layout_box)
 
 		# Left column: Large framed parchment sketch + wax faction crest
 		var left := VBoxContainer.new()
 		left.add_theme_constant_override("separation", 10)
-		left.custom_minimum_size = Vector2(280, 0)
-		hbox.add_child(left)
+		left.custom_minimum_size = Vector2(0 if narrow else 280, 0)
+		layout_box.add_child(left)
 		var art_path := "res://assets/journal/" + String(t["art"])
 		if ResourceLoader.exists(art_path):
 			var pic := TextureRect.new()
@@ -736,7 +926,7 @@ func _build_journal_view() -> void:
 			pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			pic.custom_minimum_size = Vector2(272, 178)
+			pic.custom_minimum_size = Vector2(220, 144) if narrow else Vector2(272, 178)
 			left.add_child(pic)
 		var frow := HBoxContainer.new()
 		frow.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -754,11 +944,11 @@ func _build_journal_view() -> void:
 		var right := VBoxContainer.new()
 		right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		right.add_theme_constant_override("separation", 10)
-		hbox.add_child(right)
-		var title_l := _label(String(t["title"]), 24, GOLD)
+		layout_box.add_child(right)
+		var title_l := _label(String(t["title"]), 20 if narrow else 24, GOLD)
 		title_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		right.add_child(title_l)
-		var body := _label(String(t["text"]), 15, Color("f5eedc"))
+		var body := _label(String(t["text"]), 14 if narrow else 15, Color("f5eedc"))
 		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		right.add_child(body)
 		codex_content.add_child(page)
@@ -769,7 +959,9 @@ func _build_journal_view() -> void:
 	if list.is_empty():
 		var empty_msg := "No traces recovered on this delve yet — uncover glowing relics hidden beneath the flagstones!" if _journal_scope == "run" else "Your archive is still blank. Explore the dungeon to recover lost fragments."
 		codex_content.add_child(_spacer(30))
-		codex_content.add_child(_label(empty_msg, 16, MUTED, true))
+		var el := _label(empty_msg, 15, MUTED, true)
+		el.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		codex_content.add_child(el)
 		return
 
 	for tid in list:
@@ -797,7 +989,7 @@ func _build_journal_view() -> void:
 		row.offset_top = 8
 		row.offset_bottom = -8
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_theme_constant_override("separation", 12)
+		row.add_theme_constant_override("separation", 10)
 		btn.add_child(row)
 
 		var art_path := "res://assets/journal/" + String(t["art"])
@@ -807,7 +999,7 @@ func _build_journal_view() -> void:
 			thumb.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			thumb.custom_minimum_size = Vector2(92, 60)
+			thumb.custom_minimum_size = Vector2(68, 48) if narrow else Vector2(92, 60)
 			thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			row.add_child(thumb)
 
@@ -817,18 +1009,22 @@ func _build_journal_view() -> void:
 		txt.add_theme_constant_override("separation", 2)
 		row.add_child(txt)
 		txt.add_child(_label("%s  •  %s" % [String(f["label"]), String(t["author"])], 11, col))
-		txt.add_child(_label(String(t["title"]), 16, TEXT))
-		var teas := _label(String(t["teaser"]), 13, MUTED)
+		txt.add_child(_label(String(t["title"]), 15 if narrow else 16, TEXT))
+		var teas := _label(String(t["teaser"]), 12 if narrow else 13, MUTED)
 		teas.clip_text = true
 		teas.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		txt.add_child(teas)
 
-		row.add_child(_label("Read →", 13, GOLD))
+		if not narrow:
+			row.add_child(_label("Read →", 13, GOLD))
 		codex_content.add_child(btn)
 
 
 func _build_bestiary_view() -> void:
-	var sub := _label("Monster Almanac — creatures & hazards encountered across your delves. Click an entry for lore, tactics & trivia.", 13, MUTED)
+	var narrow := _is_narrow()
+	var sub := _label("Monster Almanac — creatures & hazards encountered across your delves. Tap an entry for lore, tactics & trivia.", 13, MUTED)
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	codex_sub_bar.add_child(sub)
 
 	if _expanded_bestiary_id != "" and Bestiary.ENTRIES.has(_expanded_bestiary_id):
@@ -846,18 +1042,18 @@ func _build_bestiary_view() -> void:
 		codex_content.add_child(back)
 
 		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", _box(PARCHMENT_BG, col, 2, 12, 22, 18))
-		var hbox := HBoxContainer.new()
-		hbox.add_theme_constant_override("separation", 22)
-		card.add_child(hbox)
+		card.add_theme_stylebox_override("panel", _box(PARCHMENT_BG, col, 2, 12, 14 if narrow else 22, 14 if narrow else 18))
+		var layout_box: BoxContainer = VBoxContainer.new() if narrow else HBoxContainer.new()
+		layout_box.add_theme_constant_override("separation", 14 if narrow else 22)
+		card.add_child(layout_box)
 
 		var left := VBoxContainer.new()
-		left.custom_minimum_size = Vector2(180, 0)
+		left.custom_minimum_size = Vector2(0 if narrow else 180, 0)
 		left.add_theme_constant_override("separation", 8)
-		hbox.add_child(left)
+		layout_box.add_child(left)
 		var portrait_box := PanelContainer.new()
 		portrait_box.add_theme_stylebox_override("panel", _box(PILL_BG, col.darkened(0.25), 2, 12, 16, 16))
-		var port := _sprite_rect(String(e["sprite"]), 96)
+		var port := _sprite_rect(String(e["sprite"]), 76 if narrow else 96)
 		if port != null:
 			port.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			portrait_box.add_child(port)
@@ -871,9 +1067,13 @@ func _build_bestiary_view() -> void:
 		var right := VBoxContainer.new()
 		right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		right.add_theme_constant_override("separation", 10)
-		hbox.add_child(right)
-		right.add_child(_label(String(e["name"]), 26, col))
-		right.add_child(_label(String(e["stats"]), 14, GOLD))
+		layout_box.add_child(right)
+		var bname := _label(String(e["name"]), 22 if narrow else 26, col)
+		bname.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		right.add_child(bname)
+		var bstats := _label(String(e["stats"]), 13 if narrow else 14, GOLD)
+		bstats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		right.add_child(bstats)
 
 		right.add_child(_label("ECOLOGY & LORE", 12, MUTED))
 		var lore_l := _label(String(e["lore"]), 14, TEXT)
@@ -898,9 +1098,9 @@ func _build_bestiary_view() -> void:
 		codex_content.add_child(card)
 		return
 
-	# Compact Bestiary Grid (2 columns!)
+	# Compact Bestiary Grid (1 column on phones, 2 columns on desktop!)
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 1 if narrow else 2
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 10)
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1046,6 +1246,7 @@ func _on_state_changed(state: int) -> void:
 		RunController.State.PLAYING:
 			overlay.visible = false
 			board_view.clear_effects()
+			board_view.reset_view()
 			var pal: Array = FLOOR_PALETTES[clampi(run.floor_index, 0, FLOOR_PALETTES.size() - 1)]
 			_apply_palette(pal, false)
 			audio.play_floor_bgm(run.floor_index)
@@ -1090,16 +1291,9 @@ func _refresh() -> void:
 	floor_label.text = "F%d/%d %s" % [run.floor_index + 1, run.floor_count(), run.floor_name()]
 	mines_label.text = "%d" % (run.board.dangers_left() if in_run else 0)
 	keys_label.text = "%d" % run.keys
-	# A1: Live Flag Quiver readout on the Flag button!
-	if in_run:
-		var rem := run.flags_remaining()
-		var cap := run.flag_cap()
-		flag_button.text = "Flags %d/%d [F]" % [rem, cap]
-		var fcol := RUBY if rem == 0 else (GOLD if rem <= 2 else TEXT)
-		flag_button.add_theme_color_override("font_color", fcol)
-		flag_button.tooltip_text = "Flag Quiver: %d remaining of %d (~75%% of mines).\nUnflag tiles anytime to reclaim flags, or buy Flagsmith's Belt for +3!" % [rem, cap]
-	else:
-		flag_button.text = "Flag [F]"
+	_update_flag_buttons()
+	if board_view != null:
+		_on_zoom_changed(board_view.get_zoom())
 	var nxt_int := run.interest_preview()
 	interest_label.text = "+%dg" % nxt_int
 	gold_pill.tooltip_text = "Gold: %dg\nInterest at floor clear: +1g per %dg held (max +%dg).\nCurrent payout: +%dg." % [
@@ -1173,7 +1367,7 @@ func _rebuild_relics() -> void:
 		var txt := "%s (+%dg)" % [base_name, sell_val] if in_shop else base_name
 		row.add_child(_label(txt, 13, GOLD if (in_shop or up) else col))
 		chip.add_child(row)
-		chip.custom_minimum_size = Vector2(maxf(104.0, txt.length() * 7.6 + 34.0), 28.0)
+		chip.custom_minimum_size = Vector2(maxf(104.0, txt.length() * 7.6 + 34.0), 30.0)
 		row.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 		relic_box.add_child(chip)
 		_relic_chips[id] = chip
@@ -1188,42 +1382,54 @@ func _set_message(text: String, color: Color) -> void:
 
 func _show_title() -> void:
 	_clear_overlay()
+	var narrow := _is_narrow()
 	var crest := HBoxContainer.new()
 	crest.alignment = BoxContainer.ALIGNMENT_CENTER
-	crest.add_theme_constant_override("separation", 14)
-	var i1 := _sprite_rect("mine.png", 44)
-	var i2 := _sprite_rect("goblin_raider.png", 44)
+	crest.add_theme_constant_override("separation", 8 if narrow else 14)
+	var i1 := _sprite_rect("mine.png", 30 if narrow else 44)
+	var i2 := _sprite_rect("goblin_raider.png", 30 if narrow else 44)
 	if i1 != null:
 		crest.add_child(i1)
-	crest.add_child(_label("DELVESWEEPER", 52, GOLD, true))
+	crest.add_child(_label("DELVESWEEPER", 30 if narrow else 52, GOLD, true))
 	if i2 != null:
 		crest.add_child(i2)
 	overlay_box.add_child(crest)
-	overlay_box.add_child(_label("a medieval dungeon roguelike minesweeper  •  8 floors", 18, ACCENT.lightened(0.25), true))
+	var sub := _label("a medieval dungeon roguelike minesweeper  •  8 floors", 14 if narrow else 18, ACCENT.lightened(0.25), true)
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	overlay_box.add_child(sub)
 	overlay_box.add_child(_spacer(4))
 	var box := PanelContainer.new()
-	box.add_theme_stylebox_override("panel", _box(PILL_BG, ACCENT.darkened(0.45), 2, 10, 18, 12))
+	box.add_theme_stylebox_override("panel", _box(PILL_BG, ACCENT.darkened(0.45), 2, 10, 12 if narrow else 18, 10 if narrow else 12))
 	var rules := VBoxContainer.new()
 	rules.add_theme_constant_override("separation", 5)
 	for line: String in HOW_TO:
-		rules.add_child(_label("•  " + line, 14, TEXT))
+		var rl := _label("•  " + line, 12 if narrow else 14, TEXT)
+		rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		rules.add_child(rl)
 	box.add_child(rules)
 	overlay_box.add_child(box)
 	overlay_box.add_child(_spacer(6))
-	var btn_row := HBoxContainer.new()
-	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	btn_row.add_theme_constant_override("separation", 14)
+	var btn_row := HFlowContainer.new()
+	btn_row.alignment = FlowContainer.ALIGNMENT_CENTER
+	btn_row.add_theme_constant_override("h_separation", 12)
+	btn_row.add_theme_constant_override("v_separation", 10)
 
 	var save_sum := SaveManager.get_summary()
 	if not save_sum.is_empty():
-		var cont := _button("▶ Continue Run — F%d (%s) • %d/%d HP • %dg" % [
+		var cont_txt := "▶ Continue — F%d • %d/%d HP • %dg" % [
+			int(save_sum["floor_index"]) + 1,
+			int(save_sum["hp"]),
+			int(save_sum["max_hp"]),
+			int(save_sum["gold"]),
+		] if narrow else "▶ Continue Run — F%d (%s) • %d/%d HP • %dg" % [
 			int(save_sum["floor_index"]) + 1,
 			String(save_sum["floor_name"]),
 			int(save_sum["hp"]),
 			int(save_sum["max_hp"]),
 			int(save_sum["gold"]),
-		], EMERALD, 18)
-		cont.custom_minimum_size = Vector2(460, 52)
+		]
+		var cont := _button(cont_txt, EMERALD, 15 if narrow else 18)
+		cont.custom_minimum_size = Vector2(310 if narrow else 460, 48 if narrow else 52)
 		cont.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		cont.pressed.connect(func() -> void:
 			audio.play_ui_click()
@@ -1233,16 +1439,16 @@ func _show_title() -> void:
 		overlay_box.add_child(cont)
 		overlay_box.add_child(_spacer(4))
 
-	var start := _button("New Delve" if not save_sum.is_empty() else "Descend Into the Crypt", GOLD, 20)
-	start.custom_minimum_size = Vector2(260, 50)
+	var start := _button("New Delve" if not save_sum.is_empty() else "Descend Into the Crypt", GOLD, 17 if narrow else 20)
+	start.custom_minimum_size = Vector2(210 if narrow else 260, 46 if narrow else 50)
 	start.pressed.connect(func() -> void:
 		audio.play_ui_click()
 		SaveManager.clear_save()
 		_begin_with_intro(false)
 	)
 	btn_row.add_child(start)
-	var replay := _button("Watch Anime Intro", ACCENT, 16)
-	replay.custom_minimum_size = Vector2(205, 50)
+	var replay := _button("Watch Anime Intro", ACCENT, 15 if narrow else 16)
+	replay.custom_minimum_size = Vector2(180 if narrow else 205, 46 if narrow else 50)
 	replay.pressed.connect(func() -> void:
 		audio.play_ui_click()
 		_begin_with_intro(true)
@@ -1253,27 +1459,35 @@ func _show_title() -> void:
 
 func _show_pick(title: String, subtitle: String, show_cashout: bool) -> void:
 	_clear_overlay()
-	overlay_box.add_child(_label(title, 34, GOLD if show_cashout else ACCENT.lightened(0.15), true))
-	overlay_box.add_child(_label(subtitle, 15, MUTED, true))
+	var narrow := _is_narrow()
+	var tl := _label(title, 24 if narrow else 34, GOLD if show_cashout else ACCENT.lightened(0.15), true)
+	tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	overlay_box.add_child(tl)
+	var sl := _label(subtitle, 13 if narrow else 15, MUTED, true)
+	sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	overlay_box.add_child(sl)
 
 	if show_cashout and not run.last_cashout.is_empty():
 		var co := run.last_cashout
 		var pill := PanelContainer.new()
-		pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		pill.add_theme_stylebox_override("panel", _box(PILL_BG, GOLD.darkened(0.3), 2, 10, 18, 8))
-		var hbox := HBoxContainer.new()
-		hbox.add_theme_constant_override("separation", 18)
-		hbox.add_child(_label("Floor Bonus: +%dg" % int(co["floor_bonus"]), 15, GOLD))
-		hbox.add_child(_label("Interest: +%dg" % int(co["interest"]), 15, EMERALD if int(co["interest"]) > 0 else MUTED))
+		pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL if narrow else Control.SIZE_SHRINK_CENTER
+		pill.add_theme_stylebox_override("panel", _box(PILL_BG, GOLD.darkened(0.3), 2, 10, 12 if narrow else 18, 8))
+		var hbox := HFlowContainer.new()
+		hbox.alignment = FlowContainer.ALIGNMENT_CENTER
+		hbox.add_theme_constant_override("h_separation", 14)
+		hbox.add_theme_constant_override("v_separation", 4)
+		hbox.add_child(_label("Floor Bonus: +%dg" % int(co["floor_bonus"]), 14 if narrow else 15, GOLD))
+		hbox.add_child(_label("Interest: +%dg" % int(co["interest"]), 14 if narrow else 15, EMERALD if int(co["interest"]) > 0 else MUTED))
 		if bool(co["flawless"]):
-			hbox.add_child(_label("Flawless! +%dg" % int(co["flawless_bonus"]), 15, CYAN))
-		hbox.add_child(_label("Total: +%dg" % int(co["total"]), 16, Color("fff3a8")))
+			hbox.add_child(_label("Flawless! +%dg" % int(co["flawless_bonus"]), 14 if narrow else 15, CYAN))
+		hbox.add_child(_label("Total: +%dg" % int(co["total"]), 15 if narrow else 16, Color("fff3a8")))
 		pill.add_child(hbox)
 		overlay_box.add_child(pill)
 
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 16)
+	var row := HFlowContainer.new()
+	row.alignment = FlowContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("h_separation", 10 if narrow else 16)
+	row.add_theme_constant_override("v_separation", 10 if narrow else 14)
 	for i in run.reward_options.size():
 		row.add_child(_foil_card(run.reward_options[i], false, -1, false, func() -> void:
 			audio.play_ui_click()
@@ -1282,7 +1496,7 @@ func _show_pick(title: String, subtitle: String, show_cashout: bool) -> void:
 	overlay_box.add_child(row)
 
 	if show_cashout:
-		var skip := _button("Skip Spoils & Pocket +%dg  →  Visit Shop" % RunController.SKIP_REWARD_GOLD, GOLD, 15)
+		var skip := _button("Skip Spoils & Pocket +%dg  →  Visit Shop" % RunController.SKIP_REWARD_GOLD, GOLD, 14 if narrow else 15)
 		skip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		skip.pressed.connect(func() -> void:
 			audio.play_ui_click()
@@ -1294,14 +1508,15 @@ func _show_pick(title: String, subtitle: String, show_cashout: bool) -> void:
 
 func _show_shop() -> void:
 	_clear_overlay()
+	var narrow := _is_narrow()
 	var head := HBoxContainer.new()
 	head.alignment = BoxContainer.ALIGNMENT_CENTER
-	head.add_theme_constant_override("separation", 12)
-	var icon := _sprite_rect("icon_gold.png", 30)
+	head.add_theme_constant_override("separation", 10)
+	var icon := _sprite_rect("icon_gold.png", 24 if narrow else 30)
 	if icon != null:
 		head.add_child(icon)
 	var title_txt := "THE PEDDLER'S BLACK MARKET" if not run.shop_legendary.is_empty() else "THE PEDDLER'S CAMP"
-	head.add_child(_label(title_txt, 28, ACCENT.lightened(0.25) if not run.shop_legendary.is_empty() else GOLD, true))
+	head.add_child(_label(title_txt, 20 if narrow else 28, ACCENT.lightened(0.25) if not run.shop_legendary.is_empty() else GOLD, true))
 	overlay_box.add_child(head)
 
 	var disc := "35% OFF!" if run.is_upgraded("merchant_ledger") else "25% OFF!"
@@ -1310,12 +1525,15 @@ func _show_shop() -> void:
 	]
 	if run.has_relic("merchant_ledger"):
 		info_line += "   •   Ledger: " + disc
-	overlay_box.add_child(_label(info_line, 14, Color("ffe399"), true))
+	var info_lbl := _label(info_line, 13 if narrow else 14, Color("ffe399"), true)
+	info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	overlay_box.add_child(info_lbl)
 
 	# Main Wares Shelf: 2 Relics + 2 Supplies + C3 Black Market Legendary Pedestal (Floors 5-8)!
-	var shelf := HBoxContainer.new()
-	shelf.alignment = BoxContainer.ALIGNMENT_CENTER
-	shelf.add_theme_constant_override("separation", 10)
+	var shelf := HFlowContainer.new()
+	shelf.alignment = FlowContainer.ALIGNMENT_CENTER
+	shelf.add_theme_constant_override("h_separation", 8 if narrow else 10)
+	shelf.add_theme_constant_override("v_separation", 8 if narrow else 10)
 	for i in run.shop_relics.size():
 		var item: Dictionary = run.shop_relics[i]
 		shelf.add_child(_foil_card(item["id"], false, int(item["cost"]), bool(item["sold"]), func() -> void:
@@ -1342,7 +1560,9 @@ func _show_shop() -> void:
 		var av := VBoxContainer.new()
 		av.add_theme_constant_override("separation", 6)
 		anvil_panel.add_child(av)
-		av.add_child(_label("⚒ MERCHANT'S ANVIL — Forge Owned Relics to Masterwork +1 (hover for +1 bonus)", 13, GOLD, true))
+		var albl := _label("⚒ MERCHANT'S ANVIL — Forge Owned Relics to Masterwork +1", 12 if narrow else 13, GOLD, true)
+		albl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		av.add_child(albl)
 		var a_scroll := ScrollContainer.new()
 		a_scroll.custom_minimum_size = Vector2(0, 44)
 		a_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1376,39 +1596,45 @@ func _show_shop() -> void:
 			var ftxt := "⚒ %s +1  (%dg)" % [Relics.DEFS[rid]["name"], cost]
 			brow.add_child(_label(ftxt, 13, GOLD if can_pay else MUTED))
 			btn.add_child(brow)
-			btn.custom_minimum_size = Vector2(maxf(168.0, ftxt.length() * 7.8 + 38.0), 34.0)
+			btn.custom_minimum_size = Vector2(maxf(168.0, ftxt.length() * 7.8 + 38.0), 36.0)
 			brow.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 			a_row.add_child(btn)
 		overlay_box.add_child(anvil_panel)
 
-	var actions := HBoxContainer.new()
-	actions.alignment = BoxContainer.ALIGNMENT_CENTER
-	actions.add_theme_constant_override("separation", 16)
+	var actions := HFlowContainer.new()
+	actions.alignment = FlowContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("h_separation", 12)
+	actions.add_theme_constant_override("v_separation", 8)
 	var rcost := run.reroll_cost()
 	var reroll_txt := "Reroll Wares (FREE!)" if rcost == 0 else "Reroll Wares (%dg)" % rcost
-	var reroll := _button(reroll_txt, CYAN, 15)
+	var reroll := _button(reroll_txt, CYAN, 14 if narrow else 15)
 	reroll.disabled = run.gold < rcost
-	reroll.custom_minimum_size = Vector2(205, 40)
+	reroll.custom_minimum_size = Vector2(180 if narrow else 205, 40)
 	reroll.pressed.connect(func() -> void: run.reroll_shop())
 	actions.add_child(reroll)
 
 	var next_idx := run.floor_index + 1
 	var next_name: String = RunController.FLOOR_NAMES[clampi(next_idx, 0, RunController.FLOOR_NAMES.size() - 1)]
-	var descend := _button("Descend to Floor %d: %s  →" % [next_idx + 1, next_name], EMERALD, 16)
-	descend.custom_minimum_size = Vector2(315, 40)
+	var descend := _button("Descend to Floor %d: %s  →" % [next_idx + 1, next_name], EMERALD, 14 if narrow else 16)
+	descend.custom_minimum_size = Vector2(260 if narrow else 315, 40)
 	descend.pressed.connect(func() -> void:
 		audio.play_ui_click()
 		run.leave_shop()
 	)
 	actions.add_child(descend)
 	overlay_box.add_child(actions)
-	overlay_box.add_child(_label("Tip: Click any owned relic in the bottom bar to sell for 50% gold!", 12, MUTED, true))
+	var tip_l := _label("Tip: Tap any owned relic in the bottom bar to sell for 50% gold!", 12, MUTED, true)
+	tip_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	overlay_box.add_child(tip_l)
 
 
 func _show_end(victory: bool) -> void:
 	_clear_overlay()
+	var narrow := _is_narrow()
 	var title := "THE HOLLOW SANCTUM IS CLEARED!" if victory else "FALLEN ON FLOOR %d (%s)" % [run.floor_index + 1, run.floor_name()]
-	overlay_box.add_child(_label(title, 34, EMERALD if victory else RUBY, true))
+	var tl := _label(title, 24 if narrow else 34, EMERALD if victory else RUBY, true)
+	tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	overlay_box.add_child(tl)
 	var s := run.stats
 	var names := PackedStringArray()
 	for id in run.relics:
@@ -1421,9 +1647,11 @@ func _show_end(victory: bool) -> void:
 		"Run Seed: %d" % run.run_seed,
 	]
 	for line: String in lines:
-		overlay_box.add_child(_label(line, 15, TEXT, true))
-	var again := _button("Delve Again", GOLD, 21)
-	again.custom_minimum_size = Vector2(240, 50)
+		var ll := _label(line, 13 if narrow else 15, TEXT, true)
+		ll.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		overlay_box.add_child(ll)
+	var again := _button("Delve Again", GOLD, 19 if narrow else 21)
+	again.custom_minimum_size = Vector2(220 if narrow else 240, 48 if narrow else 50)
 	again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	again.pressed.connect(func() -> void:
 		audio.play_ui_click()
@@ -1438,8 +1666,9 @@ func _foil_card(id: String, is_supply: bool, price: int, sold: bool, on_press: C
 	var is_leg := (not is_supply) and Relics.is_legendary(id)
 	var col := Relics.color_of(id)
 	var affordable := price < 0 or run.gold >= price
-	var card_w := 184.0 if price >= 0 else 238.0
-	var card_h := 222.0 if price >= 0 else 224.0
+	var narrow := _is_narrow()
+	var card_w := (164.0 if narrow else 184.0) if price >= 0 else (172.0 if narrow else 238.0)
+	var card_h := (208.0 if narrow else 222.0) if price >= 0 else (210.0 if narrow else 224.0)
 
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(card_w, card_h)
@@ -1484,26 +1713,28 @@ func _foil_card(id: String, is_supply: bool, price: int, sold: bool, on_press: C
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 10)
+		margin.add_theme_constant_override("margin_" + side, 8 if narrow else 10)
 	b.add_child(margin)
 
 	var box := VBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_theme_constant_override("separation", 5)
+	box.add_theme_constant_override("separation", 4 if narrow else 5)
 	margin.add_child(box)
 
 	var tag_txt := "★ LEGENDARY" if is_leg else ("SUPPLY" if is_supply else ("ACTIVE RELIC" if Relics.is_active(id) else ("INSTANT" if Relics.is_consumable(id) else String(def.get("rarity", "RELIC")).to_upper())))
 	box.add_child(_label(tag_txt, 11, GOLD if is_leg else MUTED, true))
 
 	var sprite_name := ("supply_" if is_supply else "relic_") + id + ".png"
-	var icon := _sprite_rect(sprite_name, 46)
+	var icon := _sprite_rect(sprite_name, 40 if narrow else 46)
 	if icon != null:
 		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		if sold:
 			icon.modulate = Color(0.45, 0.45, 0.5, 0.55)
 		box.add_child(icon)
 
-	box.add_child(_label(String(def["name"]), 15, MUTED if sold else (GOLD if is_leg else col), true))
+	var nl := _label(String(def["name"]), 13 if narrow else 15, MUTED if sold else (GOLD if is_leg else col), true)
+	nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(nl)
 	var desc := _label(String(def["desc"]), 11, MUTED if sold else TEXT, true)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1540,23 +1771,23 @@ func _build_ui() -> void:
 		swirl_rect.material = mat
 	add_child(swirl_rect)
 
-	var margin := MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.clip_contents = true
+	root_margin = MarginContainer.new()
+	root_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root_margin.clip_contents = true
 	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 12)
-	add_child(margin)
+		root_margin.add_theme_constant_override("margin_" + side, 12)
+	add_child(root_margin)
 
 	var root := VBoxContainer.new()
 	root.clip_contents = true
 	root.add_theme_constant_override("separation", 6)
-	margin.add_child(root)
+	root_margin.add_child(root)
 
 	# Top HUD bar using HFlowContainer so buttons NEVER clip off-screen or shift the board!
 	var top := HFlowContainer.new()
 	top.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_theme_constant_override("h_separation", 8)
-	top.add_theme_constant_override("v_separation", 6)
+	top.add_theme_constant_override("h_separation", 6)
+	top.add_theme_constant_override("v_separation", 5)
 	root.add_child(top)
 
 	var hp_pill := PanelContainer.new()
@@ -1600,13 +1831,14 @@ func _build_ui() -> void:
 	gold_pill.add_child(gbox)
 	top.add_child(gold_pill)
 
-	ability_box = HBoxContainer.new()
-	ability_box.add_theme_constant_override("separation", 6)
+	ability_box = HFlowContainer.new()
+	ability_box.add_theme_constant_override("h_separation", 6)
+	ability_box.add_theme_constant_override("v_separation", 4)
 	top.add_child(ability_box)
 
 	flag_button = _button("Flag [F]", RUBY, 13)
 	flag_button.toggle_mode = true
-	flag_button.pressed.connect(func() -> void: audio.play_ui_click())
+	flag_button.toggled.connect(func(pressed: bool) -> void: _set_flag_mode(pressed, true))
 	top.add_child(flag_button)
 
 	journal_button = _button("Journal (0) [J]", GOLD, 13)
@@ -1637,17 +1869,73 @@ func _build_ui() -> void:
 	crt_button.pressed.connect(_toggle_crt)
 	top.add_child(crt_button)
 
-	# Center board (ALWAYS centered inside full width!)
+	# Center board (ALWAYS centered inside full width, clips zoomed board cleanly!)
 	board_view = BoardView.new()
 	board_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	board_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	board_view.clip_contents = true
 	root.add_child(board_view)
 
+	# Compact Mobile & Desktop Zoom + Flag Mode Toolbar right below the board!
+	zoom_bar_panel = PanelContainer.new()
+	zoom_bar_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	zoom_bar_panel.add_theme_stylebox_override("panel", _box(PILL_BG, ACCENT.darkened(0.45), 1, 9, 8, 4))
+	root.add_child(zoom_bar_panel)
+
+	var zflow := HFlowContainer.new()
+	zflow.alignment = FlowContainer.ALIGNMENT_CENTER
+	zflow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	zflow.add_theme_constant_override("h_separation", 8)
+	zflow.add_theme_constant_override("v_separation", 4)
+	zoom_bar_panel.add_child(zflow)
+
+	var zcontrols := HBoxContainer.new()
+	zcontrols.alignment = BoxContainer.ALIGNMENT_CENTER
+	zcontrols.add_theme_constant_override("separation", 6)
+	zflow.add_child(zcontrols)
+
+	mobile_flag_button = _button("⛏ Dig", ACCENT, 14)
+	mobile_flag_button.toggle_mode = true
+	mobile_flag_button.custom_minimum_size = Vector2(118, 36)
+	mobile_flag_button.toggled.connect(func(pressed: bool) -> void: _set_flag_mode(pressed, true))
+	zcontrols.add_child(mobile_flag_button)
+
+	zoom_out_button = _button("−", CYAN, 18)
+	zoom_out_button.custom_minimum_size = Vector2(38, 36)
+	zoom_out_button.tooltip_text = "Zoom out (−)"
+	zoom_out_button.pressed.connect(func() -> void:
+		audio.play_ui_click()
+		board_view.zoom_out()
+	)
+	zcontrols.add_child(zoom_out_button)
+
+	zoom_reset_button = _button("100%", GOLD, 13)
+	zoom_reset_button.custom_minimum_size = Vector2(64, 36)
+	zoom_reset_button.tooltip_text = "Reset zoom & pan to 100% (0)"
+	zoom_reset_button.pressed.connect(func() -> void:
+		audio.play_ui_click()
+		board_view.reset_view()
+	)
+	zcontrols.add_child(zoom_reset_button)
+
+	zoom_in_button = _button("+", CYAN, 18)
+	zoom_in_button.custom_minimum_size = Vector2(38, 36)
+	zoom_in_button.tooltip_text = "Zoom in (+)"
+	zoom_in_button.pressed.connect(func() -> void:
+		audio.play_ui_click()
+		board_view.zoom_in()
+	)
+	zcontrols.add_child(zoom_in_button)
+
+	zoom_hint_label = _label("Pinch or +/− to zoom • Hold tile or 🚩 to flag", 12, MUTED, true)
+	zoom_hint_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	zoom_hint_label.tooltip_text = "Pinch with 2 fingers or tap +/− to zoom, drag to pan when zoomed, hold any tile or toggle 🚩 Flag mode to flag."
+	zflow.add_child(zoom_hint_label)
+
 	# Dedicated slim Status & Hover Inspector strip (clipped cleanly, NEVER widens root!)
 	var status_pill := PanelContainer.new()
 	status_pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	status_pill.add_theme_stylebox_override("panel", _box(PILL_BG, ACCENT.darkened(0.55), 1, 7, 12, 4))
+	status_pill.add_theme_stylebox_override("panel", _box(PILL_BG, ACCENT.darkened(0.55), 1, 7, 10, 4))
 	message_label = _label("", 13, TEXT, true)
 	message_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	message_label.clip_text = true
@@ -1668,7 +1956,7 @@ func _build_ui() -> void:
 
 	var relic_scroll := ScrollContainer.new()
 	relic_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	relic_scroll.custom_minimum_size = Vector2(0, 32)
+	relic_scroll.custom_minimum_size = Vector2(0, 34)
 	relic_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	relic_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	bottom.add_child(relic_scroll)
@@ -1730,12 +2018,17 @@ func _build_ui() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_PASS
 	overlay.add_child(center)
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _box(PANEL_BG, GOLD.darkened(0.25), 3, 16, 26, 20))
-	center.add_child(panel)
+	overlay_panel = PanelContainer.new()
+	overlay_panel.add_theme_stylebox_override("panel", _box(PANEL_BG, GOLD.darkened(0.25), 3, 16, 26, 20))
+	center.add_child(overlay_panel)
+	overlay_scroll = ScrollContainer.new()
+	overlay_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	overlay_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	overlay_panel.add_child(overlay_scroll)
 	overlay_box = VBoxContainer.new()
+	overlay_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	overlay_box.add_theme_constant_override("separation", 10)
-	panel.add_child(overlay_box)
+	overlay_scroll.add_child(overlay_box)
 
 	# Unified Illustrated Codex Overlay (Field Journal [J] + Monster Almanac [B])
 	codex_overlay = Control.new()
@@ -1749,17 +2042,19 @@ func _build_ui() -> void:
 	var jcenter := CenterContainer.new()
 	jcenter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	codex_overlay.add_child(jcenter)
-	var jpanel := PanelContainer.new()
-	jpanel.custom_minimum_size = Vector2(840, 580)
-	jpanel.add_theme_stylebox_override("panel", _box(PANEL_BG, GOLD.darkened(0.2), 3, 16, 22, 18))
-	jcenter.add_child(jpanel)
+	codex_panel = PanelContainer.new()
+	codex_panel.custom_minimum_size = Vector2(840, 580)
+	codex_panel.add_theme_stylebox_override("panel", _box(PANEL_BG, GOLD.darkened(0.2), 3, 16, 22, 18))
+	jcenter.add_child(codex_panel)
 	var jroot := VBoxContainer.new()
 	jroot.add_theme_constant_override("separation", 10)
-	jpanel.add_child(jroot)
+	codex_panel.add_child(jroot)
 
-	var jhead := HBoxContainer.new()
-	jhead.add_theme_constant_override("separation", 10)
-	codex_tab_journal = _button("Field Journal [J]", GOLD, 16)
+	var jhead := HFlowContainer.new()
+	jhead.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	jhead.add_theme_constant_override("h_separation", 8)
+	jhead.add_theme_constant_override("v_separation", 6)
+	codex_tab_journal = _button("Field Journal [J]", GOLD, 15)
 	codex_tab_journal.toggle_mode = true
 	codex_tab_journal.pressed.connect(func() -> void:
 		audio.play_ui_click()
@@ -1769,7 +2064,7 @@ func _build_ui() -> void:
 	)
 	jhead.add_child(codex_tab_journal)
 
-	codex_tab_bestiary = _button("Monster Almanac [B]", EMERALD, 16)
+	codex_tab_bestiary = _button("Monster Almanac [B]", EMERALD, 15)
 	codex_tab_bestiary.toggle_mode = true
 	codex_tab_bestiary.pressed.connect(func() -> void:
 		audio.play_ui_click()
@@ -1779,7 +2074,7 @@ func _build_ui() -> void:
 	)
 	jhead.add_child(codex_tab_bestiary)
 
-	codex_tab_items = _button("Item Vault [I]", CYAN, 16)
+	codex_tab_items = _button("Item Vault [I]", CYAN, 15)
 	codex_tab_items.toggle_mode = true
 	codex_tab_items.pressed.connect(func() -> void:
 		audio.play_ui_click()
@@ -1789,16 +2084,15 @@ func _build_ui() -> void:
 	)
 	jhead.add_child(codex_tab_items)
 
-	var jsp := Control.new()
-	jsp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	jhead.add_child(jsp)
 	var jclose := _button("Close [Esc]", RUBY, 14)
 	jclose.pressed.connect(_close_codex)
 	jhead.add_child(jclose)
 	jroot.add_child(jhead)
 
-	codex_sub_bar = HBoxContainer.new()
-	codex_sub_bar.add_theme_constant_override("separation", 10)
+	codex_sub_bar = HFlowContainer.new()
+	codex_sub_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	codex_sub_bar.add_theme_constant_override("h_separation", 8)
+	codex_sub_bar.add_theme_constant_override("v_separation", 6)
 	jroot.add_child(codex_sub_bar)
 
 	var jscroll := ScrollContainer.new()
@@ -1869,6 +2163,7 @@ func _button(text: String, accent: Color, font_size: int = 15) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0, 34)
 	b.add_theme_font_size_override("font_size", font_size)
 	b.add_theme_color_override("font_color", TEXT)
 	b.add_theme_color_override("font_pressed_color", Color.WHITE)

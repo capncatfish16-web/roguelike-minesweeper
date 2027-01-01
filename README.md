@@ -8,24 +8,29 @@ A medieval dungeon roguelike take on Minesweeper, built with **Godot 4.8** (GDSc
 
 - **Play in Browser (GitHub Pages):** https://capncatfish16-web.github.io/roguelike-minesweeper/
 - **Studio Boards (Live Online & Local in `docs/`):**
-  - **Design & Proposal Board:** [`docs/design_board.html`](docs/design_board.html) (or `/boards/design_board.html` online) — Storyboard, Mechanics Lab, Boss Fight (`N1`) & UI Readability Proposals
-  - **Art Direction Board:** [`docs/art_board.html`](docs/art_board.html) (or `/boards/art_board.html` online) — 100 assets: Anime Keyframes, Concept Art, Enemy/Relic Spritesheets, 16 Journal Arts & 8 Biome Palettes
-  - **Sound Design Board:** [`docs/sound_board.html`](docs/sound_board.html) (or `/boards/sound_board.html` online) — Interactive click-to-play studio for all **11 BGM loops + 44 SFX** with per-track ratings & comments
+  - **Design & Proposal Board:** [`docs/design_board.html`](docs/design_board.html) (or `https://capncatfish16-web.github.io/roguelike-minesweeper/boards/design_board.html` online) — Storyboard, Mechanics Lab, Boss Fight (`N1`) & UI Readability Proposals
+  - **Art Direction Board:** [`docs/art_board.html`](docs/art_board.html) (or `https://capncatfish16-web.github.io/roguelike-minesweeper/boards/art_board.html` online) — 100 assets: Anime Keyframes, Concept Art, Enemy/Relic Spritesheets, 16 Journal Arts & 8 Biome Palettes
+  - **Sound Design Board:** [`docs/sound_board.html`](docs/sound_board.html) (or `https://capncatfish16-web.github.io/roguelike-minesweeper/boards/sound_board.html` online) — Web Audio API interactive studio for all **11 BGM loops + 44 SFX** with live mix testing, ratings & comments
 - **Desktop Builds (Windows `.exe` & Linux):** Automatically built via GitHub Actions (`.github/workflows/deploy-web-and-releases.yml`) on every push to `main` (downloadable from the **Actions** tab or **Releases** on `v*` tags).
 
-## How to Play
+## How to Play (Desktop & Mobile Browser)
 
 | Input | Action |
 |---|---|
-| Left-click | Reveal a tile, attack an enemy, open a vault (costs a key), chord a number, or re-read a trace |
-| Right-click | Flag / unflag (draws from your finite Flag Quiver!) |
-| `F` | Toggle flag mode (left-click places flags) |
+| Left-click / Tap | Reveal a tile, attack an enemy, open a vault (costs a key), chord a number, or re-read a trace |
+| Right-click / Hold tile (`0.42s`) | Flag / unflag (draws from your finite Flag Quiver!) |
+| **2-Finger Pinch** / Mouse Wheel / `+` `−` | **Zoom the board in & out (`100%` – `300%`)** anchored on your pinch midpoint |
+| **1-Finger Drag (when zoomed)** | **Pan across the zoomed dungeon board** without accidentally revealing tiles |
+| `⛏ Dig` / `🚩 Flag` toolbar button (or `F`) | One-tap Flag Mode toggle for mobile & desktop |
+| `100%` button (or `0`) | Reset board zoom & pan to centered `1×` |
 | `J` | Open **Illustrated Field Journal** (`This Run` & `Archive`, crossfades to calm harp music) |
 | `B` | Open **Monster Almanac / Bestiary** (14 discovered enemies & hazards with lore, tactics & fun facts) |
 | `I` | Open **Item Vault Codex** (all 25 Relics & 6 Supplies with Masterwork `+1` previews & lore!) |
 | `M` | Toggle background music |
 | `C` | Toggle CRT scanline overlay |
 | `Esc` / right-click | Cancel an aimed ability, close Codex, or skip intro cutscene |
+
+> **Mobile Optimized:** Responsive portrait & landscape HUD wrapping, comfortable touch targets, browser pinch-hijack lock (`touch-action: none` + Safari gesture lock), long-press radial flag progress ring, and crisp clipped zoom up to `300%`.
 
 ### Core Systems & Enemies
 - **Crash-Proof Auto-Save & Manual Save (`Save` HUD button):** Atomically saves your exact board, timers, flags, relics, Masterwork `+1` upgrades, and Shop stock after every turn (`user://delvesweeper_save.json`). Re-open anytime and click **▶ Continue Run** right on the Title Screen!

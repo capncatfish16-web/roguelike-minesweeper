@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
-"""Builds Delvesweeper's two interactive studio review boards:
-1. Art Direction Board (`docs/art_board.html` + `<Artifact Dir>/art_board.html`)
-2. Sound Design Board  (`docs/sound_board.html` + `<Artifact Dir>/sound_board.html`)
+"""Builds all 3 Delvesweeper interactive studio review boards:
+1. Design Board       (`docs/design_board.html` -> `<Artifact Dir>/delvesweeper_design_board.html`)
+2. Art Direction Board (`docs/art_board.html`    -> `<Artifact Dir>/art_board.html`)
+3. Sound Design Board  (`docs/sound_board.html`  -> `<Artifact Dir>/sound_board.html`)
 
 Re-run this script anytime new sprites, concept art, anime keyframes, journal
-illustrations, BGM tracks, or SFX files are added to refresh both boards cleanly.
-Zero duplicate assets are committed inside the git repo: `docs/*.html` reference
-`../assets/...` and `./concept_art/...`, while artifact copies use
-`./board_assets/...` copied beside the standalone artifact HTML files.
+illustrations, BGM tracks, or SFX files are added to refresh all boards cleanly.
+- `docs/*.html` (GitHub Pages) use clean relative `../assets/...` and `./concept_art/...` paths.
+- `<Artifact Dir>/*.html` (Antigravity sandboxed Preview) are 100% self-contained with
+  all images (lossless PNG pixel art + 720px Q75 JPEG concept art) and all 55 audio tracks
+  (universal MP3 via PyAV/ffmpeg) embedded inline as base64 data URIs.
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
 import html
+import io
 import json
 import os
 import re
@@ -28,6 +32,11 @@ try:
     from PIL import Image
 except ImportError:
     Image = None
+
+try:
+    import av
+except ImportError:
+    av = None
 
 DEFAULT_ARTIFACT_DIR = Path(
     "/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/0504b3ec-9976-4ae4-8ede-db009fec6bec"
@@ -618,6 +627,16 @@ def get_audio_duration(path: Path) -> float:
                 return w.getnframes() / float(w.getframerate())
         except Exception:
             return 0.0
+    if av is not None:
+        try:
+            with av.open(str(path)) as container:
+                if container.duration is not None and container.duration > 0:
+                    return float(container.duration) / float(av.time_base)
+                stream = container.streams.audio[0]
+                if stream.duration and stream.time_base:
+                    return float(stream.duration * stream.time_base)
+        except Exception:
+            pass
     if suffix == ".ogg":
         try:
             res = subprocess.run(
@@ -633,6 +652,128 @@ def get_audio_duration(path: Path) -> float:
         except Exception:
             pass
     return 0.0
+
+
+# In-memory cache per script run so repeated assets (e.g. storyboard beats) encode once
+_DATA_URI_CACHE: dict[tuple[str, str], str] = {}
+
+
+def encode_png_data_uri(path: Path) -> str:
+    """Lossless exact PNG base64 data URI (ideal for crisp pixel-art sprites & journal art)."""
+    key = ("png", str(path.resolve()))
+    if key in _DATA_URI_CACHE:
+        return _DATA_URI_CACHE[key]
+    raw = path.read_bytes()
+    uri = "data:image/png;base64," + base64.b64encode(raw).decode("ascii")
+    _DATA_URI_CACHE[key] = uri
+    return uri
+
+
+def encode_jpeg_data_uri(path: Path, max_width: int = 720, quality: int = 75) -> str:
+    """Resized max-width JPEG base64 data URI via Pillow for compact self-contained concept art."""
+    key = (f"jpg:{max_width}:{quality}", str(path.resolve()))
+    if key in _DATA_URI_CACHE:
+        return _DATA_URI_CACHE[key]
+    if Image is not None:
+        with Image.open(path) as im:
+            rgb = im.convert("RGB")
+            if rgb.width > max_width:
+                new_h = max(1, round(rgb.height * (max_width / rgb.width)))
+                rgb = rgb.resize((max_width, new_h), Image.Resampling.LANCZOS)
+            buf = io.BytesIO()
+            rgb.save(buf, format="JPEG", quality=quality, optimize=True)
+            raw = buf.getvalue()
+    else:
+        raw = path.read_bytes()
+    uri = "data:image/jpeg;base64," + base64.b64encode(raw).decode("ascii")
+    _DATA_URI_CACHE[key] = uri
+    return uri
+
+
+def encode_audio_mp3_data_uri(path: Path, kind: str) -> str:
+    """Transcodes audio in memory to universal MP3 (audio/mpeg) for self-contained artifact playback.
+
+    NEVER modifies source files in assets/audio/.
+    - BGM: 64 kbps stereo 44.1 kHz MP3
+    - SFX: 96 kbps original channel layout 44.1 kHz MP3
+    """
+    key = (f"mp3:{kind}", str(path.resolve()))
+    if key in _DATA_URI_CACHE:
+        return _DATA_URI_CACHE[key]
+
+    bitrate = 64000 if kind == "bgm" else 96000
+    rate = 44100
+
+    if av is not None:
+        out_buf = io.BytesIO()
+        with av.open(str(path)) as inp:
+            in_stream = inp.streams.audio[0]
+            layout = "stereo" if kind == "bgm" else (in_stream.layout.name if in_stream.layout else "mono")
+            if layout not in ("mono", "stereo"):
+                layout = "stereo" if in_stream.channels >= 2 else "mono"
+            resampler = av.AudioResampler(format="fltp", layout=layout, rate=rate)
+            with av.open(out_buf, mode="w", format="mp3") as out:
+                out_stream = out.add_stream("libmp3lame", rate=rate)
+                out_stream.layout = layout
+                out_stream.bit_rate = bitrate
+                for frame in inp.decode(in_stream):
+                    for rf in resampler.resample(frame):
+                        for pkt in out_stream.encode(rf):
+                            out.mux(pkt)
+                for rf in resampler.resample(None):
+                    for pkt in out_stream.encode(rf):
+                        out.mux(pkt)
+                for pkt in out_stream.encode(None):
+                    out.mux(pkt)
+        raw = out_buf.getvalue()
+        uri = "data:audio/mpeg;base64," + base64.b64encode(raw).decode("ascii")
+        _DATA_URI_CACHE[key] = uri
+        return uri
+
+    # Fallback: ffmpeg CLI if present
+    if shutil.which("ffmpeg"):
+        channels = "2" if kind == "bgm" else "1"
+        br = "64k" if kind == "bgm" else "96k"
+        res = subprocess.run(
+            ["ffmpeg", "-v", "error", "-i", str(path), "-vn", "-ar", str(rate), "-ac", channels, "-b:a", br, "-f", "mp3", "pipe:1"],
+            capture_output=True,
+            check=True,
+        )
+        uri = "data:audio/mpeg;base64," + base64.b64encode(res.stdout).decode("ascii")
+        _DATA_URI_CACHE[key] = uri
+        return uri
+
+    # Last-resort raw embed
+    mime = "audio/wav" if path.suffix.lower() == ".wav" else "audio/ogg"
+    uri = f"data:{mime};base64," + base64.b64encode(path.read_bytes()).decode("ascii")
+    _DATA_URI_CACHE[key] = uri
+    return uri
+
+
+def build_design_board_artifact(repo_dir: Path, artifact_dir: Path) -> Path:
+    """Builds <Artifact Dir>/delvesweeper_design_board.html from docs/design_board.html
+    by inlining every ./concept_art/<file> reference as a compressed 720px Q75 JPEG data URI."""
+    src_html_path = repo_dir / "docs" / "design_board.html"
+    if not src_html_path.exists():
+        raise FileNotFoundError(f"Missing {src_html_path}")
+    html_text = src_html_path.read_text(encoding="utf-8")
+    concept_dir = repo_dir / "docs" / "concept_art"
+
+    inlined_files: set[str] = set()
+
+    def repl(match: re.Match[str]) -> str:
+        rel_name = match.group(1)
+        img_path = concept_dir / rel_name
+        if not img_path.exists():
+            raise FileNotFoundError(f"design_board.html references missing image: {img_path}")
+        inlined_files.add(rel_name)
+        return encode_jpeg_data_uri(img_path, max_width=720, quality=75)
+
+    out_html = re.sub(r"\./concept_art/([A-Za-z0-9_.\-]+)", repl, html_text)
+    out_path = artifact_dir / "delvesweeper_design_board.html"
+    out_path.write_text(out_html, encoding="utf-8")
+    print(f"  {out_path} : inlined {len(inlined_files)} unique concept images ({len(out_html)/1024:.1f} KB)")
+    return out_path
 
 
 def fmt_duration(sec: float) -> str:
@@ -814,18 +955,32 @@ def collect_art_data(
     artifact_dir: Path | None,
     mode: str,
 ) -> dict[str, Any]:
-    """Collects all art assets and builds src paths for `repo` or `artifact` mode."""
+    """Collects all art assets and builds src paths (relative for `repo`, inline data URIs for `artifact`)."""
     relic_defs, supply_defs = parse_relics_gd(repo_dir)
     factions, lore_by_art = parse_lore_gd(repo_dir)
 
-    if mode == "artifact":
-        sprite_prefix = "./board_assets/sprites/"
-        journal_prefix = "./board_assets/journal/"
-        concept_prefix = "./board_assets/concept_art/"
-    else:
-        sprite_prefix = "../assets/sprites/"
-        journal_prefix = "../assets/journal/"
-        concept_prefix = "./concept_art/"
+    inline = (mode == "artifact")
+    sprite_prefix = "../assets/sprites/"
+    journal_prefix = "../assets/journal/"
+    concept_prefix = "./concept_art/"
+
+    def concept_src(p: Path) -> str:
+        if inline:
+            return encode_jpeg_data_uri(p, max_width=720, quality=75)
+        assert p.exists(), f"Missing concept art: {p}"
+        return concept_prefix + p.name
+
+    def sprite_src(p: Path) -> str:
+        if inline:
+            return encode_png_data_uri(p)
+        assert p.exists(), f"Missing sprite: {p}"
+        return sprite_prefix + p.name
+
+    def journal_src(p: Path) -> str:
+        if inline:
+            return encode_png_data_uri(p)
+        assert p.exists(), f"Missing journal art: {p}"
+        return journal_prefix + p.name
 
     # 1a. Concept Art (docs/concept_art/)
     concept_dir = repo_dir / "docs" / "concept_art"
@@ -842,7 +997,7 @@ def collect_art_data(
         concepts.append({
             "id": f"concept:{f.name}",
             "filename": f.name,
-            "src": concept_prefix + f.name,
+            "src": concept_src(f),
             "title": meta.get("title", pretty_name(f.name)),
             "tag": meta.get("tag", "CONCEPT ART"),
             "accent": meta.get("accent", "#a675f5"),
@@ -881,7 +1036,7 @@ def collect_art_data(
             anime_frames.append({
                 "id": f"anime:{slot['id']}",
                 "filename": chosen.name,
-                "src": concept_prefix + chosen.name,
+                "src": concept_src(chosen),
                 "title": slot["title"],
                 "tag": slot["act"],
                 "accent": slot["accent"],
@@ -889,7 +1044,6 @@ def collect_art_data(
                 "size": get_image_size(chosen),
                 "kb": round(chosen.stat().st_size / 1024),
                 "exists": True,
-                "source_path": str(chosen),
             })
         else:
             # Clean auto-hook placeholder when not yet present
@@ -904,7 +1058,6 @@ def collect_art_data(
                 "size": "Hook Ready",
                 "kb": 0,
                 "exists": False,
-                "source_path": "",
             })
 
     # Any extra anime_* files beyond the known 6 slots
@@ -913,7 +1066,7 @@ def collect_art_data(
             anime_frames.append({
                 "id": f"anime:{p.stem}",
                 "filename": name,
-                "src": concept_prefix + name,
+                "src": concept_src(p),
                 "title": pretty_name(name),
                 "tag": "ANIME KEYFRAME",
                 "accent": "#a675f5",
@@ -921,7 +1074,6 @@ def collect_art_data(
                 "size": get_image_size(p),
                 "kb": round(p.stat().st_size / 1024),
                 "exists": True,
-                "source_path": str(p),
             })
 
     # 2. Sprites (assets/sprites/*.png)
@@ -941,7 +1093,7 @@ def collect_art_data(
     for f in all_sprites:
         name = f.name
         size = get_image_size(f)
-        src = sprite_prefix + name
+        src = sprite_src(f)
         if name.startswith("slime_"):
             m = SLIME_SPRITE_META.get(name, {})
             slimes.append({
@@ -1037,7 +1189,7 @@ def collect_art_data(
         journal_items.append({
             "id": f"journal:{f.name}",
             "filename": f.name,
-            "src": journal_prefix + f.name,
+            "src": journal_src(f),
             "title": primary.get("title", pretty_name(f.name, "art_")),
             "author": primary.get("author", "Field Journal Sketch"),
             "teaser": primary.get("teaser", "Parchment-and-ink worldbuilding illustration."),
@@ -1077,9 +1229,19 @@ def collect_art_data(
 
 
 def collect_audio_data(repo_dir: Path, mode: str) -> dict[str, Any]:
-    """Auto-scans all OGG BGM and WAV SFX files in assets/audio/."""
+    """Auto-scans all OGG BGM and WAV SFX files in assets/audio/.
+    - `repo` mode: relative `../assets/audio/<name>` paths (verified on disk)
+    - `artifact` mode: inline universal MP3 (`data:audio/mpeg;base64,...`) via PyAV
+    """
     audio_dir = repo_dir / "assets" / "audio"
-    audio_prefix = "./board_assets/audio/" if mode == "artifact" else "../assets/audio/"
+    inline = (mode == "artifact")
+    audio_prefix = "../assets/audio/"
+
+    def audio_src(p: Path, kind: str) -> str:
+        if inline:
+            return encode_audio_mp3_data_uri(p, kind)
+        assert p.exists(), f"Missing audio asset: {p}"
+        return audio_prefix + p.name
 
     ogg_files = sorted(f for f in audio_dir.iterdir() if f.is_file() and f.suffix.lower() == ".ogg")
     wav_files = sorted(f for f in audio_dir.iterdir() if f.is_file() and f.suffix.lower() == ".wav")
@@ -1097,7 +1259,7 @@ def collect_audio_data(repo_dir: Path, mode: str) -> dict[str, Any]:
             "group": "bgm",
             "group_label": "BGM Soundtrack",
             "filename": f.name,
-            "src": audio_prefix + f.name,
+            "src": audio_src(f, "bgm"),
             "title": m.get("title", pretty_name(f.name, "bgm_")),
             "tag": m.get("tag", "OST • OGG LOOP"),
             "color": m.get("color", "#a675f5"),
@@ -1139,7 +1301,7 @@ def collect_audio_data(repo_dir: Path, mode: str) -> dict[str, Any]:
             "group": gid,
             "group_label": glabel,
             "filename": f.name,
-            "src": audio_prefix + f.name,
+            "src": audio_src(f, "sfx"),
             "title": title,
             "tag": glabel.upper(),
             "color": "#7fd6ff",
@@ -1198,6 +1360,7 @@ def render_art_board(data: dict[str, Any]) -> str:
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Delvesweeper — Studio Art Direction Board</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23191326'/><path d='M16 5l9 11-9 11-9-11z' fill='%23a675f5'/></svg>" />
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   {THEME_FALLBACK_SCRIPT}
   <style>
@@ -1235,6 +1398,14 @@ def render_art_board(data: dict[str, Any]) -> str:
         </button>
       </div>
     </header>
+    {("""
+    <!-- Studio Wall Cross-Links -->
+    <div class="flex flex-wrap items-center gap-2 text-xs">
+      <span class="text-[var(--muted-foreground)] font-semibold uppercase tracking-wider">Studio Boards:</span>
+      <a href="./design_board.html" class="px-3 py-1 rounded-full border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] transition">📐 Design Board →</a>
+      <span class="px-3 py-1 rounded-full border border-[var(--primary)] bg-[var(--card)] font-bold text-[var(--primary)]">🎨 Art Direction Board (Current)</span>
+      <a href="./sound_board.html" class="px-3 py-1 rounded-full border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] transition">🎵 Sound Design Board (55 Tracks) →</a>
+    </div>""" if data["mode"] == "repo" else "")}
 
     <!-- Copy Toast & Fallback Drawer -->
     <div id="art-copy-toast" class="hidden rounded-xl border border-[var(--success)] bg-[var(--card)] p-3.5 text-xs space-y-2" role="status" aria-live="polite">
@@ -1635,7 +1806,7 @@ def render_art_board(data: dict[str, Any]) -> str:
       card.className = 'art-card rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--background)] flex flex-col';
       const mediaHtml = item.exists
         ? `<button type="button" class="lb-trigger block w-full aspect-video overflow-hidden bg-black/40 cursor-zoom-in relative group">
-             <img src="${{esc(item.src)}}" alt="${{esc(item.title)}}" loading="lazy" class="w-full h-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+             <img src="${{esc(item.src)}}" alt="${{esc(item.title)}}" class="w-full h-full object-cover transition duration-300 group-hover:scale-[1.03]" />
              <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/75 text-white text-[11px] font-mono opacity-85">${{esc(item.size)}} • ${{item.kb}} KB</span>
            </button>`
         : `<div class="w-full aspect-video bg-[var(--card)]/70 border-b border-dashed border-[var(--border)] flex flex-col items-center justify-center p-5 text-center space-y-2">
@@ -1823,7 +1994,7 @@ def render_art_board(data: dict[str, Any]) -> str:
       card.className = 'art-card rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--background)] flex flex-col';
       card.innerHTML = `
         <button type="button" class="lb-trigger block w-full p-3 bg-[#1d1624] border-b border-[var(--border)] cursor-zoom-in group">
-          <img src="${{esc(item.src)}}" alt="${{esc(item.title)}}" loading="lazy" class="pixel-art w-full rounded border border-[#f5c542]/25 transition duration-200 group-hover:scale-[1.02]" style="aspect-ratio:160/104;object-fit:contain;" />
+          <img src="${{esc(item.src)}}" alt="${{esc(item.title)}}" class="pixel-art w-full rounded border border-[#f5c542]/25 transition duration-200 group-hover:scale-[1.02]" style="aspect-ratio:160/104;object-fit:contain;" />
         </button>
         <div class="p-4 flex flex-col flex-1 space-y-2">
           <div class="flex items-center justify-between gap-2 text-[10px]">
@@ -1981,14 +2152,11 @@ def render_art_board(data: dict[str, Any]) -> str:
 
     document.getElementById('copy-art-notes-btn').addEventListener('click', () => {{
       const summary = buildArtSummary();
+      showToast('Copy your formatted Art Notes from the box below:', summary);
       if (navigator.clipboard && navigator.clipboard.writeText) {{
         navigator.clipboard.writeText(summary).then(() => {{
           showToast('Copied Art Notes to clipboard — ready to paste into chat!', summary);
-        }}).catch(() => {{
-          showToast('Copy your formatted Art Notes from the box below:', summary);
-        }});
-      }} else {{
-        showToast('Copy your formatted Art Notes from the box below:', summary);
+        }}).catch(() => {{}});
       }}
     }});
 
@@ -2031,6 +2199,7 @@ def render_sound_board(data: dict[str, Any]) -> str:
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Delvesweeper — Studio Sound Design Board</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23191326'/><path d='M16 5l9 11-9 11-9-11z' fill='%23a675f5'/></svg>" />
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   {THEME_FALLBACK_SCRIPT}
   <style>
@@ -2044,12 +2213,12 @@ def render_sound_board(data: dict[str, Any]) -> str:
       <div class="space-y-1.5">
         <div class="flex flex-wrap items-center gap-2">
           <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--border)] text-[var(--muted-foreground)]">DELVESWEEPER • SOUND DESIGN STUDIO</span>
-          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--primary)] text-[var(--primary)]">{c["bgm"]} BGM OGG • {c["sfx"]} SFX WAV</span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--primary)] text-[var(--primary)]">{c["bgm"]} BGM • {c["sfx"]} SFX</span>
           <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--success)] text-[var(--success)]">{c["total"]} PLAYABLE TRACKS</span>
         </div>
         <h1 class="text-2xl font-bold tracking-tight">Delvesweeper — Interactive Audio Review Board</h1>
         <p class="text-sm text-[var(--muted-foreground)]">
-          Audition every Zelda-inspired BGM loop &amp; game SFX directly in browser. Loop a Floor BGM while firing SFX on top to test the live mix, rate each track, and export notes straight to chat!
+          Audition every Zelda-inspired BGM loop &amp; game SFX directly in browser via Web Audio API. Loop a Floor BGM while firing SFX on top to test the live mix, rate each track, and export notes straight to chat!
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2 shrink-0 text-xs">
@@ -2070,37 +2239,14 @@ def render_sound_board(data: dict[str, Any]) -> str:
         </button>
       </div>
     </header>
-
-    <!-- Sticky Studio Transport & Master Mixer Bar -->
-    <div id="transport-bar" class="sticky top-2 z-20 bg-[var(--card)]/95 backdrop-blur border border-[var(--border)] rounded-xl p-3.5 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-3">
-      <div class="flex items-center gap-3 min-w-0 flex-1">
-        <div id="transport-eq" class="w-9 h-9 rounded-lg bg-[var(--background)] border border-[var(--border)] flex items-end justify-center gap-0.5 pb-2 shrink-0" aria-hidden="true">
-          <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
-        </div>
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-2">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-[var(--primary)]" id="now-kind">READY</span>
-            <span class="text-xs font-bold truncate" id="now-title">Click ▶ Play on any BGM or SFX track below</span>
-          </div>
-          <div class="flex items-center gap-2 mt-1">
-            <input id="transport-seek" type="range" min="0" max="100" value="0" step="0.1" disabled
-                   aria-label="Playback position" class="w-full h-1.5 cursor-pointer" />
-            <span id="now-time" class="text-[11px] font-mono text-[var(--muted-foreground)] shrink-0 w-24 text-right">0:00 / 0:00</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2.5 shrink-0 text-xs">
-        <label class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-          <button type="button" id="mute-btn" class="cursor-pointer font-semibold" title="Mute / Unmute">🔊</button>
-          <input id="master-volume" type="range" min="0" max="100" value="80" aria-label="Master Volume" class="w-24 h-1.5 cursor-pointer" />
-          <span id="vol-label" class="font-mono w-8 text-right text-[var(--muted-foreground)]">80%</span>
-        </label>
-        <button type="button" id="stop-all-btn" class="px-3 py-1.5 rounded-lg border border-[var(--error)] text-[var(--error)] font-semibold cursor-pointer hover:bg-[var(--error)]/10">
-          ⏹ Stop All
-        </button>
-      </div>
-    </div>
+    {("""
+    <!-- Studio Wall Cross-Links -->
+    <div class="flex flex-wrap items-center gap-2 text-xs">
+      <span class="text-[var(--muted-foreground)] font-semibold uppercase tracking-wider">Studio Boards:</span>
+      <a href="./design_board.html" class="px-3 py-1 rounded-full border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] transition">📐 Design Board →</a>
+      <a href="./art_board.html" class="px-3 py-1 rounded-full border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] transition">🎨 Art Direction Board →</a>
+      <span class="px-3 py-1 rounded-full border border-[var(--primary)] bg-[var(--card)] font-bold text-[var(--primary)]">🎵 Sound Design Board (Current)</span>
+    </div>""" if data["mode"] == "repo" else "")}
 
     <!-- Copy Toast & Fallback Preview -->
     <div id="sound-copy-toast" class="hidden rounded-xl border border-[var(--success)] bg-[var(--card)] p-3.5 text-xs space-y-2" role="status" aria-live="polite">
@@ -2141,7 +2287,7 @@ def render_sound_board(data: dict[str, Any]) -> str:
       <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
-            <span class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">OST • {c["bgm"]} OGG VORBIS LOOPS</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">OST • {c["bgm"]} SEAMLESS BGM LOOPS</span>
             <h2 class="text-lg font-bold mt-0.5">🎵 Background Music Soundtrack</h2>
             <p class="text-sm text-[var(--muted-foreground)]">
               8 unique per-floor modal themes (Floors 1–8), Peddler's Shop waltz, peaceful Journal/Bestiary solo harp, and orchestral Intro Cutscene score. Loop is ON by default for BGM.
@@ -2163,6 +2309,40 @@ def render_sound_board(data: dict[str, Any]) -> str:
     <footer class="text-center text-xs text-[var(--muted-foreground)] py-3 border-t border-[var(--border)]">
       Delvesweeper Sound Design Board • Auto-generated by <code>tools/build_boards.py</code> ({built_at}) • Ratings &amp; comments persist locally in browser storage
     </footer>
+
+    <!-- Bottom Sticky Studio Transport & Master Mixer Bar -->
+    <div id="transport-bar" class="sticky bottom-3 z-30 bg-[var(--card)]/95 backdrop-blur border border-[var(--primary)]/50 rounded-xl p-3.5 shadow-2xl space-y-2">
+      <div id="player-error" role="alert" class="hidden px-3 py-2 rounded-lg border border-[var(--error)] bg-[var(--background)] text-[var(--error)] text-xs font-medium"></div>
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0 flex-1">
+          <div id="transport-eq" class="w-9 h-9 rounded-lg bg-[var(--background)] border border-[var(--border)] flex items-end justify-center gap-0.5 pb-2 shrink-0" aria-hidden="true">
+            <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-[10px] font-bold uppercase tracking-wider text-[var(--primary)] shrink-0" id="now-kind">READY</span>
+              <span class="text-xs font-bold truncate" id="now-status">Click ▶ Play on any BGM or SFX track above</span>
+            </div>
+            <div class="flex items-center gap-2 mt-1">
+              <input id="transport-seek" type="range" min="0" max="100" value="0" step="0.05" disabled
+                     aria-label="Playback position" class="w-full h-1.5 cursor-pointer" />
+              <span id="now-time" class="text-[11px] font-mono text-[var(--muted-foreground)] shrink-0 w-24 text-right">0:00 / 0:00</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 shrink-0 text-xs">
+          <label class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <button type="button" id="mute-btn" class="cursor-pointer font-semibold" title="Mute / Unmute">🔊</button>
+            <input id="master-volume" type="range" min="0" max="100" value="80" aria-label="Master Volume" class="w-24 h-1.5 cursor-pointer" />
+            <span id="vol-label" class="font-mono w-8 text-right text-[var(--muted-foreground)]">80%</span>
+          </label>
+          <button type="button" id="stop-all-btn" class="px-3 py-1.5 rounded-lg border border-[var(--error)] text-[var(--error)] font-semibold cursor-pointer hover:bg-[var(--error)]/10">
+            ⏹ Stop All
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -2237,147 +2417,426 @@ def render_sound_board(data: dict[str, Any]) -> str:
       panel.addEventListener('beforematch', () => activateTab(panel.id.replace('panel-', '')));
     }});
 
-    // Global Audio Pool: one native <audio> element per unique track ID so playing stays synced across "All SFX" and category tabs!
+    // -----------------------------------------------------------------------
+    // Rock-Solid Web Audio API Playback Engine (Primary) + <audio> Fallback
+    // -----------------------------------------------------------------------
     const allTracks = [...AUDIO_DATA.bgm, ...AUDIO_DATA.sfx_groups.flatMap(g => g.tracks)];
     const trackMap = new Map();
-    const audioMap = new Map();
     const loopMap = new Map();
+    const bufferCache = new Map();   // id -> AudioBuffer
+    const decodePending = new Map(); // id -> Promise<AudioBuffer>
+    const playState = new Map();     // id -> {{ playing, loading, startedAt, pausedAt, duration, source, fallbackAudio, token }}
     let focusedTrackId = null;
+    let audioCtx = null;
+    let masterGain = null;
+    let rafId = null;
 
     const volSlider = document.getElementById('master-volume');
     const volLabel = document.getElementById('vol-label');
     const muteBtn = document.getElementById('mute-btn');
     const transportSeek = document.getElementById('transport-seek');
     const nowKind = document.getElementById('now-kind');
-    const nowTitle = document.getElementById('now-title');
+    const nowStatus = document.getElementById('now-status');
     const nowTime = document.getElementById('now-time');
     const transportEq = document.getElementById('transport-eq');
+    const playerErrorEl = document.getElementById('player-error');
 
-    function applyVolume() {{
-      const eff = state.muted ? 0 : state.volume;
-      audioMap.forEach(a => {{ a.volume = eff; }});
-      volSlider.value = String(Math.round(state.volume * 100));
-      volLabel.textContent = state.muted ? 'MUTE' : `${{Math.round(state.volume * 100)}}%`;
-      muteBtn.textContent = state.muted || state.volume === 0 ? '🔇' : (state.volume < 0.45 ? '🔉' : '🔊');
+    function showPlayerError(msg) {{
+      if (!playerErrorEl) return;
+      playerErrorEl.textContent = '⚠ Audio Error: ' + msg;
+      playerErrorEl.classList.remove('hidden');
+    }}
+
+    function clearPlayerError() {{
+      if (!playerErrorEl) return;
+      playerErrorEl.textContent = '';
+      playerErrorEl.classList.add('hidden');
+    }}
+
+    function ensureAudioCtx() {{
+      if (audioCtx) return audioCtx;
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      audioCtx = new Ctx();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = state.muted ? 0 : state.volume;
+      masterGain.connect(audioCtx.destination);
+      return audioCtx;
+    }}
+
+    function dataUriToArrayBuffer(dataUri) {{
+      const commaIdx = dataUri.indexOf(',');
+      if (commaIdx < 0) throw new Error('Malformed data URI');
+      const b64 = dataUri.slice(commaIdx + 1);
+      const binStr = atob(b64);
+      const len = binStr.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {{
+        bytes[i] = binStr.charCodeAt(i);
+      }}
+      return bytes.buffer;
+    }}
+
+    function decodeAudioDataSafe(ctx, arrayBuf) {{
+      return new Promise((resolve, reject) => {{
+        const p = ctx.decodeAudioData(arrayBuf.slice(0), resolve, reject);
+        if (p && typeof p.then === 'function') {{
+          p.then(resolve, reject);
+        }}
+      }});
+    }}
+
+    async function decodeTrack(id) {{
+      if (bufferCache.has(id)) return bufferCache.get(id);
+      if (decodePending.has(id)) return decodePending.get(id);
+
+      const t = trackMap.get(id);
+      if (!t) throw new Error('Unknown track: ' + id);
+      const ctx = ensureAudioCtx();
+      if (!ctx) throw new Error('Web Audio API unavailable in this browser');
+
+      const promise = (async () => {{
+        let arrayBuf;
+        if (t.src.startsWith('data:')) {{
+          arrayBuf = dataUriToArrayBuffer(t.src);
+        }} else {{
+          const resp = await fetch(t.src);
+          if (!resp.ok) throw new Error(`HTTP ${{resp.status}} loading ${{t.filename}}`);
+          arrayBuf = await resp.arrayBuffer();
+        }}
+        const audioBuf = await decodeAudioDataSafe(ctx, arrayBuf);
+        if (!audioBuf || !(audioBuf.duration > 0)) {{
+          throw new Error(`Decoded empty buffer for ${{t.filename}}`);
+        }}
+        bufferCache.set(id, audioBuf);
+        t.duration = audioBuf.duration;
+        t.duration_label = fmtClock(audioBuf.duration);
+        const st = playState.get(id);
+        if (st) st.duration = audioBuf.duration;
+        syncCardsFor(id);
+        return audioBuf;
+      }})();
+
+      decodePending.set(id, promise);
+      try {{
+        return await promise;
+      }} finally {{
+        decodePending.delete(id);
+      }}
     }}
 
     allTracks.forEach(t => {{
       trackMap.set(t.id, t);
       loopMap.set(t.id, Boolean(t.default_loop));
-      const a = document.createElement('audio');
-      a.preload = 'metadata';
-      a.src = t.src;
-      a.loop = Boolean(t.default_loop);
-      a.volume = state.muted ? 0 : state.volume;
-
-      a.addEventListener('loadedmetadata', () => {{
-        if (isFinite(a.duration) && a.duration > 0) {{
-          t.duration = a.duration;
-          t.duration_label = fmtClock(a.duration);
-          syncCardsFor(t.id);
-          if (focusedTrackId === t.id) updateTransport();
-        }}
+      playState.set(t.id, {{
+        playing: false,
+        loading: false,
+        startedAt: 0,
+        pausedAt: 0,
+        duration: t.duration || 0,
+        source: null,
+        fallbackAudio: null,
+        token: 0,
       }});
-      a.addEventListener('timeupdate', () => {{
-        syncProgressFor(t.id);
-        if (focusedTrackId === t.id) updateTransport();
-      }});
-      a.addEventListener('play', () => {{
-        focusedTrackId = t.id;
-        syncCardsFor(t.id);
-        updateTransport();
-      }});
-      a.addEventListener('pause', () => {{
-        syncCardsFor(t.id);
-        updateTransport();
-      }});
-      a.addEventListener('ended', () => {{
-        syncCardsFor(t.id);
-        updateTransport();
-      }});
-      audioMap.set(t.id, a);
     }});
 
+    function getTrackTime(id) {{
+      const st = playState.get(id);
+      if (!st) return 0;
+      if (st.fallbackAudio) {{
+        return st.fallbackAudio.currentTime || 0;
+      }}
+      if (st.playing && audioCtx) {{
+        const elapsed = Math.max(0, audioCtx.currentTime - st.startedAt);
+        if (st.duration > 0) {{
+          return loopMap.get(id) ? (elapsed % st.duration) : Math.min(st.duration, elapsed);
+        }}
+        return elapsed;
+      }}
+      return st.pausedAt || 0;
+    }}
+
+    function getTrackDuration(id) {{
+      const st = playState.get(id);
+      const t = trackMap.get(id);
+      if (st && st.fallbackAudio && isFinite(st.fallbackAudio.duration) && st.fallbackAudio.duration > 0) {{
+        return st.fallbackAudio.duration;
+      }}
+      if (st && st.duration > 0) return st.duration;
+      return (t && t.duration) || 0;
+    }}
+
+    function applyVolume() {{
+      const eff = state.muted ? 0 : state.volume;
+      if (masterGain && audioCtx) {{
+        try {{ masterGain.gain.setValueAtTime(eff, audioCtx.currentTime); }} catch (e) {{ masterGain.gain.value = eff; }}
+      }}
+      playState.forEach(st => {{
+        if (st.fallbackAudio) st.fallbackAudio.volume = eff;
+      }});
+      volSlider.value = String(Math.round(state.volume * 100));
+      volLabel.textContent = state.muted ? 'MUTE' : `${{Math.round(state.volume * 100)}}%`;
+      muteBtn.textContent = state.muted || state.volume === 0 ? '🔇' : (state.volume < 0.45 ? '🔉' : '🔊');
+    }}
+
+    function stopNodeOnly(st) {{
+      if (st.source) {{
+        const s = st.source;
+        st.source = null;
+        s.onended = null;
+        try {{ s.stop(); }} catch (e) {{}}
+        try {{ s.disconnect(); }} catch (e) {{}}
+      }}
+      if (st.fallbackAudio) {{
+        const a = st.fallbackAudio;
+        st.fallbackAudio = null;
+        try {{ a.pause(); a.currentTime = 0; }} catch (e) {{}}
+      }}
+    }}
+
     function stopTrack(id) {{
-      const a = audioMap.get(id);
-      if (!a) return;
-      a.pause();
-      try {{ a.currentTime = 0; }} catch (e) {{}}
+      const st = playState.get(id);
+      if (!st) return;
+      st.token++;
+      stopNodeOnly(st);
+      st.playing = false;
+      st.loading = false;
+      st.pausedAt = 0;
       syncCardsFor(id);
       syncProgressFor(id);
       updateTransport();
     }}
 
-    function playOrPauseTrack(id) {{
-      const t = trackMap.get(id);
-      const a = audioMap.get(id);
-      if (!t || !a) return;
+    function pauseTrack(id) {{
+      const st = playState.get(id);
+      if (!st || !st.playing) return;
+      st.pausedAt = getTrackTime(id);
+      st.token++;
+      stopNodeOnly(st);
+      st.playing = false;
+      st.loading = false;
+      syncCardsFor(id);
+      syncProgressFor(id);
+      updateTransport();
+    }}
 
-      if (!a.paused) {{
-        a.pause();
+    function startBufferPlayback(id, audioBuf, offsetSec) {{
+      const ctx = ensureAudioCtx();
+      const st = playState.get(id);
+      const t = trackMap.get(id);
+      if (!ctx || !st || !t) return;
+      stopNodeOnly(st);
+      const dur = audioBuf.duration;
+      const offset = (dur > 0 && offsetSec > 0) ? (offsetSec % dur) : 0;
+      const srcNode = ctx.createBufferSource();
+      srcNode.buffer = audioBuf;
+      srcNode.loop = Boolean(loopMap.get(id));
+      srcNode.connect(masterGain);
+      st.source = srcNode;
+      st.duration = dur;
+      st.playing = true;
+      st.loading = false;
+      st.startedAt = ctx.currentTime - offset;
+      st.pausedAt = offset;
+      focusedTrackId = id;
+
+      srcNode.onended = () => {{
+        if (st.source !== srcNode) return;
+        st.source = null;
+        st.playing = false;
+        st.pausedAt = 0;
+        syncCardsFor(id);
+        syncProgressFor(id);
+        updateTransport();
+      }};
+
+      srcNode.start(0, offset);
+      syncCardsFor(id);
+      syncProgressFor(id);
+      updateTransport();
+      ensureRafLoop();
+    }}
+
+    async function fallbackPlayHtmlAudio(id, t, st, myToken) {{
+      const a = new Audio(t.src);
+      a.loop = Boolean(loopMap.get(id));
+      a.volume = state.muted ? 0 : state.volume;
+      if (st.pausedAt > 0 && t.kind !== 'sfx') {{
+        try {{ a.currentTime = st.pausedAt; }} catch (e) {{}}
+      }}
+      st.fallbackAudio = a;
+      a.addEventListener('ended', () => {{
+        if (st.fallbackAudio !== a) return;
+        st.fallbackAudio = null;
+        st.playing = false;
+        st.pausedAt = 0;
+        syncCardsFor(id);
+        syncProgressFor(id);
+        updateTransport();
+      }});
+      await a.play();
+      if (st.token !== myToken) {{
+        try {{ a.pause(); }} catch (e) {{}}
         return;
       }}
-      // BGM tracks are mutually exclusive so two loops never clash; SFX can play over BGM to test live mix!
+      st.playing = true;
+      st.loading = false;
+      if (isFinite(a.duration) && a.duration > 0) st.duration = a.duration;
+      focusedTrackId = id;
+      syncCardsFor(id);
+      updateTransport();
+      ensureRafLoop();
+    }}
+
+    function playOrPauseTrack(id) {{
+      const t = trackMap.get(id);
+      const st = playState.get(id);
+      if (!t || !st) return;
+
+      clearPlayerError();
+
+      // Synchronously create & resume AudioContext inside user gesture handler!
+      const ctx = ensureAudioCtx();
+      if (ctx && ctx.state === 'suspended') {{
+        ctx.resume().catch(() => {{}});
+      }}
+
+      if (st.playing && t.kind === 'bgm') {{
+        pauseTrack(id);
+        return;
+      }}
+
+      // BGM tracks are mutually exclusive so two loops never clash; SFX can overlap BGM to test live mix!
       if (t.kind === 'bgm') {{
         AUDIO_DATA.bgm.forEach(other => {{
           if (other.id !== id) stopTrack(other.id);
         }});
+      }} else {{
+        st.pausedAt = 0;
       }}
-      if (t.kind === 'sfx') {{
-        try {{ a.currentTime = 0; }} catch (e) {{}}
+
+      const myToken = ++st.token;
+      focusedTrackId = id;
+
+      // Fast path: already decoded in memory -> zero-latency playback!
+      if (bufferCache.has(id) && ctx) {{
+        startBufferPlayback(id, bufferCache.get(id), st.pausedAt);
+        return;
       }}
-      a.volume = state.muted ? 0 : state.volume;
-      a.loop = Boolean(loopMap.get(id));
-      a.play().catch(() => {{}});
+
+      st.loading = true;
+      syncCardsFor(id);
+      updateTransport();
+
+      decodeTrack(id)
+        .then(audioBuf => {{
+          if (st.token !== myToken) return;
+          startBufferPlayback(id, audioBuf, st.pausedAt);
+        }})
+        .catch(async (webAudioErr) => {{
+          if (st.token !== myToken) return;
+          try {{
+            await fallbackPlayHtmlAudio(id, t, st, myToken);
+          }} catch (fallbackErr) {{
+            if (st.token !== myToken) return;
+            st.playing = false;
+            st.loading = false;
+            syncCardsFor(id);
+            updateTransport();
+            const reason = (webAudioErr && webAudioErr.message) || (fallbackErr && fallbackErr.message) || 'Playback failed';
+            showPlayerError(`Failed to play ${{t.filename}} — ${{reason}}`);
+          }}
+        }});
     }}
 
     function toggleLoopTrack(id) {{
       const next = !loopMap.get(id);
       loopMap.set(id, next);
-      const a = audioMap.get(id);
-      if (a) a.loop = next;
+      const st = playState.get(id);
+      if (st) {{
+        if (st.source) st.source.loop = next;
+        if (st.fallbackAudio) st.fallbackAudio.loop = next;
+      }}
       syncCardsFor(id);
     }}
 
     function stopAll() {{
-      audioMap.forEach((a, id) => {{
-        a.pause();
-        try {{ a.currentTime = 0; }} catch (e) {{}}
-        syncCardsFor(id);
-        syncProgressFor(id);
-      }});
+      clearPlayerError();
+      playState.forEach((_, id) => stopTrack(id));
       updateTransport();
     }}
 
     function anyPlaying() {{
-      for (const a of audioMap.values()) {{
-        if (!a.paused && !a.ended) return true;
+      for (const st of playState.values()) {{
+        if (st.playing) return true;
       }}
       return false;
+    }}
+
+    function ensureRafLoop() {{
+      if (rafId !== null) return;
+      const tick = () => {{
+        if (!anyPlaying()) {{
+          rafId = null;
+          return;
+        }}
+        playState.forEach((st, id) => {{
+          if (st.playing) syncProgressFor(id);
+        }});
+        updateTransport();
+        rafId = requestAnimationFrame(tick);
+      }};
+      rafId = requestAnimationFrame(tick);
     }}
 
     function updateTransport() {{
       const playingAny = anyPlaying();
       transportEq.classList.toggle('is-playing', playingAny);
-      if (!focusedTrackId) return;
+      if (!focusedTrackId) {{
+        nowKind.textContent = 'READY';
+        nowStatus.textContent = 'Click ▶ Play on any BGM or SFX track above';
+        nowTime.textContent = '0:00 / 0:00';
+        transportSeek.disabled = true;
+        transportSeek.value = '0';
+        return;
+      }}
       const t = trackMap.get(focusedTrackId);
-      const a = audioMap.get(focusedTrackId);
-      if (!t || !a) return;
-      const dur = (isFinite(a.duration) && a.duration > 0) ? a.duration : (t.duration || 0);
-      nowKind.textContent = (!a.paused ? '▶ PLAYING • ' : '⏸ PAUSED • ') + t.kind.toUpperCase();
-      nowTitle.textContent = `${{t.title}} (${{t.filename}})`;
-      nowTime.textContent = `${{fmtClock(a.currentTime)}} / ${{fmtClock(dur)}}`;
+      const st = playState.get(focusedTrackId);
+      if (!t || !st) return;
+      const cur = getTrackTime(focusedTrackId);
+      const dur = getTrackDuration(focusedTrackId);
+      const timeStr = `${{fmtClock(cur)}} / ${{fmtClock(dur)}}`;
+      if (st.loading) {{
+        nowKind.textContent = '⏳ LOADING';
+        nowStatus.textContent = `Decoding: ${{t.title}}...`;
+      }} else if (st.playing) {{
+        nowKind.textContent = '▶ PLAYING • ' + t.kind.toUpperCase();
+        nowStatus.textContent = `Playing: ${{t.title}} • ${{timeStr}}`;
+      }} else {{
+        nowKind.textContent = (cur > 0 ? '⏸ PAUSED • ' : '⏹ STOPPED • ') + t.kind.toUpperCase();
+        nowStatus.textContent = `${{cur > 0 ? 'Paused' : 'Ready'}}: ${{t.title}} • ${{timeStr}}`;
+      }}
+      nowTime.textContent = timeStr;
       transportSeek.disabled = !(dur > 0);
       transportSeek.max = String(dur || 100);
-      transportSeek.value = String(a.currentTime || 0);
+      transportSeek.value = String(cur || 0);
     }}
 
     transportSeek.addEventListener('input', () => {{
       if (!focusedTrackId) return;
-      const a = audioMap.get(focusedTrackId);
-      if (a && isFinite(a.duration)) {{
-        a.currentTime = Number(transportSeek.value);
+      const st = playState.get(focusedTrackId);
+      const dur = getTrackDuration(focusedTrackId);
+      if (!st || !(dur > 0)) return;
+      const targetSec = Math.max(0, Math.min(dur, Number(transportSeek.value)));
+      if (st.fallbackAudio) {{
+        st.fallbackAudio.currentTime = targetSec;
+      }} else if (st.playing && bufferCache.has(focusedTrackId)) {{
+        startBufferPlayback(focusedTrackId, bufferCache.get(focusedTrackId), targetSec);
+      }} else {{
+        st.pausedAt = targetSec;
       }}
+      syncProgressFor(focusedTrackId);
+      updateTransport();
     }});
 
     volSlider.addEventListener('input', () => {{
@@ -2394,16 +2853,19 @@ def render_sound_board(data: dict[str, Any]) -> str:
     document.getElementById('stop-all-btn').addEventListener('click', stopAll);
 
     function syncCardsFor(id) {{
-      const a = audioMap.get(id);
+      const st = playState.get(id);
       const t = trackMap.get(id);
-      if (!a || !t) return;
-      const playing = !a.paused && !a.ended;
+      if (!st || !t) return;
+      const playing = Boolean(st.playing);
+      const loading = Boolean(st.loading);
       const looping = Boolean(loopMap.get(id));
       document.querySelectorAll(`.track-card[data-track-id="${{CSS.escape(id)}}"]`).forEach(card => {{
         card.dataset.playing = String(playing);
         card.classList.toggle('is-playing', playing);
         const playBtn = card.querySelector('.play-btn');
-        if (playBtn) playBtn.textContent = playing ? '⏸ Pause' : '▶ Play';
+        if (playBtn) {{
+          playBtn.textContent = loading ? '⏳ Decoding...' : (playing ? (t.kind === 'bgm' ? '⏸ Pause' : '▶ Replay') : '▶ Play');
+        }}
         const loopBtn = card.querySelector('.loop-btn');
         if (loopBtn) {{
           loopBtn.dataset.loop = String(looping);
@@ -2418,11 +2880,9 @@ def render_sound_board(data: dict[str, Any]) -> str:
     }}
 
     function syncProgressFor(id) {{
-      const a = audioMap.get(id);
-      const t = trackMap.get(id);
-      if (!a || !t) return;
-      const dur = (isFinite(a.duration) && a.duration > 0) ? a.duration : (t.duration || 0);
-      const pct = dur > 0 ? Math.min(100, (a.currentTime / dur) * 100) : 0;
+      const dur = getTrackDuration(id);
+      const cur = getTrackTime(id);
+      const pct = dur > 0 ? Math.min(100, (cur / dur) * 100) : 0;
       document.querySelectorAll(`.track-card[data-track-id="${{CSS.escape(id)}}"] .track-progress`).forEach(bar => {{
         bar.style.width = pct.toFixed(1) + '%';
       }});
@@ -2528,7 +2988,7 @@ def render_sound_board(data: dict[str, Any]) -> str:
       sec.innerHTML = `
         <div class="flex items-center justify-between gap-2">
           <div>
-            <span class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">SFX GROUP • ${{g.tracks.length}} WAV</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">SFX GROUP • ${{g.tracks.length}} TRACKS</span>
             <h2 class="text-base font-bold mt-0.5">${{g.icon}} ${{esc(g.label)}}</h2>
           </div>
         </div>
@@ -2642,19 +3102,42 @@ def render_sound_board(data: dict[str, Any]) -> str:
         toastPreview.classList.remove('hidden');
         toast.classList.remove('hidden');
       }};
+      show('Copy your formatted Sound Feedback from the box below:');
       if (navigator.clipboard && navigator.clipboard.writeText) {{
         navigator.clipboard.writeText(summary).then(() => {{
           show('Copied Sound Feedback to clipboard — ready to paste into chat!');
-        }}).catch(() => {{
-          show('Copy your formatted Sound Feedback from the box below:');
-        }});
-      }} else {{
-        show('Copy your formatted Sound Feedback from the box below:');
+        }}).catch(() => {{}});
       }}
     }});
 
+    // Programmatic verification helper
+    window.__soundBoard = {{
+      trackCount: () => allTracks.length,
+      decodeTrack,
+      decodeAll: async () => {{
+        const results = [];
+        for (const t of allTracks) {{
+          try {{
+            const buf = await decodeTrack(t.id);
+            results.push({{ id: t.id, filename: t.filename, ok: true, duration: buf.duration }});
+          }} catch (err) {{
+            results.push({{ id: t.id, filename: t.filename, ok: false, error: String(err) }});
+          }}
+        }}
+        return results;
+      }},
+      getStatus: () => ({{
+        focusedTrackId,
+        anyPlaying: anyPlaying(),
+        nowKind: nowKind.textContent,
+        nowStatus: nowStatus.textContent,
+        error: playerErrorEl ? playerErrorEl.textContent : '',
+      }}),
+    }};
+
     applyVolume();
     updateCounts();
+    updateTransport();
   </script>
 </body>
 </html>
@@ -2662,53 +3145,11 @@ def render_sound_board(data: dict[str, Any]) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Artifact Asset Sync & Main Build Entrypoint
+# Main Build Entrypoint
 # ---------------------------------------------------------------------------
 
-def sync_artifact_assets(repo_dir: Path, artifact_dir: Path, art_data: dict[str, Any]) -> dict[str, int]:
-    """Mirrors needed audio, sprites, journal, and concept_art into <Artifact Dir>/board_assets/."""
-    board_assets = artifact_dir / "board_assets"
-    audio_dst = board_assets / "audio"
-    sprites_dst = board_assets / "sprites"
-    journal_dst = board_assets / "journal"
-    concept_dst = board_assets / "concept_art"
-    for d in (audio_dst, sprites_dst, journal_dst, concept_dst):
-        d.mkdir(parents=True, exist_ok=True)
-
-    def copy_matching(src_dir: Path, dst_dir: Path, exts: set[str]) -> int:
-        count = 0
-        for f in sorted(src_dir.iterdir()):
-            if f.is_file() and f.suffix.lower() in exts:
-                shutil.copy2(f, dst_dir / f.name)
-                count += 1
-        return count
-
-    # Clean stale concept_art copies so renamed/deduplicated anime keyframes never linger
-    for old in concept_dst.iterdir():
-        if old.is_file():
-            old.unlink()
-
-    counts = {
-        "audio": copy_matching(repo_dir / "assets" / "audio", audio_dst, {".ogg", ".wav"}),
-        "sprites": copy_matching(repo_dir / "assets" / "sprites", sprites_dst, {".png"}),
-        "journal": copy_matching(repo_dir / "assets" / "journal", journal_dst, {".png"}),
-        "concept_art": copy_matching(repo_dir / "docs" / "concept_art", concept_dst, IMAGE_EXTS),
-    }
-
-    # Also copy any anime keyframes discovered only in artifact_dir into board_assets/concept_art/
-    for af in art_data["anime_frames"]:
-        src_p = af.get("source_path")
-        if src_p:
-            p = Path(src_p)
-            if p.exists() and not (concept_dst / p.name).exists():
-                shutil.copy2(p, concept_dst / p.name)
-                counts["concept_art"] += 1
-
-    return counts
-
-
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Build Delvesweeper Art & Sound Studio Boards.")
+    parser = argparse.ArgumentParser(description="Build all 3 Delvesweeper Studio Boards (repo + self-contained artifacts).")
     parser.add_argument(
         "--repo-dir",
         type=Path,
@@ -2719,7 +3160,7 @@ def main() -> None:
         "--artifact-dir",
         type=Path,
         default=DEFAULT_ARTIFACT_DIR,
-        help="Path to artifact directory for standalone copies.",
+        help="Path to artifact directory for standalone self-contained HTML copies.",
     )
     parser.add_argument(
         "--no-artifact",
@@ -2731,34 +3172,44 @@ def main() -> None:
     repo_dir: Path = args.repo_dir.resolve()
     artifact_dir: Path | None = None if args.no_artifact else args.artifact_dir
 
-    # 1. Build Repo Boards (docs/art_board.html & docs/sound_board.html)
+    # 1. Build Repo Boards (docs/art_board.html & docs/sound_board.html) with relative paths
     repo_art = collect_art_data(repo_dir, artifact_dir=None, mode="repo")
     repo_audio = collect_audio_data(repo_dir, mode="repo")
 
     docs_dir = repo_dir / "docs"
     docs_dir.mkdir(parents=True, exist_ok=True)
-    (docs_dir / "art_board.html").write_text(render_art_board(repo_art), encoding="utf-8")
-    (docs_dir / "sound_board.html").write_text(render_sound_board(repo_audio), encoding="utf-8")
+    art_repo_path = docs_dir / "art_board.html"
+    sound_repo_path = docs_dir / "sound_board.html"
+    art_repo_path.write_text(render_art_board(repo_art), encoding="utf-8")
+    sound_repo_path.write_text(render_sound_board(repo_audio), encoding="utf-8")
 
     print("=== REPO BOARDS GENERATED ===")
-    print(f"  docs/art_board.html   : {repo_art['counts']}")
-    print(f"  docs/sound_board.html : {repo_audio['counts']}")
+    print(f"  docs/design_board.html : {(docs_dir / 'design_board.html').stat().st_size / 1024:.1f} KB (relative links)")
+    print(f"  docs/art_board.html    : {art_repo_path.stat().st_size / 1024:.1f} KB — {repo_art['counts']}")
+    print(f"  docs/sound_board.html  : {sound_repo_path.stat().st_size / 1024:.1f} KB — {repo_audio['counts']}")
 
-    # 2. Build Standalone Artifact Boards + Mirror board_assets/
+    # 2. Build 100% Self-Contained Standalone Artifact Boards (all media inlined as base64 data URIs)
     if artifact_dir and artifact_dir.exists():
+        print("=== ARTIFACT BOARDS GENERATED (SELF-CONTAINED) ===")
+        build_design_board_artifact(repo_dir, artifact_dir)
+
         art_art = collect_art_data(repo_dir, artifact_dir=artifact_dir, mode="artifact")
+        art_out = artifact_dir / "art_board.html"
+        art_out.write_text(render_art_board(art_art), encoding="utf-8")
+        print(f"  {art_out} : {art_out.stat().st_size / 1024:.1f} KB — {art_art['counts']}")
+
         art_audio = collect_audio_data(repo_dir, mode="artifact")
-        copied = sync_artifact_assets(repo_dir, artifact_dir, art_art)
+        sound_out = artifact_dir / "sound_board.html"
+        sound_out.write_text(render_sound_board(art_audio), encoding="utf-8")
+        print(f"  {sound_out} : {sound_out.stat().st_size / 1024:.1f} KB — {art_audio['counts']}")
 
-        (artifact_dir / "art_board.html").write_text(render_art_board(art_art), encoding="utf-8")
-        (artifact_dir / "sound_board.html").write_text(render_sound_board(art_audio), encoding="utf-8")
-
-        print("=== ARTIFACT BOARDS GENERATED ===")
-        print(f"  {artifact_dir / 'art_board.html'}   : {art_art['counts']}")
-        print(f"  {artifact_dir / 'sound_board.html'} : {art_audio['counts']}")
-        print(f"  board_assets copied : {copied}")
+        # Clean up obsolete external board_assets/ directory now that artifacts are 100% self-contained
+        obsolete_assets = artifact_dir / "board_assets"
+        if obsolete_assets.exists() and obsolete_assets.is_dir():
+            shutil.rmtree(obsolete_assets)
+            print(f"  [cleanup] Removed obsolete {obsolete_assets}")
     elif not args.no_artifact:
-        print(f"[info] Artifact dir not found ({artifact_dir}); skipped artifact mirror.")
+        print(f"[info] Artifact dir not found ({artifact_dir}); skipped artifact generation.")
 
 
 if __name__ == "__main__":
