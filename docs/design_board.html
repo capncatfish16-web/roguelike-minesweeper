@@ -147,6 +147,33 @@
       border: 1.5px solid #fde047 !important;
       box-shadow: 0 0 10px rgba(250,204,21,0.85);
     }
+    .sim-grid-5 {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 4px;
+      background: #0b0814;
+      padding: 6px;
+      border-radius: 10px;
+      border: 2px solid #3c2f59;
+      position: relative;
+      user-select: none;
+    }
+    .sim-flag-cyan {
+      background: linear-gradient(135deg, rgba(14,116,144,0.45), rgba(56,182,255,0.28)) !important;
+      border: 1.5px solid #38b6ff !important;
+      box-shadow: 0 0 10px rgba(56,182,255,0.65), inset 0 0 6px rgba(103,232,249,0.35);
+      color: #e0f7ff;
+    }
+    .sim-frozen {
+      background: radial-gradient(circle, #0e7490 0%, #164e63 85%) !important;
+      border: 1.5px solid #67e8f9 !important;
+      box-shadow: 0 0 12px rgba(103,232,249,0.85);
+      color: #ecfeff;
+    }
+    .sim-zone3 {
+      box-shadow: inset 0 0 0 1.5px rgba(245,197,66,0.75);
+      background: rgba(245,197,66,0.08);
+    }
     .sim-step-btn[data-active="true"] {
       background: var(--primary);
       color: var(--primary-foreground);
@@ -197,12 +224,12 @@
       <div class="space-y-1">
         <div class="flex flex-wrap items-center gap-2">
           <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--border)] text-[var(--muted-foreground)]">PROJECT 1 • STUDIO BOARD</span>
-          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--success)] text-[var(--success)]">v2.0.0 SHIPPED LIVE</span>
-          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--primary)] text-[var(--primary)]">12 FLOORS • 3 HARD BOSSES • ECO MODE</span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--success)] text-[var(--success)]">v2.0.2 SHIPPED LIVE</span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--warning)] text-[var(--warning)]">v2.1 VISUAL PROPOSALS OPEN FOR VOTE</span>
         </div>
-        <h1 class="text-2xl font-bold tracking-tight">Delvesweeper — Design Board, Boss Lab &amp; Release Log</h1>
+        <h1 class="text-2xl font-bold tracking-tight">Delvesweeper — Design Board, v2.1 Proposals &amp; Release Log</h1>
         <p class="text-sm text-[var(--muted-foreground)]">
-          Studio planning wall &amp; versioned changelog covering v1.0.0 → v2.0.0: 12-floor Boss Expansion, interactive 4-step Boss Simulators, UI-1/2/3 Readability Overhaul, 6 Slimes, Goblin Symbiosis &amp; Dungeon Lore.
+          Studio planning wall &amp; versioned changelog covering v1.0.0 → v2.0.2 + interactive <strong>v2.1 Visual Proposals</strong> (Flag-Cleared-Tile Enemies, Eclipse Marshal Reward Rework &amp; 12 Build-Defining Relics).
         </p>
       </div>
       <div class="flex items-center gap-2 shrink-0 text-xs">
@@ -211,8 +238,8 @@
           <div class="text-[var(--muted-foreground)]">Slimes Live</div>
         </div>
         <div class="px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--success)] text-center">
-          <div class="font-bold text-base text-[var(--success)]">v2.0.0</div>
-          <div class="text-[var(--muted-foreground)]">Bosses + UI-1/2/3</div>
+          <div class="font-bold text-base text-[var(--success)]">v2.0.2</div>
+          <div class="text-[var(--muted-foreground)]">Live + v2.1 Vote</div>
         </div>
         <button id="copy-votes-btn" type="button" class="px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-xs cursor-pointer shrink-0">
           📋 Copy My Picks for Chat
@@ -239,7 +266,8 @@
 
     <!-- Tabs -->
     <nav class="flex gap-2 overflow-x-auto pb-1 whitespace-nowrap" role="tablist">
-      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="changelog" data-active="true">📜 9. Changelog &amp; Release Log</button>
+      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="proposals_v21" data-active="true">🔥 10. v2.1 Proposals (Vote!)</button>
+      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="changelog" data-active="false">📜 9. Changelog &amp; Release Log</button>
       <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="boss_ui" data-active="false">★ 8. Bosses (N1) &amp; UI Readability (Shipped v2.0 ✓)</button>
       <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="nextsteps">7. Next Steps</button>
       <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="mechanics">6. Mechanics Lab (Shipped ✓)</button>
@@ -250,24 +278,149 @@
       <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="lore">5. Dungeon Traces &amp; Lore</button>
     </nav>
 
+    <!-- TAB 10: v2.1 VISUAL PROPOSALS (DEFAULT ACTIVE — VOTE!) -->
+    <section id="panel-proposals_v21" class="space-y-6">
+      <!-- Top Voting Overview Banner -->
+      <div class="bg-[var(--card)] border border-[var(--warning)] rounded-xl p-5 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold border border-[var(--warning)] text-[var(--warning)]">AWAITING YOUR VOTE • v2.1 SPRINT</span>
+              <span class="text-xs font-semibold text-[var(--muted-foreground)]">3 Visual Proposals • Interactive 5×5 Mini-Simulators • Click Any Artwork to Zoom</span>
+            </div>
+            <h2 class="text-xl font-bold tracking-tight">🔥 v2.1 Gameplay &amp; Buildcraft Proposals — Click Cards to Vote!</h2>
+            <p class="text-sm text-[var(--muted-foreground)]">
+              Three focused upgrades designed straight from v2.0.2 playtesting: teach Kragmora's cleared-tile flag tech on Floors 5–7, replace Floor 12's dead-weight Marshal gold with clutch crucible rewards, and launch 12 build-defining Relics across 4 iconic roguelike metas. Toggle any options below, then hit <strong>"📋 Copy My Picks for Chat"</strong>!
+            </p>
+          </div>
+          <div class="grid grid-cols-3 gap-2 shrink-0 text-xs">
+            <div class="px-3 py-2 rounded-lg bg-[var(--background)] border border-cyan-400/50 text-center">
+              <div class="text-[10px] font-bold uppercase text-cyan-300">P1 Flags</div>
+              <div class="font-bold text-xs text-[var(--foreground)] mt-0.5" id="v21-flag-summary">F1 + F2</div>
+            </div>
+            <div class="px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--primary)]/50 text-center">
+              <div class="text-[10px] font-bold uppercase text-[var(--primary)]">P2 Marshal</div>
+              <div class="font-bold text-xs text-[var(--foreground)] mt-0.5" id="v21-marshal-summary">M1</div>
+            </div>
+            <div class="px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--warning)]/50 text-center">
+              <div class="text-[10px] font-bold uppercase text-[var(--warning)]">P3 Relics</div>
+              <div class="font-bold text-xs text-[var(--foreground)] mt-0.5" id="v21-relic-summary">R1 + R2 + R3 + R4 + R5</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION A — PROPOSAL P1: FLOORS 5-7 FLAG-CLEARED-TILE ENEMIES -->
+      <div class="bg-[var(--card)] border border-cyan-400/60 rounded-xl p-5 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+          <div class="space-y-1">
+            <span class="text-xs font-bold uppercase tracking-wider text-cyan-300">PROPOSAL P1 • TEACHING BOSS 2 KRAGMORA'S MECHANIC EARLY (FLOORS 5–7)</span>
+            <h3 class="text-xl font-bold">🚩 Floors 5–7 Flag-Cleared-Tile Enemies</h3>
+            <p class="text-sm text-[var(--muted-foreground)]">
+              Right now, players first encounter cleared-tile tactical flags &amp; Harmonic Flag-Detonation during the Floor 8 Boss fight against <strong>Kragmora, the Pyrite Maw</strong>. Introducing 1–2 Wing-2 flag enemies on <strong>Floors 5–7</strong> teaches both techniques organically before the Quarry Pit!
+            </p>
+          </div>
+          <span class="px-3 py-1 rounded-full text-xs font-bold border border-cyan-400/60 text-cyan-300 bg-[var(--background)] shrink-0">Pick F1, F2, or Both!</span>
+        </div>
+
+        <!-- Click-to-Zoom Concept Art -->
+        <div class="zoom-img-wrap rounded-xl border border-[var(--border)] bg-[#090612] aspect-video max-h-[380px] mx-auto"
+             data-v21-zoom="1"
+             data-v21-title="Proposal P1 — Floors 5–7 Flag-Mechanic Enemies (F1 Pyrite Leech & F2 Resonance Hound)"
+             data-v21-sub="Teaching Kragmora's Cleared-Tile Flag Pin & Harmonic Zone Detonation organically on Floors 5–7">
+          <img src="./concept_art/prop_flag_enemies_concept.jpg" alt="Proposed Floors 5-7 Flag-Mechanic Enemies: Pyrite Leech and Resonance Hound" class="w-full h-full object-cover" />
+          <span class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-black/75 border border-white/20 text-[11px] font-semibold text-white backdrop-blur-sm">🔍 Click to Zoom Concept Sheet</span>
+        </div>
+
+        <!-- 2 Interactive Vote Cards with Live 3-Step 5x5 Simulators -->
+        <div id="v21-flag-enemies-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+      </div>
+
+      <!-- SECTION B — PROPOSAL P2: FLOOR 12 ECLIPSE MARSHAL KILL REWARD REWORK -->
+      <div class="bg-[var(--card)] border border-[var(--primary)]/70 rounded-xl p-5 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+          <div class="space-y-1">
+            <span class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">PROPOSAL P2 • NO MORE USELESS FINAL-STAGE GOLD (FLOOR 12 CRUCIBLE)</span>
+            <h3 class="text-xl font-bold">⚔️ Floor 12 Eclipse Marshal Kill Reward Rework</h3>
+            <p class="text-sm text-[var(--muted-foreground)]">
+              On Floor 12, the Peddler's Camp never returns — so getting <strong>+20g</strong> for slaying the Eclipse Marshal feels completely wasted. Rework the Marshal kill payoff into an unforgettable, high-stakes crucible swing!
+            </p>
+          </div>
+          <span class="px-3 py-1 rounded-full text-xs font-bold border border-[var(--primary)] text-[var(--primary)] bg-[var(--background)] shrink-0">Pick 1 or Combine!</span>
+        </div>
+
+        <!-- Before vs After Comparison Strip -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          <div class="p-3.5 rounded-xl border border-[var(--error)]/60 bg-[var(--background)] space-y-1">
+            <div class="font-bold uppercase tracking-wider text-[var(--error)]">✕ BEFORE (v2.0.2 LIVE)</div>
+            <div class="font-bold text-sm text-[var(--foreground)]">Wave Wipe + <span class="line-through text-[var(--error)]">+20g Gold</span> + +2 Flags (Enrages Sovereign −2t)</div>
+            <p class="text-[var(--muted-foreground)]">Floor 12 is the final floor with NO Shop after it — the +20g reward has zero combat impact and makes risking Sovereign's −2t enrage feel under-rewarded.</p>
+          </div>
+          <div class="p-3.5 rounded-xl border border-[var(--success)]/60 bg-[var(--background)] space-y-1">
+            <div class="font-bold uppercase tracking-wider text-[var(--success)]">✓ AFTER (v2.1 PROPOSAL — M1 / M2 / M3)</div>
+            <div class="font-bold text-sm text-[var(--foreground)]">Wave Wipe + Immediate Crucible Combat Power!</div>
+            <p class="text-[var(--muted-foreground)]">Replace dead gold with Direct Boss Damage + Relic Overcharge (<strong>M1</strong>), Burned-Quiver Flag Reforging &amp; Heal (<strong>M2</strong>), or Full Ward Dispel + Barrier + Wrath Freeze (<strong>M3</strong>).</p>
+          </div>
+        </div>
+
+        <!-- Click-to-Zoom 3-Panel Concept Art -->
+        <div class="zoom-img-wrap rounded-xl border border-[var(--border)] bg-[#090612] aspect-video max-h-[380px] mx-auto"
+             data-v21-zoom="1"
+             data-v21-title="Proposal P2 — Floor 12 Eclipse Marshal Kill Reward Rework (M1 / M2 / M3)"
+             data-v21-sub="3-panel visual comparison of Eclipse Breaker (M1), Burned Flags Attrition (M2), and Ward-Shatter Blessing (M3)">
+          <img src="./concept_art/prop_marshal_rewards_concept.jpg" alt="Proposed Floor 12 Eclipse Marshal Kill Reward Rework M1 M2 M3" class="w-full h-full object-cover" />
+          <span class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-black/75 border border-white/20 text-[11px] font-semibold text-white backdrop-blur-sm">🔍 Click to Zoom 3-Panel Concept</span>
+        </div>
+
+        <!-- 3 Interactive Vote Cards (M1, M2, M3) -->
+        <div id="v21-marshal-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- SECTION C — PROPOSAL P3: 12 NEW BUILD-DEFINING RELICS + HEART LOCKET REWORK -->
+      <div class="bg-[var(--card)] border border-[var(--warning)]/70 rounded-xl p-5 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+          <div class="space-y-1">
+            <span class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">PROPOSAL P3 • RESEARCHED FROM BALATRO, SLAY THE SPIRE, DEMONCRAWL &amp; HADES</span>
+            <h3 class="text-xl font-bold">✨ 12 New Build-Defining Relics Across 4 Playstyle Metas + Heart Locket Rework</h3>
+            <p class="text-sm text-[var(--muted-foreground)]">
+              Expand build identity from passive stat sticks into wildly distinct roguelike archetypes — each pack adds <strong>3 synergistic Relics</strong> (with full <code>⚒ +1 Masterwork</code> Anvil upgrades!) that chain with our existing 25 relics, plus a clean differentiation between <strong>Heart Locket</strong> and <strong>Vitality Elixir</strong>.
+            </p>
+          </div>
+          <span class="px-3 py-1 rounded-full text-xs font-bold border border-[var(--warning)] text-[var(--warning)] bg-[var(--background)] shrink-0">Pick Archetypes R1–R5!</span>
+        </div>
+
+        <!-- Click-to-Zoom Concept Art -->
+        <div class="zoom-img-wrap rounded-xl border border-[var(--border)] bg-[#090612] aspect-video max-h-[380px] mx-auto"
+             data-v21-zoom="1"
+             data-v21-title="Proposal P3 — 12 New Build-Defining Relics Across 4 Archetypes (R1–R4)"
+             data-v21-sub="Flagsmith (R1), Berserker Glass Cannon (R2), Oracle Pure Logic (R3), and Gilded Tycoon (R4)">
+          <img src="./concept_art/prop_relic_builds_concept.jpg" alt="Proposed 12 New Build-Defining Relics Across 4 Playstyle Archetypes" class="w-full h-full object-cover" />
+          <span class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-black/75 border border-white/20 text-[11px] font-semibold text-white backdrop-blur-sm">🔍 Click to Zoom Relic Archetypes Sheet</span>
+        </div>
+
+        <!-- 5 Interactive Vote Cards (R1, R2, R3, R4, R5) -->
+        <div id="v21-relic-builds-grid" class="space-y-4"></div>
+      </div>
+    </section>
+
     <!-- TAB 9: CHANGELOG & RELEASE LOG -->
-    <section id="panel-changelog" class="space-y-6">
+    <section id="panel-changelog" class="hidden space-y-6">
       <div class="bg-[var(--card)] border border-[var(--success)] rounded-xl p-5 space-y-5">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <span class="text-xs font-bold uppercase tracking-wider text-[var(--success)]">SYNCED WITH IN-GAME "WHAT'S NEW" MODAL (scripts/changelog_data.gd)</span>
-            <h2 class="text-xl font-bold mt-0.5">📜 Delvesweeper — Versioned Release History (v2.0.0 → v1.0.0)</h2>
+            <h2 class="text-xl font-bold mt-0.5">📜 Delvesweeper — Versioned Release History (v2.0.2 → v1.0.0)</h2>
             <p class="text-sm text-[var(--muted-foreground)]">
-              Complete studio milestone log from the initial Balatro-juiced Minesweeper prototype through <strong>v2.0.0 "The Sovereign's Crucible"</strong> — 12 floors, 3 hard Bosses, Anime Victory Outro, UI-1/2/3 Readability, and Mobile Thermal Eco Mode.
+              Complete studio milestone log from the initial Balatro-juiced Minesweeper prototype through <strong>v2.0.2</strong> — Shardling unlock fix, Recall All Flags, Floors 9–11 Proto-M.E.G.A. scouts, Zero-Tofu Web UI, 12-Floor Boss Expansion &amp; Mobile Thermal Eco Mode.
             </p>
           </div>
           <div class="flex items-center gap-2 shrink-0 text-xs">
             <div class="px-3 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--success)] text-center">
-              <div class="font-bold text-sm text-[var(--success)]">v2.0.0</div>
+              <div class="font-bold text-sm text-[var(--success)]">v2.0.2</div>
               <div class="text-[10px] text-[var(--muted-foreground)]">Current Build</div>
             </div>
             <div class="px-3 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-center">
-              <div class="font-bold text-sm text-[var(--primary)]">6 Releases</div>
+              <div class="font-bold text-sm text-[var(--primary)]">8 Releases</div>
               <div class="text-[10px] text-[var(--muted-foreground)]">Dec 31 – Jan 2</div>
             </div>
           </div>
@@ -730,7 +883,7 @@
   <script>
     // Tabs
     const tabBtns = document.querySelectorAll('.tab-btn');
-    const panels = ['changelog', 'boss_ui', 'nextsteps', 'mechanics', 'storyboard', 'slimes', 'goblins', 'floors', 'lore'];
+    const panels = ['proposals_v21', 'changelog', 'boss_ui', 'nextsteps', 'mechanics', 'storyboard', 'slimes', 'goblins', 'floors', 'lore'];
     tabBtns.forEach(btn => {
       btn.addEventListener('click', () => {
         const target = btn.dataset.tab;
@@ -1387,6 +1540,9 @@
     ];
 
     // All Vote State Sets (declared BEFORE any render calls — zero TDZ!)
+    const pickedFlagEnemies = new Set(['F1', 'F2']);
+    const pickedMarshal = new Set(['M1']);
+    const pickedRelicBuilds = new Set(['R1', 'R2', 'R3', 'R4', 'R5']);
     const pickedFlags = new Set(['A1']);
     const pickedGoblins = new Set(['B1', 'B2', 'C1', 'C2']);
     const pickedNext = new Set(['N1', 'N2']);
@@ -1878,6 +2034,575 @@
       renderNextSteps();
     }
 
+    // TAB 10: v2.1 VISUAL PROPOSALS (P1 Flag Enemies + P2 Marshal Rework + P3 12 Relics & Heart Locket)
+    function makeSimGrid5(baseKind, overrides) {
+      const cells = Array.from({ length: 25 }, () => ({ cls: baseKind || 'sim-stone', txt: '', tip: '' }));
+      (overrides || []).forEach(o => {
+        const idx = o.r * 5 + o.c;
+        if (idx >= 0 && idx < 25) {
+          cells[idx] = {
+            cls: o.cls !== undefined ? o.cls : cells[idx].cls,
+            txt: o.txt !== undefined ? o.txt : cells[idx].txt,
+            tip: o.tip || ''
+          };
+        }
+      });
+      return cells;
+    }
+
+    const v21SimState = {};
+    const v21FlagEnemyOpts = [
+      {
+        id: 'F1',
+        badge: 'RECOMMENDED',
+        name: 'Pyrite Leech (Floors 5–7 • Pin-Down Burrower)',
+        tag: '5t Fast • Melee-Only Armor • Teaches Shardling Flag-Lock!',
+        stats: '3 HP • 5t Fast! • 1 DMG • Corner-Immune',
+        desc: 'Armored crystal burrower. Melee-killing it triggers a Seismic Pulse (−2t on all other awake enemies!) — OR plant 4 Tactical Flags (including on cleared tiles!) orthogonally around it to Freeze & Pin its timer safely until the floor clears (removing a flag wakes it right back up!). Directly teaches Kragmora\'s Shardling flag-lock dilemma!',
+        steps: [
+          {
+            hud: '🐛 Leech 5t (Awake) • 🔥 Cinder Slime 4t • Cleared Tiles Open',
+            caption: 'Step 1: Pyrite Leech wakes at center (5t). Melee-killing it blasts a Seismic Pulse (−2t to the Cinder Slime at bottom-right!).',
+            cells: makeSimGrid5('sim-floor', [
+              { r: 0, c: 0, cls: 'sim-stone', txt: '' }, { r: 0, c: 4, cls: 'sim-stone', txt: '🚩' },
+              { r: 1, c: 2, cls: 'sim-floor sim-n1', txt: '1', tip: 'Cleared safe tile' },
+              { r: 2, c: 1, cls: 'sim-floor sim-n2', txt: '2', tip: 'Cleared safe tile' },
+              { r: 2, c: 2, cls: 'sim-anchor sim-telegraph', txt: '🐛5t', tip: 'Pyrite Leech (5t Fast!)' },
+              { r: 2, c: 3, cls: 'sim-floor sim-n1', txt: '1', tip: 'Cleared safe tile' },
+              { r: 3, c: 2, cls: 'sim-floor sim-n1', txt: '1', tip: 'Cleared safe tile' },
+              { r: 4, c: 4, cls: 'sim-boss', txt: '🔥4t', tip: 'Awake Cinder Slime (4t)' },
+              { r: 4, c: 0, cls: 'sim-stone', txt: '' }
+            ])
+          },
+          {
+            hud: '🚩 Planting 4 Cleared-Tile Cyan Flags Orthogonally (N / S / E / W)',
+            caption: 'Step 2: Right-click the 4 cleared tiles around the Leech to plant Cyan Tactical Flags — zero sword swings, zero Seismic Pulse!',
+            cells: makeSimGrid5('sim-floor', [
+              { r: 0, c: 0, cls: 'sim-stone', txt: '' }, { r: 0, c: 4, cls: 'sim-stone', txt: '🚩' },
+              { r: 1, c: 2, cls: 'sim-flag-cyan sim-gold-flash', txt: '🚩', tip: 'Cleared-Tile Cyan Flag (North)' },
+              { r: 2, c: 1, cls: 'sim-flag-cyan sim-gold-flash', txt: '🚩', tip: 'Cleared-Tile Cyan Flag (West)' },
+              { r: 2, c: 2, cls: 'sim-anchor', txt: '🐛4t', tip: 'Pyrite Leech being boxed in!' },
+              { r: 2, c: 3, cls: 'sim-flag-cyan sim-gold-flash', txt: '🚩', tip: 'Cleared-Tile Cyan Flag (East)' },
+              { r: 3, c: 2, cls: 'sim-flag-cyan sim-gold-flash', txt: '🚩', tip: 'Cleared-Tile Cyan Flag (South)' },
+              { r: 4, c: 4, cls: 'sim-boss', txt: '🔥3t', tip: 'Cinder Slime unaffected!' },
+              { r: 4, c: 0, cls: 'sim-stone', txt: '' }
+            ])
+          },
+          {
+            hud: '❄ LEECH PINNED & FROZEN! • 0 Seismic Pulse • Remove Flag → Wakes!',
+            caption: 'Step 3: All 4 orthogonal flags lock the Pyrite Leech in stasis until the floor clears! Removing or recalling a flag wakes it right back up.',
+            banner: '❄ PINNED BY 4 FLAGS! TIMER FROZEN • ZERO SEISMIC PULSE!',
+            cells: makeSimGrid5('sim-floor', [
+              { r: 0, c: 0, cls: 'sim-stone', txt: '' }, { r: 0, c: 4, cls: 'sim-stone', txt: '🚩' },
+              { r: 1, c: 2, cls: 'sim-flag-cyan', txt: '🚩', tip: 'Lock Flag N' },
+              { r: 2, c: 1, cls: 'sim-flag-cyan', txt: '🚩', tip: 'Lock Flag W' },
+              { r: 2, c: 2, cls: 'sim-frozen', txt: '❄PIN', tip: 'Pyrite Leech Frozen & Pinned!' },
+              { r: 2, c: 3, cls: 'sim-flag-cyan', txt: '🚩', tip: 'Lock Flag E' },
+              { r: 3, c: 2, cls: 'sim-flag-cyan', txt: '🚩', tip: 'Lock Flag S' },
+              { r: 4, c: 4, cls: 'sim-boss', txt: '🔥3t', tip: 'Cinder Slime stayed calm (no -2t pulse)!' },
+              { r: 4, c: 0, cls: 'sim-floor sim-n1', txt: '1' }
+            ])
+          }
+        ]
+      },
+      {
+        id: 'F2',
+        badge: 'TACTICAL',
+        name: 'Resonance Hound (Floors 5–7 • Flag-Detonation Construct)',
+        tag: 'Melee-Immune • 3×3 Resonance Field • Teaches Kragmora Shatter!',
+        stats: '4 HP • 7t • 2 DMG • Melee-Immune',
+        desc: 'Faceted crystal hound radiating a glowing 3×3 Resonance Field. Swords bounce off its shell — plant 2 Tactical Flags on cleared tiles (or mines) inside its 3×3 zone to trigger a Mini Harmonic Shatter, instantly vaporizing it for +15g! Directly teaches Kragmora\'s 3-flag zone detonation mechanic!',
+        steps: [
+          {
+            hud: '🐺 Hound (MELEE IMMUNE) • 3×3 Resonance Zone • 🚩 0/2 Armed',
+            caption: 'Step 1: Resonance Hound stalks at center inside a glowing 3×3 golden Resonance Field. Direct melee attacks deal 0 DMG!',
+            cells: (() => {
+              const ov = [];
+              for (let r = 1; r <= 3; r++) for (let c = 1; c <= 3; c++) ov.push({ r, c, cls: 'sim-floor sim-zone3', txt: '' });
+              ov.push(
+                { r: 1, c: 1, cls: 'sim-stone sim-zone3', txt: '' },
+                { r: 1, c: 2, cls: 'sim-floor sim-zone3 sim-n1', txt: '1' },
+                { r: 2, c: 1, cls: 'sim-floor sim-zone3 sim-n2', txt: '2' },
+                { r: 2, c: 2, cls: 'sim-boss', txt: '🐺7t', tip: 'Resonance Hound (Melee Immune)' },
+                { r: 2, c: 3, cls: 'sim-floor sim-zone3 sim-n1', txt: '1' },
+                { r: 3, c: 2, cls: 'sim-floor sim-zone3 sim-n1', txt: '1' },
+                { r: 3, c: 3, cls: 'sim-stone sim-zone3', txt: '' }
+              );
+              return makeSimGrid5('sim-stone', ov);
+            })()
+          },
+          {
+            hud: '🐺 Hound 6t • 🚩 2/2 FLAGS INSIDE 3×3 ZONE — ARMED!',
+            caption: 'Step 2: Plant 2 Tactical Flags inside its 3×3 Resonance Field (1 cleared-tile cyan flag + 1 deduced mine flag) to overload its crystal core!',
+            cells: (() => {
+              const ov = [];
+              for (let r = 1; r <= 3; r++) for (let c = 1; c <= 3; c++) ov.push({ r, c, cls: 'sim-floor sim-zone3', txt: '' });
+              ov.push(
+                { r: 1, c: 1, cls: 'sim-stone sim-gold-flash', txt: '🚩', tip: 'Deduced Mine Flag #1' },
+                { r: 1, c: 2, cls: 'sim-floor sim-zone3 sim-n1', txt: '1' },
+                { r: 2, c: 1, cls: 'sim-floor sim-zone3 sim-n2', txt: '2' },
+                { r: 2, c: 2, cls: 'sim-boss sim-gold-flash', txt: '🐺⚡', tip: 'Resonance Overloading!' },
+                { r: 2, c: 3, cls: 'sim-flag-cyan sim-gold-flash', txt: '🚩', tip: 'Cleared-Tile Cyan Flag #2' },
+                { r: 3, c: 2, cls: 'sim-floor sim-zone3 sim-n1', txt: '1' },
+                { r: 3, c: 3, cls: 'sim-stone sim-zone3', txt: '' }
+              );
+              return makeSimGrid5('sim-stone', ov);
+            })()
+          },
+          {
+            hud: '💥 MINI HARMONIC SHATTER! • Hound Vaporized • +15g Bounty!',
+            caption: 'Step 3: Golden crystal lightning arcs between both flags — vaporizing the Resonance Hound instantly for +15g & zero HP loss!',
+            banner: '💥 MINI HARMONIC SHATTER! INSTANT KILL + +15g!',
+            cells: (() => {
+              const ov = [];
+              for (let r = 1; r <= 3; r++) for (let c = 1; c <= 3; c++) ov.push({ r, c, cls: 'sim-floor sim-gold-flash', txt: '' });
+              ov.push(
+                { r: 1, c: 1, cls: 'sim-stone sim-gold-flash', txt: '🚩' },
+                { r: 1, c: 2, cls: 'sim-floor sim-n1', txt: '1' },
+                { r: 2, c: 1, cls: 'sim-floor sim-n2', txt: '2' },
+                { r: 2, c: 2, cls: 'sim-anchor-broken sim-gold-flash', txt: '+15g', tip: 'Hound Vaporized!' },
+                { r: 2, c: 3, cls: 'sim-flag-cyan', txt: '⚡' },
+                { r: 3, c: 2, cls: 'sim-floor sim-n1', txt: '1' }
+              );
+              return makeSimGrid5('sim-stone', ov);
+            })()
+          }
+        ]
+      }
+    ];
+
+    const v21MarshalOpts = [
+      {
+        id: 'M1',
+        badge: 'RECOMMENDED',
+        accent: 'var(--success)',
+        icon: '⚡',
+        name: 'Eclipse Breaker + Relic Overcharge',
+        tag: 'Offense + Utility Swing • Zero Dead Gold',
+        bullets: [
+          'Wipes ALL active wave monsters immediately.',
+          'Deals 1 Direct DMG straight to The Hollow Sovereign.',
+          'Recharges +1 Charge to ALL owned Active Relics (Scanner, Defuser, Aegis, Hourglass!).',
+          'Unlocks 1 Sealed Soul-Vault Relic immediately!'
+        ],
+        summary: 'Turns every Marshal hunt into a massive boss-damage & cooldown-reset spike.'
+      },
+      {
+        id: 'M2',
+        badge: 'HARDCORE',
+        accent: 'var(--error)',
+        icon: '🔥',
+        name: 'Burned Flags Attrition (Unrecoverable Quiver)',
+        tag: 'Floor 12 Survival Lifeline • High Tension',
+        bullets: [
+          'On Floor 12 ONLY, Sovereign\'s Tithe & Mirror Shatters PERMANENTLY BURN flags out of your quiver (Recall cannot restore burned flags!).',
+          'Slaying the Eclipse Marshal wipes wave monsters AND reforges +4 Fresh Iron Flags into your quiver.',
+          'Also restores +1 HP — making Marshal kills a desperate, clutch survival lifeline!'
+        ],
+        summary: 'Gives Floor 12 unique endgame resource pressure where every flag & Marshal kill matters.'
+      },
+      {
+        id: 'M3',
+        badge: 'CONTROL',
+        accent: '#38b6ff',
+        icon: '🛡️',
+        name: 'Ward-Shatter Blessing (Dispel + Barrier + Freeze)',
+        tag: 'Board Clarity + Safety Breathing Room',
+        bullets: [
+          'Wipes ALL active wave monsters immediately.',
+          'Immediately dispels ALL active Shroud Mists & Mirror Rings across the 15×15 board.',
+          'Grants +1 Aegis Barrier.',
+          'Freezes Sovereign\'s Wrath timer (+3t) instead of only enraging it!'
+        ],
+        summary: 'Rewards clean tactical takedowns with instant board clarity and defensive momentum.'
+      }
+    ];
+
+    const v21RelicBuildOpts = [
+      {
+        id: 'R1',
+        badge: 'ARCHETYPE • 3 RELICS',
+        accent: '#38b6ff',
+        icon: '🚩',
+        name: 'The Flagsmith Build (Cleared-Tile & Mine Detonation Meta)',
+        synergy: "Synergizes with Flagsmith's Belt + Cleared-Tile Flags + Kragmora / Wing-2 Flag Enemies!",
+        relics: [
+          {
+            name: 'Banner of Detonation',
+            rarity: 'RARE • 65g',
+            stat: 'Tapping/unflagging a confirmed mine blasts the nearest enemy for 2 DMG instead of hurting you (1/floor).',
+            mw: '⚒ +1 Masterwork: Blasts for 3 DMG & triggers 2×/floor!'
+          },
+          {
+            name: "Quartermaster's Satchel",
+            rarity: 'UNCOMMON • 48g',
+            stat: '+1 Melee DMG per 4 flags currently planted on the board.',
+            mw: '⚒ +1 Masterwork: +1 Melee DMG per 3 flags planted!'
+          },
+          {
+            name: 'Signal Pennant',
+            rarity: 'COMMON • 35g',
+            stat: 'Flagging a cleared tile reveals 1 safe orthogonal neighbor (2/floor).',
+            mw: '⚒ +1 Masterwork: Reveals 2 safe neighbors (3/floor)!'
+          }
+        ]
+      },
+      {
+        id: 'R2',
+        badge: 'ARCHETYPE • 3 RELICS',
+        accent: '#fe5f55',
+        icon: '🪓',
+        name: 'The Berserker / Glass Cannon Build (High-Risk Melee Meta)',
+        synergy: 'Synergizes with Sharp Sword, Warhammer, Vampire Fang & Wyrmfang Greatsword!',
+        relics: [
+          {
+            name: 'Blood-Forged Gauntlet',
+            rarity: 'RARE • 62g',
+            stat: '+1 Melee DMG per missing Heart; kills while at <=2 HP grant +1 Barrier.',
+            mw: '⚒ +1 Masterwork: +1 DMG per missing Heart + Barrier triggers at <=3 HP!'
+          },
+          {
+            name: "Executioner's Cleaver",
+            rarity: 'UNCOMMON • 52g',
+            stat: '+2 bonus DMG vs enemies at <=50% HP (watch out for M.E.G.A. Adaptive Override!).',
+            mw: '⚒ +1 Masterwork: +3 bonus DMG & triggers at <=60% HP!'
+          },
+          {
+            name: 'Cursed Whetstone',
+            rarity: 'UNCOMMON • 42g',
+            stat: '+2 Melee DMG permanently, −2 Max Flags per floor.',
+            mw: '⚒ +1 Masterwork: +3 Melee DMG, only −1 Max Flag per floor!'
+          }
+        ]
+      },
+      {
+        id: 'R3',
+        badge: 'ARCHETYPE • 3 RELICS',
+        accent: '#c084fc',
+        icon: '🔮',
+        name: 'The Oracle / Pure Logic Build (Minesweeper Mastery Meta)',
+        synergy: 'Synergizes with Scanner Orb, Lantern of Echoes & Eclipse Crown!',
+        relics: [
+          {
+            name: 'Prism Monocle',
+            rarity: 'RARE • 66g',
+            stat: 'Chording a 3+ tile refunds +1 Active Relic charge (1/floor) & reveals 1 hidden mine.',
+            mw: '⚒ +1 Masterwork: Refunds +1 charge 2×/floor & reveals 2 mines!'
+          },
+          {
+            name: "Cartographer's Compass",
+            rarity: 'RARE • 60g',
+            stat: 'Corner-Kills heal +1 HP (or grant +1 Barrier at full HP) + clear a 3×3 Shroud.',
+            mw: '⚒ +1 Masterwork: Grants BOTH +1 HP & +1 Barrier + clears 5×5 Shroud!'
+          },
+          {
+            name: 'Runic Chronometer',
+            rarity: 'UNCOMMON • 46g',
+            stat: '5 clean tile reveals without taking damage delays ALL enemy timers +1t.',
+            mw: '⚒ +1 Masterwork: Triggers every 4 clean reveals for +2t delay!'
+          }
+        ]
+      },
+      {
+        id: 'R4',
+        badge: 'ARCHETYPE • 3 RELICS',
+        accent: '#f5c542',
+        icon: '👑',
+        name: 'The Gilded Tycoon Build (Hoarder Economy & High-Stakes Goblin Meta)',
+        synergy: 'Synergizes with Golden Chalice, Greed Idol & Merchant Ledger!',
+        relics: [
+          {
+            name: 'Midas Signet',
+            rarity: 'RARE • 70g',
+            stat: '+1 Melee DMG per 100g held — rewards hoarding gold & raises Goblin heist stakes!',
+            mw: '⚒ +1 Masterwork: +1 Melee DMG per 75g held!'
+          },
+          {
+            name: 'Bribe Ledger',
+            rarity: 'UNCOMMON • 48g',
+            stat: 'Pay 15g to dismiss a Goblin peacefully for a −15% Shop discount OR claim 2× bounty on kill.',
+            mw: '⚒ +1 Masterwork: Dismiss costs 10g (−25% discount) OR 3× bounty on kill!'
+          },
+          {
+            name: "Tax Collector's Scale",
+            rarity: 'RARE • 58g',
+            stat: '+1 Max Flag & +3g per floor for each owned +1 Masterwork relic.',
+            mw: '⚒ +1 Masterwork: +1 Max Flag & +5g/floor per owned Masterwork relic!'
+          }
+        ]
+      },
+      {
+        id: 'R5',
+        badge: 'REWORK • CLARITY FIX',
+        accent: '#50d890',
+        icon: '💚',
+        name: 'Heart Locket vs Vitality Elixir Differentiation',
+        synergy: 'Eliminates shop item overlap so Vitality Elixir (Consumable Supply) and Heart Locket (Forgeable Relic) have unmistakable roles!',
+        isHeartRework: true
+      }
+    ];
+
+    function updateV21Summaries() {
+      updateSummaryText('v21-flag-summary', pickedFlagEnemies);
+      updateSummaryText('v21-marshal-summary', pickedMarshal);
+      updateSummaryText('v21-relic-summary', pickedRelicBuilds);
+    }
+
+    function renderV21FlagEnemies() {
+      const el = document.getElementById('v21-flag-enemies-grid');
+      if (!el) return;
+      el.innerHTML = '';
+
+      v21FlagEnemyOpts.forEach(opt => {
+        if (!v21SimState[opt.id]) v21SimState[opt.id] = { step: 0, timer: null };
+        const st = v21SimState[opt.id];
+        if (st.timer) { clearInterval(st.timer); st.timer = null; }
+
+        const active = pickedFlagEnemies.has(opt.id);
+        const card = document.createElement('article');
+        card.dataset.optId = opt.id;
+        card.className = `rounded-xl border p-4 space-y-3.5 transition flex flex-col ${active ? 'border-[var(--success)] bg-[var(--background)]' : 'border-[var(--border)] bg-[var(--background)]/75'}`;
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded text-xs font-extrabold bg-[var(--card)] border border-[var(--border)]">${opt.id}</span>
+                <span class="text-[11px] font-bold uppercase tracking-wider ${opt.badge === 'RECOMMENDED' ? 'text-[var(--success)]' : 'text-cyan-300'}">${opt.badge}</span>
+              </div>
+              <h4 class="font-bold text-base leading-snug">${opt.name}</h4>
+              <div class="text-xs font-semibold text-cyan-300">${opt.stats}</div>
+            </div>
+            <button type="button" class="v21-flag-pick-btn px-3 py-1 rounded-full text-xs font-bold border cursor-pointer shrink-0 transition ${active ? 'border-[var(--success)] text-[var(--success)] bg-[var(--success)]/10' : 'border-[var(--border)] text-[var(--muted-foreground)] hover:border-[var(--primary)]'}">
+              ${active ? '✓ PICK' : '+ ADD'}
+            </button>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${opt.desc}</p>
+
+          <!-- Live 3-Step 5x5 Cleared-Tile Flag Simulator -->
+          <div class="mt-auto rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-cyan-300">▶ 3-Step 5×5 Flag Demo</span>
+              <div class="flex items-center gap-1">
+                ${[0, 1, 2].map(i => `<button type="button" class="sim-step-btn w-6 h-6 rounded text-xs font-bold border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-step="${i}" data-active="${i === st.step}">${i + 1}</button>`).join('')}
+                <button type="button" class="sim-play-btn px-2 h-6 rounded text-[11px] font-bold border border-cyan-400 text-cyan-300 bg-[var(--background)] cursor-pointer ml-1">▶ Play</button>
+              </div>
+            </div>
+            <div class="sim-hud px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[11px] font-bold text-center text-[var(--foreground)]"></div>
+            <div>
+              <div class="sim-grid-5 max-w-[235px] mx-auto"></div>
+              <div class="sim-banner hidden mt-1.5 px-2.5 py-1 rounded-lg bg-[var(--warning)]/15 border border-[var(--warning)] text-[11px] font-extrabold text-[var(--warning)] text-center"></div>
+            </div>
+            <p class="sim-caption text-xs text-[var(--muted-foreground)] leading-snug min-h-[2.4rem]"></p>
+          </div>
+        `;
+
+        // Pick toggle in-place (preserves simulator step!)
+        const pickBtn = card.querySelector('.v21-flag-pick-btn');
+        pickBtn.addEventListener('click', () => {
+          const isNowPicked = !pickedFlagEnemies.has(opt.id);
+          if (isNowPicked) pickedFlagEnemies.add(opt.id);
+          else pickedFlagEnemies.delete(opt.id);
+          card.classList.toggle('border-[var(--success)]', isNowPicked);
+          card.classList.toggle('border-[var(--border)]', !isNowPicked);
+          pickBtn.textContent = isNowPicked ? '✓ PICK' : '+ ADD';
+          pickBtn.className = `v21-flag-pick-btn px-3 py-1 rounded-full text-xs font-bold border cursor-pointer shrink-0 transition ${isNowPicked ? 'border-[var(--success)] text-[var(--success)] bg-[var(--success)]/10' : 'border-[var(--border)] text-[var(--muted-foreground)] hover:border-[var(--primary)]'}`;
+          updateV21Summaries();
+        });
+
+        // 3-step 5x5 simulator controls
+        const gridEl = card.querySelector('.sim-grid-5');
+        const hudEl = card.querySelector('.sim-hud');
+        const bannerEl = card.querySelector('.sim-banner');
+        const capEl = card.querySelector('.sim-caption');
+        const stepBtns = card.querySelectorAll('.sim-step-btn');
+        const playBtn = card.querySelector('.sim-play-btn');
+
+        function drawStep(stepIdx) {
+          st.step = stepIdx;
+          const s = opt.steps[stepIdx];
+          hudEl.textContent = s.hud;
+          capEl.textContent = s.caption;
+          if (s.banner) {
+            bannerEl.textContent = s.banner;
+            bannerEl.classList.remove('hidden');
+          } else {
+            bannerEl.classList.add('hidden');
+          }
+          gridEl.innerHTML = s.cells.map(c => `<div class="sim-cell text-[11px] ${c.cls}" ${c.tip ? `title="${c.tip}"` : ''}>${c.txt}</div>`).join('');
+          stepBtns.forEach(b => { b.dataset.active = String(Number(b.dataset.step) === stepIdx); });
+        }
+
+        function stopPlay() {
+          if (st.timer) { clearInterval(st.timer); st.timer = null; }
+          playBtn.textContent = '▶ Play';
+          playBtn.classList.remove('bg-cyan-400', 'text-[#041820]');
+        }
+
+        stepBtns.forEach(b => {
+          b.addEventListener('click', () => {
+            stopPlay();
+            drawStep(Number(b.dataset.step));
+          });
+        });
+
+        playBtn.addEventListener('click', () => {
+          if (st.timer) {
+            stopPlay();
+          } else {
+            playBtn.textContent = '⏸ Pause';
+            playBtn.classList.add('bg-cyan-400', 'text-[#041820]');
+            drawStep((st.step + 1) % opt.steps.length);
+            st.timer = setInterval(() => {
+              drawStep((st.step + 1) % opt.steps.length);
+            }, 1900);
+          }
+        });
+
+        drawStep(st.step);
+        el.appendChild(card);
+      });
+    }
+
+    function renderV21Marshal() {
+      const el = document.getElementById('v21-marshal-grid');
+      if (!el) return;
+      el.innerHTML = '';
+
+      v21MarshalOpts.forEach(opt => {
+        const active = pickedMarshal.has(opt.id);
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.dataset.optId = opt.id;
+        card.dataset.picked = String(active);
+        card.className = `text-left p-4 rounded-xl border transition cursor-pointer flex flex-col space-y-2.5 ${active ? 'border-[var(--success)] bg-[var(--background)] shadow-lg' : 'border-[var(--border)] bg-[var(--background)]/70 opacity-85 hover:opacity-100'}`;
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2 w-full">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded text-xs font-extrabold bg-[var(--card)] border border-[var(--border)]">${opt.id}</span>
+                <span class="text-[11px] font-bold uppercase tracking-wider" style="color:${opt.accent}">${opt.badge}</span>
+              </div>
+              <h4 class="font-bold text-sm sm:text-base mt-1.5">${opt.icon} ${opt.name}</h4>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold border shrink-0 ${active ? 'border-[var(--success)] text-[var(--success)] bg-[var(--success)]/10' : 'border-[var(--border)] text-[var(--muted-foreground)]'}">
+              ${active ? '✓ PICK' : '+ ADD'}
+            </span>
+          </div>
+          <div class="text-xs font-semibold text-[var(--primary)]">${opt.tag}</div>
+          <ul class="space-y-1 text-xs text-[var(--muted-foreground)] list-disc pl-4 leading-relaxed flex-1">
+            ${opt.bullets.map(b => `<li>${b}</li>`).join('')}
+          </ul>
+          <div class="pt-2 border-t border-[var(--border)]/70 text-[11px] font-medium text-[var(--foreground)]/90">${opt.summary}</div>
+        `;
+        card.addEventListener('click', () => {
+          if (pickedMarshal.has(opt.id)) pickedMarshal.delete(opt.id);
+          else pickedMarshal.add(opt.id);
+          renderV21Marshal();
+          updateV21Summaries();
+        });
+        el.appendChild(card);
+      });
+    }
+
+    function renderV21RelicBuilds() {
+      const el = document.getElementById('v21-relic-builds-grid');
+      if (!el) return;
+      el.innerHTML = '';
+
+      v21RelicBuildOpts.forEach(opt => {
+        const active = pickedRelicBuilds.has(opt.id);
+        const card = document.createElement('article');
+        card.dataset.optId = opt.id;
+        card.className = `rounded-xl border p-4 space-y-3.5 transition ${active ? 'border-[var(--success)] bg-[var(--background)]' : 'border-[var(--border)] bg-[var(--background)]/70 opacity-85'}`;
+
+        let bodyHtml = '';
+        if (opt.isHeartRework) {
+          bodyHtml = `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              <div class="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--card)] space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-bold uppercase tracking-wider text-cyan-300">SHOP SUPPLY (CONSUMABLE)</span>
+                  <span class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] font-bold text-[var(--warning)]">Instant Use</span>
+                </div>
+                <div class="font-bold text-sm">🧪 Vitality Elixir (Unchanged)</div>
+                <p class="text-[var(--muted-foreground)] leading-relaxed">One-shot Peddler's Camp consumable supply: drink immediately for <strong>+1 Max HP &amp; +1 Heal</strong>. Zero relic slot used, cannot be forged at the Anvil.</p>
+              </div>
+              <div class="p-3.5 rounded-xl border border-[var(--success)] bg-[var(--card)] space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-bold uppercase tracking-wider text-[var(--success)]">FORGEABLE RELIC (UPGRADED!)</span>
+                  <span class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--warning)] font-bold text-[var(--warning)]">⚒ Anvil Upgradeable</span>
+                </div>
+                <div class="font-bold text-sm">💚 Heart Locket (v2.1 Rework)</div>
+                <p class="text-[var(--foreground)] leading-relaxed"><strong>Base:</strong> <strong>+1 Max HP</strong> &amp; <strong>Auto-Heal +1 HP every 2 floors</strong> upon descending!</p>
+                <p class="text-[11px] font-semibold text-[var(--warning)] bg-[var(--background)] border border-[var(--border)] rounded-lg px-2.5 py-1.5">⚒ +1 Masterwork: +2 Max HP &amp; Auto-Heal +1 HP EVERY floor!</p>
+              </div>
+            </div>
+          `;
+        } else {
+          bodyHtml = `
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+              ${opt.relics.map(r => `
+                <div class="p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] flex flex-col space-y-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold text-sm text-[var(--foreground)]">${r.name}</span>
+                    <span class="text-[10px] font-bold uppercase text-[var(--warning)] shrink-0">${r.rarity}</span>
+                  </div>
+                  <p class="text-[var(--muted-foreground)] leading-relaxed flex-1">${r.stat}</p>
+                  <div class="text-[11px] text-[var(--warning)] bg-[var(--background)] border border-[var(--border)] rounded-lg px-2 py-1">${r.mw}</div>
+                </div>
+              `).join('')}
+            </div>
+          `;
+        }
+
+        card.innerHTML = `
+          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded text-xs font-extrabold bg-[var(--card)] border border-[var(--border)]">${opt.id}</span>
+                <span class="text-[11px] font-bold uppercase tracking-wider" style="color:${opt.accent}">${opt.badge}</span>
+              </div>
+              <h4 class="font-bold text-base">${opt.icon} ${opt.name}</h4>
+              <div class="text-xs font-semibold text-[var(--primary)]">🔗 ${opt.synergy}</div>
+            </div>
+            <button type="button" class="v21-relic-pick-btn px-3.5 py-1.5 rounded-full text-xs font-bold border cursor-pointer shrink-0 transition ${active ? 'border-[var(--success)] text-[var(--success)] bg-[var(--success)]/10' : 'border-[var(--border)] text-[var(--muted-foreground)] hover:border-[var(--primary)]'}">
+              ${active ? '✓ PICK' : '+ ADD'}
+            </button>
+          </div>
+          ${bodyHtml}
+        `;
+
+        const pickBtn = card.querySelector('.v21-relic-pick-btn');
+        pickBtn.addEventListener('click', () => {
+          if (pickedRelicBuilds.has(opt.id)) pickedRelicBuilds.delete(opt.id);
+          else pickedRelicBuilds.add(opt.id);
+          renderV21RelicBuilds();
+          updateV21Summaries();
+        });
+        el.appendChild(card);
+      });
+    }
+
+    function wireV21ZoomImages() {
+      document.querySelectorAll('[data-v21-zoom]').forEach(wrap => {
+        if (wrap.dataset.zoomWired) return;
+        wrap.dataset.zoomWired = '1';
+        wrap.addEventListener('click', () => {
+          const img = wrap.querySelector('img');
+          const src = img ? img.getAttribute('src') : wrap.dataset.v21Zoom;
+          openLightbox(src, wrap.dataset.v21Title, wrap.dataset.v21Sub);
+        });
+      });
+    }
+
+    function renderV21Proposals() {
+      renderV21FlagEnemies();
+      renderV21Marshal();
+      renderV21RelicBuilds();
+      wireV21ZoomImages();
+      updateV21Summaries();
+    }
+
     // 1-Click Copy My Picks button so clicking cards translates straight into a chat paste!
     const copyBtn = document.getElementById('copy-votes-btn');
     const copyToast = document.getElementById('copy-toast');
@@ -1889,6 +2614,9 @@
     }
     if (copyBtn) {
       copyBtn.addEventListener('click', () => {
+        const v21FArr = Array.from(pickedFlagEnemies);
+        const v21MArr = Array.from(pickedMarshal);
+        const v21RArr = Array.from(pickedRelicBuilds);
         const bArr = Array.from(pickedBosses);
         const uArr = Array.from(pickedUI);
         const nArr = Array.from(pickedNext);
@@ -1896,6 +2624,9 @@
         const gArr = Array.from(pickedGoblins);
         const cutSlimes = slimes.filter((_, i) => votes[i] === 'cut').map(s => s.name);
         const parts = [];
+        if (v21FArr.length) parts.push(`v2.1 Flag Enemies: ${v21FArr.join(' + ')}`);
+        if (v21MArr.length) parts.push(`v2.1 Marshal Rework: ${v21MArr.join(' + ')}`);
+        if (v21RArr.length) parts.push(`v2.1 Relic Builds: ${v21RArr.join(' + ')}`);
         if (bArr.length) parts.push(`Bosses: ${bArr.join(' + ')}`);
         if (uArr.length) parts.push(`UI: ${uArr.join(' + ')}`);
         if (nArr.length) parts.push(`Next: ${nArr.join(' + ')}`);
@@ -1920,11 +2651,25 @@
     // TAB 9: CHANGELOG & RELEASE LOG (Synced with scripts/changelog_data.gd + v1.0.0 Prototype)
     const CHANGELOG_ENTRIES = [
       {
+        version: 'v2.0.2',
+        date: 'Jan 2, 2027',
+        title: 'Shardling Unlock Fix, Recall All Flags, Proto-M.E.G.A. & Spell UI Polish',
+        badge: 'LATEST • SHIPPED LIVE',
+        accent: 'var(--success)',
+        tags: ['Shardling Fix', 'Recall All Flags', 'Proto-M.E.G.A.', 'Spell UI'],
+        highlights: [
+          'Pyrite Shardling Lock Fix: Shardlings now stay pinned ONLY while all 4 orthogonal flags remain in place — removing or recalling any surrounding flag immediately lets the Shardling break free and resume its 4t countdown.',
+          'Recall All Flags: added a one-click flag retrieval button that clears every unrevealed and cleared-tile flag on the board and returns them straight to your Flag Quiver.',
+          'New Enemy — Proto-M.E.G.A. (Floors 9–11): compact obsidian-and-gold scout automatons (3 HP • 8t • 2 DMG) with Anti-One-Shot Adaptive Override and 3×3 Kinetic Leaps to train knights before Floor 12\'s full M.E.G.A. juggernauts.',
+          'Monster Almanac & Spell UI Polish: added the Proto-M.E.G.A. codex entry (22 total) and refined boss spell alert banners.'
+        ]
+      },
+      {
         version: 'v2.0.1',
         date: 'Jan 2, 2027',
         title: 'UI Polish: Zero-Tofu Web Icons, Desktop Cards & Mobile Boss HUD',
-        badge: 'LATEST • SHIPPED LIVE',
-        accent: 'var(--success)',
+        badge: 'SHIPPED',
+        accent: 'var(--primary)',
         tags: ['Zero Tofu Glyphs', 'Desktop Cards', 'Mobile Boss HUD', '16:9 Mobile Intro'],
         highlights: [
           'Desktop Relic & Shop Overlays Fixed: Starting Relic, Floor Spoils, and Peddler Shop cards now lay out horizontally side-by-side on desktop with strict viewport height clamping & scrolling so bottom buttons never clip off-screen.',
@@ -2049,6 +2794,7 @@
     }
 
     function init() {
+      renderV21Proposals();
       renderChangelog();
       renderAllMech();
       renderBossAndUI();

@@ -1267,7 +1267,145 @@ def make_flag_cleared() -> Image.Image:
     return add_outline(img)
 
 
+# =============================================================================
+# 12. enemy_mini_mega.png (36x36) — Proto-M.E.G.A. Scout Automaton!
+#     Compact mini-P.E.K.K.A.-style horned obsidian-and-gold samurai scout
+#     with glowing magenta visor eyes, reactor core & mini crystal cleaver!
+# =============================================================================
+
+def make_enemy_mini_mega() -> Image.Image:
+    W, H = 36, 36
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    px = img.load()
+    d = ImageDraw.Draw(img)
+
+    # Obsidian-steel, eclipse gold, and neon-magenta crystal palette
+    ob_hi = rgba("7c78a6")
+    ob_lt = rgba("504b75")
+    ob_md = rgba("312d4d")
+    ob_dk = rgba("1d1a30")
+    ob_bk = rgba("120f21")
+
+    gd_wh = rgba("fff6bd")
+    gd_hi = rgba("f7c948")
+    gd_md = rgba("bf8219")
+    gd_dk = rgba("784a0b")
+
+    mg_wh = rgba("ffffff")
+    mg_pk = rgba("ff9ef2")
+    mg_hi = rgba("ff45db")
+    mg_md = rgba("b81ce8")
+    mg_dk = rgba("630d8a")
+
+    # 1. Mini Crystal-Edged Cleaver held upright on Right (x=25..34, y=5..31)
+    d.polygon([(27, 9), (32, 5), (34, 8), (32, 24), (27, 24)], fill=ob_md)
+    d.polygon([(27, 9), (30, 6), (30, 23), (27, 23)], fill=ob_lt)
+    # Blazing faceted magenta crystal cutting edge along outer right edge
+    d.polygon([(30, 6), (33, 5), (34, 9), (33, 23), (31, 23)], fill=mg_md)
+    d.line([(32, 6), (33, 9), (32, 22)], fill=mg_pk, width=1)
+    put_px(px, W, H, 32, 7, mg_wh)
+    put_px(px, W, H, 33, 10, mg_wh)
+    put_px(px, W, H, 32, 14, mg_wh)
+    # Golden crossguard & stubby pommel
+    d.rectangle([25, 23, 33, 25], fill=gd_hi)
+    d.line([(25, 23), (32, 23)], fill=gd_wh)
+    d.rectangle([28, 25, 30, 30], fill=ob_dk)
+    d.rectangle([27, 30, 31, 31], fill=gd_md)
+    put_px(px, W, H, 28, 30, gd_wh)
+
+    # 2. Stubby Armored Samurai Greaves planted solidly (y=26..33)
+    for lx0, lit in ((9, True), (18, False)):
+        d.polygon([(lx0, 26), (lx0 + 5, 26), (lx0 + 6, 33), (lx0 - 1, 33)], fill=ob_md if lit else ob_dk)
+        d.rectangle([lx0, 27, lx0 + 2, 32], fill=ob_lt if lit else ob_md)
+        d.line([(lx0, 27), (lx0, 32)], fill=ob_hi if lit else ob_lt)
+        # Golden knee trim
+        d.rectangle([lx0 + 1, 28, lx0 + 4, 29], fill=gd_hi if lit else gd_md)
+        d.line([(lx0, 32), (lx0 + 5, 32)], fill=gd_md)
+
+    # 3. Compact Armored Torso & Gold Samurai Belt (x=8..24, y=16..27)
+    d.polygon([(8, 17), (24, 17), (23, 27), (9, 27)], fill=ob_md)
+    d.polygon([(9, 17), (16, 17), (16, 25), (10, 25)], fill=ob_lt)
+    d.line([(10, 17), (15, 17)], fill=ob_hi)
+    d.polygon([(16, 17), (23, 17), (22, 25), (16, 25)], fill=ob_dk)
+    # Gold chest V-trim & belt
+    d.line([(9, 18), (16, 21), (23, 18)], fill=gd_hi, width=1)
+    d.rectangle([9, 24, 23, 26], fill=gd_md)
+    d.rectangle([10, 24, 16, 25], fill=gd_hi)
+    d.rectangle([14, 23, 18, 27], fill=gd_wh)
+    d.rectangle([15, 24, 17, 26], fill=mg_hi)
+
+    # Compact Glowing Magenta Core in chest center
+    d.polygon([(16, 19), (19, 21), (16, 23), (13, 21)], fill=ob_bk)
+    d.polygon([(16, 20), (18, 21), (16, 22), (14, 21)], fill=mg_pk)
+    put_px(px, W, H, 16, 21, mg_wh)
+
+    # 4. Compact Spiked Obsidian-and-Gold Pauldrons & Gauntlets (x=3..29, y=14..26)
+    # Left pauldron (lit) + single crystal spike
+    d.polygon([(4, 19), (7, 15), (12, 16), (11, 22), (4, 22)], fill=ob_lt)
+    d.line([(5, 18), (11, 17)], fill=ob_hi)
+    d.line([(5, 21), (11, 21)], fill=gd_hi)
+    d.rounded_rectangle([4, 22, 9, 27], radius=1, fill=ob_md)
+    d.rectangle([5, 23, 7, 26], fill=ob_lt)
+    draw_crystal_spike(img, (5, 16), (9, 15), (3, 10), mg_wh, mg_pk, mg_hi, mg_dk)
+
+    # Right pauldron + gauntlet gripping cleaver
+    d.polygon([(28, 19), (25, 15), (20, 16), (21, 22), (28, 22)], fill=ob_dk)
+    d.line([(21, 21), (27, 21)], fill=gd_md)
+    d.rounded_rectangle([23, 22, 29, 26], radius=1, fill=ob_dk)
+    d.rectangle([24, 23, 27, 25], fill=ob_md)
+    draw_crystal_spike(img, (23, 15), (27, 16), (28, 10), mg_wh, mg_hi, mg_md, mg_dk)
+
+    # 5. Oversized Compact Mini-P.E.K.K.A. Horned Obsidian Kabuto Helm! (x=9..23, y=2..18)
+    # Twin stubby upward-curving magenta crystal horns
+    fill_tapered_curve(
+        px, W, H,
+        [(12, 9), (8, 7), (7, 3)],
+        2.4, 0.4, mg_wh, mg_pk, mg_dk, col_tip=mg_wh,
+    )
+    fill_tapered_curve(
+        px, W, H,
+        [(20, 9), (24, 7), (25, 3)],
+        2.4, 0.4, mg_pk, mg_hi, mg_dk, col_tip=mg_wh,
+    )
+    # Gold horn-base collars
+    d.rectangle([10, 8, 13, 10], fill=gd_hi)
+    d.rectangle([19, 8, 22, 10], fill=gd_md)
+
+    # Chunky obsidian kabuto dome & mask
+    d.polygon([(10, 8), (16, 5), (22, 8), (23, 15), (20, 18), (12, 18), (9, 15)], fill=ob_md)
+    d.polygon([(11, 8), (16, 6), (16, 12), (10, 12)], fill=ob_hi)
+    d.polygon([(17, 6), (21, 8), (22, 15), (17, 17)], fill=ob_dk)
+    # Gilded forehead crest diamond
+    d.polygon([(16, 6), (18, 9), (16, 11), (14, 9)], fill=gd_hi)
+    put_px(px, W, H, 16, 8, gd_wh)
+
+    # Dark horizontal visor slit + PIERCING GLOWING MAGENTA EYES!
+    d.rectangle([10, 11, 22, 15], fill=ob_bk)
+    # Central iron nose bar
+    d.rectangle([15, 12, 17, 17], fill=ob_lt)
+    # Left glowing neon-magenta eye
+    d.polygon([(11, 12), (14, 13), (14, 14), (11, 14)], fill=mg_hi)
+    put_px(px, W, H, 12, 13, mg_wh)
+    put_px(px, W, H, 13, 13, mg_pk)
+    # Right glowing neon-magenta eye
+    d.polygon([(21, 12), (18, 13), (18, 14), (21, 14)], fill=mg_hi)
+    put_px(px, W, H, 20, 13, mg_wh)
+    put_px(px, W, H, 19, 13, mg_pk)
+    # Lower jaw gold trim
+    d.line([(12, 16), (20, 16)], fill=gd_md, width=1)
+
+    return add_outline(img)
+
+
 def main() -> None:
+    import sys
+
+    only_filter = None
+    if "--only" in sys.argv:
+        idx = sys.argv.index("--only")
+        if idx + 1 < len(sys.argv):
+            only_filter = sys.argv[idx + 1].strip().lower()
+
     generators = [
         ("boss_vaelkor.png", make_boss_vaelkor),
         ("boss_anchor.png", make_boss_anchor),
@@ -1276,12 +1414,15 @@ def main() -> None:
         ("boss_sovereign.png", make_boss_sovereign),
         ("enemy_marshal.png", make_enemy_marshal),
         ("enemy_mega.png", make_enemy_mega),
+        ("enemy_mini_mega.png", make_enemy_mini_mega),
         ("echo_bren.png", make_echo_bren),
         ("echo_mira.png", make_echo_mira),
         ("echo_veyra.png", make_echo_veyra),
         ("flag_cleared.png", make_flag_cleared),
     ]
     for fname, fn in generators:
+        if only_filter is not None and only_filter not in fname.lower():
+            continue
         img = fn()
         out_path = os.path.join(SPRITE_DIR, fname)
         img.save(out_path)

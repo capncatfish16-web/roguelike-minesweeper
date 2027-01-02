@@ -72,9 +72,9 @@ const FLOORS := [
 	{"w": 13, "h": 13, "mines": 28, "traps": 3, "treasure": 3, "slimes": ["bone", "frost"], "goblins": 1, "exile": false, "sym": 1, "sym_slimes": ["venom"], "special_goblins": ["burrower"], "locked": 2, "enemy_hp": 3, "boss": ""},
 	{"w": 14, "h": 14, "mines": 28, "traps": 3, "treasure": 2, "slimes": [], "goblins": 0, "exile": false, "sym": 0, "sym_slimes": [], "special_goblins": [], "locked": 0, "enemy_hp": 3, "boss": "kragmora"},
 	# Wing 3: Floors 9-12 (The Hollow Sovereign)
-	{"w": 13, "h": 13, "mines": 28, "traps": 3, "treasure": 3, "slimes": ["cinder", "venom", "gilded"], "goblins": 2, "exile": false, "sym": 0, "sym_slimes": [], "special_goblins": ["briber"], "locked": 2, "enemy_hp": 3, "boss": ""},
-	{"w": 14, "h": 14, "mines": 32, "traps": 4, "treasure": 3, "slimes": ["bone", "cinder", "frost"], "goblins": 0, "exile": false, "sym": 1, "sym_slimes": ["venom"], "special_goblins": ["burrower", "briber"], "locked": 2, "enemy_hp": 3, "boss": ""},
-	{"w": 14, "h": 14, "mines": 35, "traps": 4, "treasure": 4, "slimes": ["bone", "cinder", "venom"], "goblins": 0, "exile": false, "sym": 2, "sym_slimes": ["frost", "cinder"], "special_goblins": ["briber", "burrower"], "locked": 2, "enemy_hp": 3, "boss": ""},
+	{"w": 13, "h": 13, "mines": 28, "traps": 3, "treasure": 3, "slimes": ["cinder", "venom", "gilded"], "goblins": 2, "exile": false, "sym": 0, "sym_slimes": [], "special_goblins": ["briber"], "mini_megas": 1, "locked": 2, "enemy_hp": 3, "boss": ""},
+	{"w": 14, "h": 14, "mines": 32, "traps": 4, "treasure": 3, "slimes": ["bone", "cinder", "frost"], "goblins": 0, "exile": false, "sym": 1, "sym_slimes": ["venom"], "special_goblins": ["burrower", "briber"], "mini_megas": 2, "locked": 2, "enemy_hp": 3, "boss": ""},
+	{"w": 14, "h": 14, "mines": 35, "traps": 4, "treasure": 4, "slimes": ["bone", "cinder", "venom"], "goblins": 0, "exile": false, "sym": 2, "sym_slimes": ["frost", "cinder"], "special_goblins": ["briber", "burrower"], "mini_megas": 2, "locked": 2, "enemy_hp": 3, "boss": ""},
 	{"w": 15, "h": 15, "mines": 34, "traps": 4, "treasure": 3, "slimes": [], "goblins": 0, "exile": false, "sym": 0, "sym_slimes": [], "special_goblins": [], "locked": 0, "enemy_hp": 3, "boss": "sovereign"},
 ]
 
@@ -229,11 +229,12 @@ func start_floor() -> void:
 		var slimes_arr: Array = f.get("slimes", ["emerald"])
 		var sym_slimes_arr: Array = f.get("sym_slimes", [])
 		var special_gobs: Array = f.get("special_goblins", [])
+		var mini_mega_count := int(f.get("mini_megas", 0))
 		board.setup(
 			f["mines"], f["traps"], f["treasure"], slimes_arr.size(), f["locked"],
 			f["enemy_hp"], period,
 			int(f.get("goblins", 0)), bool(f.get("exile", false)), int(f.get("sym", 0)),
-			traces, gperiod, slimes_arr, sym_slimes_arr, pbonus, special_gobs
+			traces, gperiod, slimes_arr, sym_slimes_arr, pbonus, special_gobs, mini_mega_count
 		)
 		# Frostbite Charm slows Frost Slimes (+3t, or ALL slimes when +1 Masterwork!)
 		if has_relic("frostbite_charm"):
@@ -251,6 +252,10 @@ func start_floor() -> void:
 			bestiary_event.emit("slime_" + c.slime_type, "seen", 1)
 		elif c.is_goblin():
 			bestiary_event.emit("goblin_" + c.goblin_role, "seen", 1)
+		elif c.is_special_enemy():
+			var b_entry := _special_bestiary_id(c.enemy_kind)
+			if b_entry != "":
+				bestiary_event.emit(b_entry, "seen", 1)
 		elif c.kind == Cell.Kind.LOCKED:
 			bestiary_event.emit("hazard_vault", "seen", 1)
 
@@ -291,6 +296,12 @@ func start_floor() -> void:
 		msg = "Floor 6: Cinder Forge — Cinder Slime, Gilded Mimic & Gilded Herald!"
 	elif floor_index == 6:
 		msg = "Floor 7: Sunken Ossuary — Armored Bone Slime! Crack visors with 1 melee hit first."
+	elif floor_index == 8:
+		msg = "Floor 9: Eclipse Gallery -- Proto-M.E.G.A. scout detected! Beware Anti-One-Shot Adapt & 3x3 Leap!"
+	elif floor_index == 9:
+		msg = "Floor 10: Shattered Bastion -- Twin Proto-M.E.G.A. scouts patrol the flagstones!"
+	elif floor_index == 10:
+		msg = "Floor 11: Threshold of the Hollow -- Twin Proto-M.E.G.A.s guard the descent to the Sanctum!"
 	_notify(msg, NO_POS, C_ARCANE if boss_type != "" else C_INFO)
 
 	if has_relic("healing_herb") and hp < max_hp:
@@ -730,6 +741,7 @@ func primary_action(p: Vector2i) -> void:
 	if not c.revealed and c.flagged:
 		c.flagged = false
 		sfx_event.emit("flag_remove", p, {"auto_unflag": true})
+		_check_shardling_locks()
 
 	_ensure_generated(p, events)
 	if c.is_soul_vault():
@@ -787,6 +799,22 @@ func secondary_action(p: Vector2i) -> void:
 		elif board.boss_id == "sovereign" and board.boss_phase == 2:
 			_check_sovereign_mirror_shatter()
 		changed.emit()
+
+
+## Recalls all flags on the board (both unrevealed and cleared-tile markers) back to the Flag Quiver.
+## Immediately unlocks any flag-pinned Shardlings and triggers UI / auto-save refresh.
+func recall_all_flags() -> int:
+	if state != State.PLAYING or board == null:
+		return 0
+	var removed := board.recall_all_flags()
+	if removed <= 0:
+		return 0
+	_check_shardling_locks()
+	sfx_event.emit("flag_cleared_remove", NO_POS, {"recalled": removed})
+	boss_sfx_requested.emit("flag_cleared_remove")
+	_notify("Recalled %d flag%s to quiver." % [removed, "" if removed == 1 else "s"], NO_POS, C_INFO)
+	changed.emit()
+	return removed
 
 
 ## Instant self-cast active relic (Aegis Greatshield & Legendary Sovereign's Hourglass!).
@@ -877,6 +905,8 @@ func _after_action(events: Array) -> void:
 				continue
 			if ec.enemy_kind == "mega":
 				_corner_damage_mega(q, more)
+			elif ec.enemy_kind == "mini_mega":
+				_corner_damage_mini_mega(q, more)
 			else:
 				_notify("Cornered!", q, C_GOOD)
 				_slay(q, more, false, true)
@@ -1010,6 +1040,11 @@ func _special_enemy_turn_action(p: Vector2i) -> void:
 			boss_sfx_requested.emit("boss_attack")
 			sfx_event.emit("mine", p, {})
 			_damage(c.enemy_damage, p)
+		"mini_mega":
+			_notify("Proto-M.E.G.A. cleaver slash! -%d HP!" % c.enemy_damage, p, C_BAD)
+			boss_sfx_requested.emit("boss_attack")
+			sfx_event.emit("cinder_burst", p, {})
+			_damage(c.enemy_damage, p)
 		"echo_bren", "echo_mira", "echo_veyra":
 			_notify("%s strikes! Corner to FREE!" % _echo_name(c.enemy_kind), p, C_ARCANE)
 			sfx_event.emit("slime_hit", p, {})
@@ -1062,6 +1097,8 @@ func _wake_enemy(p: Vector2i) -> void:
 		return
 	c.enemy_awake = true
 	if c.is_special_enemy():
+		if c.enemy_kind == "mini_mega":
+			_notify("Proto-M.E.G.A. online! Anti-One-Shot & 3x3 Leap!", p, Color("ff9e42"))
 		sfx_event.emit("slime_wake", p, {})
 		return
 	if c.is_goblin():
@@ -1400,6 +1437,7 @@ func _check_kragmora_harmonic_shatter() -> void:
 			board.spawn_special_enemy(sp, "shardling", 2, 4, 1, true, false)
 			bestiary_event.emit("boss_shardling", "seen", 1)
 	_notify("Kragmora's quarry fractures — two frantic Shardlings skitter across the stone!", board.boss_origin, C_GOLD)
+	_check_shardling_locks()
 
 
 func _check_shardling_locks() -> void:
@@ -1407,13 +1445,19 @@ func _check_shardling_locks() -> void:
 		return
 	for p in board.living_enemies():
 		var c := board.get_cell(p)
-		if c.enemy_kind == "shardling" and not c.enemy_locked:
-			if board.is_shardling_flag_locked(p):
-				c.enemy_locked = true
-				bestiary_event.emit("boss_shardling", "cornered", 1)
-				_notify("SHARDLING LOCKED! Surrounded by flags — permanently neutralized!", p, C_GOOD)
-				sfx_event.emit("defuse", p, {})
-				boss_sfx_requested.emit("shardling_lock")
+		if c.enemy_kind != "shardling":
+			continue
+		var locked_now := board.is_shardling_flag_locked(p)
+		if locked_now and not c.enemy_locked:
+			c.enemy_locked = true
+			bestiary_event.emit("boss_shardling", "cornered", 1)
+			_notify("Shardling pinned by flags!", p, C_INFO)
+			sfx_event.emit("defuse", p, {})
+			boss_sfx_requested.emit("shardling_lock")
+		elif not locked_now and c.enemy_locked:
+			c.enemy_locked = false
+			_notify("Shardling breaks free!", p, C_BAD)
+			sfx_event.emit("slime_wake", p, {})
 
 
 func _tick_kragmora() -> void:
@@ -1760,6 +1804,20 @@ func _corner_damage_mega(p: Vector2i, events: Array) -> void:
 		sfx_event.emit("mega_leap", landing, {"from": p})
 
 
+func _corner_damage_mini_mega(p: Vector2i, events: Array) -> void:
+	var c := board.get_cell(p)
+	var dmg := mini(2, maxi(1, 2 - c.mega_armor))
+	c.enemy_hp -= dmg
+	if c.enemy_hp <= 0:
+		_notify("Proto-M.E.G.A. dismantled!", p, C_GOLD)
+		_slay(p, events, false, true)
+	else:
+		_notify("Proto-M.E.G.A. cornered (-%d HP)! 3x3 Leap!" % dmg, p, C_GOLD)
+		var landing := board.leap_mini_mega(p)
+		boss_sfx_requested.emit("mega_leap")
+		sfx_event.emit("mega_leap", landing, {"from": p})
+
+
 func _on_boss_defeated() -> void:
 	var bid := board.boss_id
 	var bname := board.boss_name
@@ -1912,6 +1970,33 @@ func _attack_enemy(p: Vector2i, events: Array) -> void:
 				boss_sfx_requested.emit("mega_leap")
 				sfx_event.emit("mega_leap", landing, {"from": p})
 				_notify("M.E.G.A. KINETIC LEAP! 5x5 sector scrambled!", landing, Color("ff9e42"))
+		return
+
+	# Proto-M.E.G.A. Anti-One-Shot Cap + Mini Adaptive Override + 3x3 Kinetic Leap!
+	if c.enemy_kind == "mini_mega":
+		var actual_dmg := 0
+		if dmg >= 3 or (dmg >= c.enemy_hp and c.enemy_hp >= c.enemy_max_hp):
+			actual_dmg = 1
+			c.mega_armor += 1
+			c.enemy_timer = maxi(1, c.enemy_timer - 1)
+			boss_sfx_requested.emit("mega_adapt")
+			sfx_event.emit("mega_adapt", p, {})
+			_notify("[ADAPT] Proto-M.E.G.A. resists overkill! DMG->1, +1 Armor (%d), -1t!" % c.mega_armor, p, C_BAD)
+		else:
+			actual_dmg = mini(2, maxi(1, dmg - c.mega_armor))
+			_notify("Proto-M.E.G.A. hit for %d DMG!" % actual_dmg, p, C_INFO)
+		c.enemy_hp -= actual_dmg
+		if c.enemy_hp <= 0:
+			_notify("Proto-M.E.G.A. DESTROYED!", p, C_GOLD)
+			_slay(p, events, true, false)
+		else:
+			sfx_event.emit("slime_hit", p, {})
+			_damage(1, p)
+			if state == State.PLAYING:
+				var landing := board.leap_mini_mega(p)
+				boss_sfx_requested.emit("mega_leap")
+				sfx_event.emit("mega_leap", landing, {"from": p})
+				_notify("Proto-M.E.G.A. Kinetic Leap! 3x3 patch scrambled!", landing, Color("ff9e42"))
 		return
 
 	c.enemy_hp -= dmg
@@ -2124,6 +2209,15 @@ func _handle_special_enemy_slay(ekind: String, p: Vector2i, events: Array, melee
 				board.sync_boss_zones()
 				boss_sfx_requested.emit("boss_broken")
 				boss_spell_cast.emit("SOVEREIGN BROKEN — EXECUTE!", "Click The Hollow Sovereign to deliver the final blow!", C_GOLD)
+		"mini_mega":
+			sfx_event.emit("mine", p, {})
+			var bounty := _scale_gold(14)
+			gold += bounty
+			stats["gold_earned"] += bounty
+			sfx_event.emit("coin", p, {"amount": bounty})
+			if has_relic("greed_idol"):
+				relic_triggered.emit("greed_idol")
+			_notify("Proto-M.E.G.A. scrapped! +%dg bounty!" % bounty, p, C_GOLD)
 		"echo_bren", "echo_mira", "echo_veyra":
 			var ename := _echo_name(ekind)
 			if was_cornered:
@@ -2171,6 +2265,7 @@ func _special_bestiary_id(ekind: String) -> String:
 	match ekind:
 		"shardling": return "boss_shardling"
 		"eclipse_marshal": return "boss_eclipse_marshal"
+		"mini_mega": return "boss_mini_mega"
 		"mega": return "boss_mega"
 		"echo_bren", "echo_mira", "echo_veyra": return "boss_vanguard_echo"
 		_: return ""

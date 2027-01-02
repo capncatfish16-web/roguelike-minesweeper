@@ -3,9 +3,20 @@ extends RefCounted
 ## Versioned release history for Delvesweeper's "What's New" modal & title badge.
 ## Ordered newest-first.
 
-const CURRENT_VERSION := "2.0.1"
+const CURRENT_VERSION := "2.0.2"
 
 const ENTRIES: Array[Dictionary] = [
+	{
+		"version": "2.0.2",
+		"date": "Jan 2, 2027",
+		"title": "Shardling Unlock Fix, Recall All Flags, Proto-M.E.G.A. & Spell UI Polish",
+		"highlights": [
+			"Pyrite Shardling Lock Fix: Shardlings now stay pinned only while all 4 orthogonal flags remain in place -- removing any surrounding flag immediately lets the Shardling break free and resume its 4t countdown.",
+			"Recall All Flags: added a one-click flag retrieval button that clears every unrevealed and cleared-tile flag on the board and returns them straight to your Flag Quiver.",
+			"New Enemy -- Proto-M.E.G.A. (Floors 9-11): compact obsidian-and-gold scout automatons (3 HP | 8t | 2 DMG) with Anti-One-Shot Adaptive Override and 3x3 Kinetic Leaps to train knights before Floor 12's full M.E.G.A. juggernauts.",
+			"Monster Almanac & Spell UI Polish: added the Proto-M.E.G.A. codex entry (22 total) and refined boss spell alert banners.",
+		],
+	},
 	{
 		"version": "2.0.1",
 		"date": "Jan 2, 2027",

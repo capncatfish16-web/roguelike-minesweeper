@@ -29,6 +29,8 @@ func _init() -> void:
 	test_boss_vaelkor_floor4()
 	test_boss_kragmora_floor8()
 	test_boss_sovereign_floor12()
+	test_shardling_unlock_and_recall_flags()
+	test_proto_mega_floors_9_to_11()
 	test_hidden_bestiary_changelog_and_eco()
 	test_death()
 	test_mobile_zoom_pan_and_touch()
@@ -755,7 +757,7 @@ func test_lore_traces() -> void:
 
 
 func test_bestiary_events() -> void:
-	check(Bestiary.ORDER.size() == 21, "bestiary defines all 21 creatures, hazards, and boss entries")
+	check(Bestiary.ORDER.size() == 22, "bestiary defines all 22 creatures, hazards, and boss entries")
 	var events: Array = []
 	var run := start_playing(606)
 	run.bestiary_event.connect(func(eid: String, kind: String, amt: int) -> void:
@@ -1187,15 +1189,15 @@ func test_hidden_bestiary_changelog_and_eco() -> void:
 		check(String(shown_e.get("tips", "")) == String(Bestiary.ENTRIES[bid]["tips"]),
 				"%s reveals full tactical tips once defeated" % bid)
 
-	# 2. ChangelogData v2.0.1 & SaveManager meta profile roundtrip
-	check(ChangelogData.CURRENT_VERSION == "2.0.1", "ChangelogData.CURRENT_VERSION is 2.0.1")
-	check(ChangelogData.has_unseen_update("2.0.0"), "2.0.0 detects unseen 2.0.1 update")
-	check(not ChangelogData.has_unseen_update("2.0.1"), "2.0.1 has no unseen update")
+	# 2. ChangelogData v2.0.2 & SaveManager meta profile roundtrip
+	check(ChangelogData.CURRENT_VERSION == "2.0.2", "ChangelogData.CURRENT_VERSION is 2.0.2")
+	check(ChangelogData.has_unseen_update("2.0.1"), "2.0.1 detects unseen 2.0.2 update")
+	check(not ChangelogData.has_unseen_update("2.0.2"), "2.0.2 has no unseen update")
 	var tmp_meta := "user://test_meta_v2_roundtrip.json"
 	SaveManager.clear_save(tmp_meta)
 	check(SaveManager.get_last_seen_changelog(tmp_meta) == "", "fresh meta has empty last_seen_changelog")
-	check(SaveManager.mark_changelog_seen("2.0.1", tmp_meta), "mark_changelog_seen succeeds")
-	check(SaveManager.get_last_seen_changelog(tmp_meta) == "2.0.1", "changelog version roundtrips")
+	check(SaveManager.mark_changelog_seen("2.0.2", tmp_meta), "mark_changelog_seen succeeds")
+	check(SaveManager.get_last_seen_changelog(tmp_meta) == "2.0.2", "changelog version roundtrips")
 	check(SaveManager.mark_boss_defeated("vaelkor", tmp_meta), "mark_boss_defeated(vaelkor) succeeds")
 	check(SaveManager.mark_boss_defeated("kragmora", tmp_meta), "mark_boss_defeated(kragmora) succeeds")
 	check(SaveManager.is_boss_defeated("vaelkor", tmp_meta) and SaveManager.is_boss_defeated("kragmora", tmp_meta),
@@ -1405,6 +1407,19 @@ func _bot_step(run: RunController) -> void:
 			run.primary_action(ep)
 			return
 
+	# Prioritize awake Proto-M.E.G.A.s on Floors 9-11: finish 1 HP in 1 click (0 retaliation!), else corner!
+	for ep in b.living_enemies():
+		var ec := b.get_cell(ep)
+		if ec.enemy_kind == "mini_mega" and ec.enemy_awake:
+			if ec.enemy_hp <= 1:
+				run.primary_action(ep)
+				return
+			for q in b.neighbors(ep):
+				var nc := b.get_cell(q)
+				if nc.is_clearable() and not nc.revealed:
+					run.primary_action(q)
+					return
+
 	if b.boss_id == "vaelkor":
 		if b.boss_shields > 0:
 			var anchors := b.boss_anchors()
@@ -1450,34 +1465,54 @@ func _bot_step(run: RunController) -> void:
 		if b.boss_executable:
 			run.primary_action(b.boss_origin)
 			return
+		if b.boss_phase == 3:
+			# 1. Corner-free Bren (+2 Barrier), Mira (purges & unseals all Soul-Vaults!), then Veyra (+2 HP)!
+			for target_ek: String in ["echo_bren", "echo_mira", "echo_veyra"]:
+				for ep in b.living_enemies():
+					if b.get_cell(ep).enemy_kind == target_ek:
+						if run.has_relic("scanner") and int(run.charges.get("scanner", 0)) > 0:
+							run.use_ability("scanner", ep)
+							return
+						for q in b.neighbors(ep):
+							var nc := b.get_cell(q)
+							if nc.is_clearable() and not nc.revealed:
+								run.primary_action(q)
+								return
+			# 2. Focus-fire lowest-HP M.E.G.A. (tiebreak fewest unrevealed neighbors)!
+			var best_mega := Vector2i(-1, -1)
+			var best_score := 999999
+			for ep in b.living_enemies():
+				var mc := b.get_cell(ep)
+				if mc.enemy_kind == "mega":
+					var rem_n := 0
+					for q in b.neighbors(ep):
+						var nc := b.get_cell(q)
+						if nc.is_clearable() and not nc.revealed:
+							rem_n += 1
+					var sc := mc.enemy_hp * 100 + rem_n
+					if sc < best_score:
+						best_score = sc
+						best_mega = ep
+			if best_mega.x >= 0:
+				var mc := b.get_cell(best_mega)
+				if mc.enemy_hp <= 1:
+					run.primary_action(best_mega)
+					return
+				if run.has_relic("scanner") and int(run.charges.get("scanner", 0)) > 0:
+					run.use_ability("scanner", best_mega)
+					return
+				for q in b.neighbors(best_mega):
+					var nc := b.get_cell(q)
+					if nc.is_clearable() and not nc.revealed:
+						run.primary_action(q)
+						return
+				run.primary_action(best_mega)
+				return
 		var sv := b.soul_vaults()
 		if not sv.is_empty():
 			run.primary_action(sv[0])
 			return
-		if b.boss_phase == 3:
-			# 1. Corner-free Bren (+2 Barrier) & Veyra (+2 HP, +1 DMG) first!
-			for ep in b.living_enemies():
-				var ec := b.get_cell(ep)
-				if ec.enemy_kind in ["echo_bren", "echo_veyra", "echo_mira"]:
-					for q in b.neighbors(ep):
-						var nc := b.get_cell(q)
-						if nc.is_clearable() and not nc.revealed:
-							run.primary_action(q)
-							return
-			# 2. Corner M.E.G.A.s for 2 DMG with 0 retaliation!
-			for ep in b.living_enemies():
-				if b.get_cell(ep).enemy_kind == "mega":
-					for q in b.neighbors(ep):
-						var nc := b.get_cell(q)
-						if nc.is_clearable() and not nc.revealed:
-							run.primary_action(q)
-							return
-			# 3. Fallback melee M.E.G.A. if no unrevealed clearable neighbors
-			for ep in b.living_enemies():
-				if b.get_cell(ep).enemy_kind == "mega":
-					run.primary_action(ep)
-					return
-		elif b.boss_phase == 2:
+		if b.boss_phase == 2:
 			for m_idx in b.boss_mirrors.size():
 				var m: Dictionary = b.boss_mirrors[m_idx]
 				if bool(m.get("shattered", false)):
@@ -1714,4 +1749,247 @@ func test_mobile_zoom_pan_and_touch() -> void:
 	check(head_inc.contains("touch-action: none") and head_inc.contains("gesturestart"), "HTML5 head_include disables browser pinch zoom so Godot receives multi-touch")
 
 	bv.free()
+
+
+func test_shardling_unlock_and_recall_flags() -> void:
+	var run := start_playing(901)
+	run.hp = 16
+	run.max_hp = 16
+	run.relics = ["flagsmith_belt"]
+	run.upgraded_relics["flagsmith_belt"] = true
+	run.floor_index = 7 # Floor 8: Kragmora
+	run.start_floor()
+	run.primary_action(Vector2i(0, 0))
+
+	var b := run.board
+	# Spawn a Shardling at a clean interior tile outside the 5x5 harmonic zone
+	var sp := Vector2i(2, 2)
+	b.spawn_special_enemy(sp, "shardling", 2, 4, 1, true, false)
+	var sc := b.get_cell(sp)
+	check(sc.enemy_kind == "shardling" and not sc.enemy_locked, "fresh Shardling starts unlocked")
+
+	# Prepare all 4 orthogonal neighbors (2 revealed clearables + 2 unrevealed clearables)
+	var orthos := b.ortho_neighbors(sp)
+	check(orthos.size() == 4, "interior Shardling has 4 orthogonal neighbors")
+	for i in orthos.size():
+		var q := orthos[i]
+		var nc := b.get_cell(q)
+		b._clear_enemy_fields(nc)
+		nc.kind = Cell.Kind.EMPTY
+		nc.revealed = (i < 2)
+		nc.flagged = false
+		nc.cleared_flagged = false
+		nc.exploded = false
+		nc.defused = false
+	b.recompute_all()
+
+	# 1. Surround Shardling with 4 orthogonal flags -> locks immediately!
+	var sfx_log: Array[String] = []
+	var boss_sfx_log: Array[String] = []
+	run.sfx_event.connect(func(kind: String, _p: Vector2i, _m: Dictionary) -> void: sfx_log.append(kind))
+	run.boss_sfx_requested.connect(func(name: String) -> void: boss_sfx_log.append(name))
+
+	for q in orthos:
+		run.secondary_action(q)
+	check(sc.enemy_locked, "surrounding Shardling with 4 flags locks it")
+	check(boss_sfx_log.has("shardling_lock"), "locking Shardling emits shardling_lock SFX")
+	var frozen_t := sc.enemy_timer
+	run._tick_enemies()
+	check(sc.enemy_timer == frozen_t, "locked Shardling does NOT tick")
+
+	# 2. BUG FIX: Removing 1 surrounding flag via secondary_action IMMEDIATELY unlocks Shardling & resumes timer!
+	sfx_log.clear()
+	run.secondary_action(orthos[0])
+	check(not sc.enemy_locked, "removing 1 surrounding flag immediately unlocks Shardling (enemy_locked == false)")
+	check(sfx_log.has("slime_wake"), "unlocking Shardling emits slime_wake SFX")
+	var pre_tick_t := sc.enemy_timer
+	run._tick_enemies()
+	check(sc.enemy_timer == pre_tick_t - 1, "unlocked Shardling timer IMMEDIATELY resumes ticking on next turn")
+
+	# 3. Re-lock Shardling, then test unflag-reveal via primary_action on unrevealed flag orthos[2]!
+	run.secondary_action(orthos[0])
+	check(sc.enemy_locked, "re-planting 4th flag re-locks Shardling")
+	var pre_unflag_t := sc.enemy_timer
+	run.primary_action(orthos[2])
+	check(not sc.enemy_locked, "primary_action unflag-reveal on surrounding flag immediately unlocks Shardling")
+	check(sc.enemy_timer < pre_unflag_t or sc.enemy_timer == sc.enemy_period,
+			"Shardling unlocked by primary_action ticks immediately during that turn")
+
+	# 4. Re-lock Shardling (now orthos[2] is revealed -> cleared_flagged!) + plant extra flags across board
+	run.secondary_action(orthos[2])
+	check(sc.enemy_locked, "Shardling locked again with cleared_flagged tile")
+	var extra_unrev := Vector2i(0, 1)
+	var extra_rev := Vector2i(0, 2)
+	for ep: Vector2i in [extra_unrev, extra_rev]:
+		var ec := b.get_cell(ep)
+		b._clear_enemy_fields(ec)
+		ec.kind = Cell.Kind.EMPTY
+		ec.flagged = false
+		ec.cleared_flagged = false
+		ec.exploded = false
+		ec.defused = false
+	b.get_cell(extra_unrev).revealed = false
+	b.get_cell(extra_rev).revealed = true
+	run.secondary_action(extra_unrev)
+	run.secondary_action(extra_rev)
+	var expected_flags := run.flags_used()
+	check(expected_flags >= 6, "placed >= 6 mixed unrevealed + cleared flags before recall_all_flags()")
+
+	# 5. Call run.recall_all_flags() -> clears ALL flags, restores full quiver, emits SFX & unlocks Shardling!
+	sfx_log.clear()
+	boss_sfx_log.clear()
+	var recalled := run.recall_all_flags()
+	check(recalled == expected_flags, "recall_all_flags() returns exact count of recalled flags (%d == %d)" % [recalled, expected_flags])
+	check(b.flags_placed() == 0 and run.flags_used() == 0, "board.flags_placed() == 0 after recall_all_flags()")
+	check(run.flags_remaining() == run.flag_cap(), "Flag Quiver fully restored after recall_all_flags()")
+	check(not sc.enemy_locked, "recall_all_flags() immediately unlocks previously flag-locked Shardling")
+	check(sfx_log.has("flag_cleared_remove") and boss_sfx_log.has("flag_cleared_remove"),
+			"recall_all_flags() emits flag_cleared_remove SFX")
+	check(run.recall_all_flags() == 0, "recall_all_flags() returns 0 when no flags remain")
+
+
+func test_proto_mega_floors_9_to_11() -> void:
+	# 1. Bestiary & sprite verification for Proto-M.E.G.A.
+	check(Bestiary.ORDER.has("boss_mini_mega"), "Bestiary.ORDER includes boss_mini_mega")
+	check(Bestiary.ORDER.find("boss_mini_mega") == Bestiary.ORDER.find("boss_mega") - 1,
+			"boss_mini_mega is ordered right before boss_mega")
+	var disp := Bestiary.get_display_entry("boss_mini_mega", false)
+	check(not disp.is_empty() and not bool(disp.get("mechanics_hidden", true)),
+			"Proto-M.E.G.A. bestiary entry is non-hidden so players learn from encountering it")
+	check(FileAccess.file_exists("res://assets/sprites/enemy_mini_mega.png"),
+			"assets/sprites/enemy_mini_mega.png sprite exists")
+
+	# 2. Spawning counts on Floors 9 (1), 10 (2), and 11 (2)
+	var run := start_playing(902)
+	var bestiary_log: Array = []
+	run.bestiary_event.connect(func(eid: String, kind: String, amt: int) -> void:
+		bestiary_log.append({"id": eid, "kind": kind, "amt": amt})
+	)
+	for cfg: Array in [[8, 1], [9, 2], [10, 2]]:
+		var fi: int = cfg[0]
+		var expected_n: int = cfg[1]
+		run.floor_index = fi
+		run.start_floor()
+		var minis: Array[Vector2i] = []
+		for ep in run.board.living_enemies():
+			if run.board.get_cell(ep).enemy_kind == "mini_mega":
+				minis.append(ep)
+		check(minis.size() == expected_n, "Floor %d spawns exactly %d Proto-M.E.G.A. (got %d)" % [fi + 1, expected_n, minis.size()])
+		if not minis.is_empty():
+			var mc := run.board.get_cell(minis[0])
+			check(mc.enemy_hp == 3 and mc.enemy_max_hp == 3 and mc.enemy_period == 8 and mc.enemy_damage == 2 and not mc.melee_only,
+					"Proto-M.E.G.A. stats are 3 HP | 8t | 2 DMG | cornerable")
+	check(bestiary_log.any(func(e: Dictionary) -> bool: return e["id"] == "boss_mini_mega" and e["kind"] == "seen"),
+			"starting Floors 9-11 emits bestiary 'seen' for boss_mini_mega")
+
+	# 3. Anti-One-Shot Cap + Mini Adaptive Override + 3x3 Kinetic Leap + Follow-up Kill on Floor 9!
+	run.floor_index = 8
+	run.relics = ["sharp_sword", "wyrmfang_blade"] # raw_dmg == 4 (>= 3 -> triggers Mini Adaptive Override!)
+	run.hp = 20
+	run.max_hp = 20
+	run.start_floor()
+	run.primary_action(Vector2i(0, 0))
+	var b := run.board
+	var m_pos := Vector2i(-1, -1)
+	for ep in b.living_enemies():
+		if b.get_cell(ep).enemy_kind == "mini_mega":
+			m_pos = ep
+			break
+	check(m_pos.x >= 0, "found Proto-M.E.G.A. on Floor 9")
+	var pre_timer := b.get_cell(m_pos).enemy_timer
+	var sfx_log: Array[String] = []
+	var boss_sfx_log: Array[String] = []
+	run.sfx_event.connect(func(kind: String, _p: Vector2i, _m: Dictionary) -> void: sfx_log.append(kind))
+	run.boss_sfx_requested.connect(func(name: String) -> void: boss_sfx_log.append(name))
+
+	run._attack_enemy(m_pos, [])
+	# Find where Proto-M.E.G.A. landed after its Kinetic Leap!
+	var landed := Vector2i(-1, -1)
+	for ep in b.living_enemies():
+		if b.get_cell(ep).enemy_kind == "mini_mega":
+			landed = ep
+			break
+	check(landed.x >= 0 and landed != m_pos, "Proto-M.E.G.A. survives 4 DMG burst and leaps to a new tile")
+	var lc := b.get_cell(landed)
+	check(lc.enemy_hp == 2, "Anti-One-Shot + Mini Adaptive Override caps 4 DMG burst to 1 DMG (3 -> 2 HP)")
+	check(lc.mega_armor == 1, "Mini Adaptive Override increments mega_armor to 1")
+	check(lc.enemy_timer == maxi(1, pre_timer - 1), "Mini Adaptive Override drops timer by -1t")
+	check(sfx_log.has("mega_adapt") and boss_sfx_log.has("mega_adapt"), "Mini Adaptive Override emits mega_adapt SFX")
+	check(sfx_log.has("mega_leap") and boss_sfx_log.has("mega_leap"), "Mini Kinetic Leap emits mega_leap SFX")
+
+	# Verify 3x3 landing patch was reset & board adjacency counts are 100% consistent
+	var covered_around := 0
+	for q in b.neighbors(landed):
+		if not b.get_cell(q).revealed:
+			covered_around += 1
+	check(covered_around >= 4, "3x3 Kinetic Leap resets surrounding patch to covered tiles")
+	var adj_ok := true
+	for p in b.all_positions():
+		var cnt := 0
+		for q in b.neighbors(p):
+			if b.get_cell(q).counts_as_danger():
+				cnt += 1
+		if b.get_cell(p).adjacent != cnt:
+			adj_ok = false
+			break
+	check(adj_ok, "board adj_mines counts stay 100%% accurate after Proto-M.E.G.A. 3x3 Kinetic Leap")
+
+	# Serialization roundtrip check while Proto-M.E.G.A. has mega_armor == 1 and 2 HP
+	var snap := run.to_save_dict()
+	var resumed := RunController.new()
+	check(resumed.load_from_save_dict(snap), "auto-save roundtrip succeeds with Proto-M.E.G.A. on board")
+	var rc := resumed.board.get_cell(landed)
+	check(rc.enemy_kind == "mini_mega" and rc.enemy_hp == 2 and rc.mega_armor == 1,
+			"auto-save preserves Proto-M.E.G.A. kind, HP, and mega_armor")
+
+	# Follow-up hits kill Proto-M.E.G.A. cleanly & award +14g bounty + bestiary slain!
+	var gold_before_kill := run.gold
+	bestiary_log.clear()
+	var guard := 0
+	while guard < 6:
+		guard += 1
+		var cur := Vector2i(-1, -1)
+		for ep in b.living_enemies():
+			if b.get_cell(ep).enemy_kind == "mini_mega":
+				cur = ep
+				break
+		if cur.x < 0:
+			break
+		run._attack_enemy(cur, [])
+	var still_alive := false
+	for ep in b.living_enemies():
+		if b.get_cell(ep).enemy_kind == "mini_mega":
+			still_alive = true
+	check(not still_alive, "Proto-M.E.G.A. dies cleanly on follow-up hits")
+	check(run.gold >= gold_before_kill + 14, "killing Proto-M.E.G.A. drops +14g bounty")
+	check(bestiary_log.any(func(e: Dictionary) -> bool: return e["id"] == "boss_mini_mega" and e["kind"] == "slain"),
+			"killing Proto-M.E.G.A. emits bestiary 'slain' for boss_mini_mega")
+
+	# 4. Cornering a full 3 HP Proto-M.E.G.A. deals 2 DMG (3 -> 1 HP) and leaps!
+	run.floor_index = 8
+	run.relics.clear()
+	run.start_floor()
+	run.primary_action(Vector2i(0, 0))
+	var b2 := run.board
+	var cm_pos := Vector2i(-1, -1)
+	for ep in b2.living_enemies():
+		if b2.get_cell(ep).enemy_kind == "mini_mega":
+			cm_pos = ep
+			break
+	check(cm_pos.x >= 0, "found fresh 3 HP Proto-M.E.G.A. for corner test")
+	run._corner_damage_mini_mega(cm_pos, [])
+	var cm_landed := Vector2i(-1, -1)
+	for ep in b2.living_enemies():
+		if b2.get_cell(ep).enemy_kind == "mini_mega":
+			cm_landed = ep
+			break
+	check(cm_landed.x >= 0 and b2.get_cell(cm_landed).enemy_hp == 1,
+			"cornering full 3 HP Proto-M.E.G.A. caps at 2 DMG (3 -> 1 HP) and triggers leap")
+	run._corner_damage_mini_mega(cm_landed, [])
+	var cm_dead := true
+	for ep in b2.living_enemies():
+		if b2.get_cell(ep).enemy_kind == "mini_mega":
+			cm_dead = false
+	check(cm_dead, "second corner finishes remaining 1 HP Proto-M.E.G.A. cleanly")
+
 

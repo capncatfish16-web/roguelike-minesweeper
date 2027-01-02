@@ -398,7 +398,7 @@ func setup(mines: int, traps: int, treasures: int, enemies: int, locked: int,
 		goblins: int = 0, goblin_exile: bool = false, symbiotic_pairs: int = 0,
 		trace_ids: Array[String] = [], goblin_period: int = 9,
 		slime_types: Array = [], sym_slime_types: Array = [],
-		period_bonus: int = 0, special_goblins: Array = []) -> void:
+		period_bonus: int = 0, special_goblins: Array = [], mini_megas: int = 0) -> void:
 	_mine_count = mines
 	_trap_count = traps
 	_treasure_count = treasures
@@ -495,6 +495,24 @@ func setup(mines: int, traps: int, treasures: int, enemies: int, locked: int,
 			break
 		var stype := String(slime_types[i]) if i < slime_types.size() else "emerald"
 		_configure_slime(get_cell(p), stype, enemy_hp, enemy_period, period_bonus, false)
+
+	# 3b. Proto-M.E.G.A. Scout Automatons (Floors 9-11 training encounters!)
+	for i in mini_megas:
+		var mp := _pick_spot(func(q: Vector2i) -> bool: return not _on_edge(q) and not _special_near(q, 2))
+		if mp.x < 0:
+			break
+		var mc := get_cell(mp)
+		_clear_enemy_fields(mc)
+		mc.kind = Cell.Kind.ENEMY
+		mc.enemy_kind = "mini_mega"
+		mc.enemy_hp = 3
+		mc.enemy_max_hp = 3
+		mc.enemy_damage = 2
+		mc.enemy_period = 8
+		mc.enemy_timer = 8
+		mc.enemy_awake = false
+		mc.melee_only = false
+		mc.enemy_locked = false
 
 	# 4. Locked Vaults
 	for i in locked:
@@ -969,6 +987,51 @@ func leap_mega(from_pos: Vector2i) -> Vector2i:
 	return dest
 
 
+## Proto-M.E.G.A. Mini Kinetic Leap: repositions surviving Proto-M.E.G.A. and scrambles a 3x3 patch around landing!
+func leap_mini_mega(from_pos: Vector2i) -> Vector2i:
+	var src := get_cell(from_pos)
+	if not src.is_living_enemy() or src.enemy_kind != "mini_mega":
+		return from_pos
+	var dest := pick_boss_spawn_spot(Rect2i(), from_pos, 3)
+	if dest.x < 0:
+		dest = pick_boss_spawn_spot(Rect2i(), from_pos, 1)
+	if dest.x < 0 or dest == from_pos:
+		dest = from_pos
+	else:
+		var dst := get_cell(dest)
+		_clear_enemy_fields(dst)
+		dst.kind = Cell.Kind.ENEMY
+		dst.revealed = false
+		dst.flagged = false
+		dst.cleared_flagged = false
+		dst.frosted = false
+		dst.exploded = false
+		dst.defused = false
+		dst.enemy_kind = "mini_mega"
+		dst.enemy_hp = src.enemy_hp
+		dst.enemy_max_hp = src.enemy_max_hp
+		dst.enemy_damage = src.enemy_damage
+		dst.enemy_timer = src.enemy_timer
+		dst.enemy_period = src.enemy_period
+		dst.enemy_awake = true
+		dst.mega_armor = src.mega_armor
+		dst.mega_overdrive = src.mega_overdrive
+		dst.melee_only = false
+
+		_clear_enemy_fields(src)
+		src.kind = Cell.Kind.EMPTY
+		src.revealed = true
+
+	var patch: Array[Vector2i] = []
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			var q := dest + Vector2i(dx, dy)
+			if q != dest and in_bounds(q):
+				patch.append(q)
+	reset_tiles_region(patch, 0.20, 1)
+	return dest
+
+
 func place_soul_vault(relic_id: String, upgraded: bool, flag_count: int = 0) -> Vector2i:
 	var p := pick_boss_spawn_spot()
 	if p.x < 0:
@@ -1109,6 +1172,25 @@ func toggle_flag(p: Vector2i) -> bool:
 		return true
 	c.flagged = not c.flagged
 	return true
+
+
+## Clears every flag on the board (both unrevealed `flagged` and cleared-tile `cleared_flagged`)
+## and returns the total number of active flags recalled.
+func recall_all_flags() -> int:
+	var removed := 0
+	for c in cells:
+		if not c.revealed and c.flagged:
+			c.flagged = false
+			removed += 1
+		elif c.revealed and c.cleared_flagged:
+			c.cleared_flagged = false
+			removed += 1
+		else:
+			if c.flagged:
+				c.flagged = false
+			if c.cleared_flagged:
+				c.cleared_flagged = false
+	return removed
 
 
 func kill_enemy(p: Vector2i, events: Array) -> void:

@@ -232,14 +232,15 @@ func _process(_delta: float) -> bool:
 			run.relics = ["scanner"]
 			run.floor_index = 0
 			run.gold = 50
-			run.last_cashout = {"base": 10, "interest": 6, "flag_bonus": 0, "total": 16}
-			run.choices.assign(["warhammer", "aegis_buckler", "bandage"])
+			run.last_cashout = {"floor_bonus": 10, "interest": 6, "flawless": false, "flawless_bonus": 0, "total": 16}
+			run.reward_options.assign(["warhammer", "aegis_buckler", "bandage"])
 			run._set_state(RunController.State.REWARD)
 			main._refresh()
 		104:
 			_shot("23_desktop_spoils_fixed")
 			# 15. v2.0.1 Mobile 360x780 Intro Cutscene (exact 16:9 uncropped + zero clipped text/Skip)!
 			root.size = Vector2i(360, 780)
+			DisplayServer.window_set_size(Vector2i(360, 780))
 			main._apply_responsive_layout()
 			main.overlay.visible = false
 			main.intro.play(main.audio)
@@ -261,10 +262,61 @@ func _process(_delta: float) -> bool:
 			main.board_view.queue_redraw()
 		116:
 			_shot("25_mobile_boss_vaelkor_360x780")
+			# 17. v2.0.2 Mobile 360x780 Floor 12 Sovereign Phase 2: 4 Active Relics + Shroud/Mirage/Parity + Active Recall!
+			root.size = Vector2i(360, 780)
+			DisplayServer.window_set_size(Vector2i(360, 780))
+			run.hp = 12
+			run.max_hp = 12
+			run.gold = 11
+			run.keys = 36
+			run.relics = ["aegis_buckler", "scanner", "sovereign_hourglass", "defuser", "heart_locket", "flagsmith_belt"]
+			run.floor_index = 11
+			run.start_floor()
+			run.primary_action(Vector2i(0, 0))
+			run._enter_sovereign_phase_2()
+			run.charges["aegis_buckler"] = 2
+			run.charges["scanner"] = 2
+			run.charges["sovereign_hourglass"] = 5
+			run.charges["defuser"] = 3
+			# Guarantee Shroud Mist, Umbral Mirage (+1), and Fractured Parity (ODD/EVN) are all visible simultaneously!
+			run.board.boss_shrouds = [{"rect": Rect2i(1, 1, 3, 3), "turns": 6}]
+			run.board.boss_mirrors = [
+				{"rect": Rect2i(1, 6, 4, 4), "kind": "mirage", "turns": 99, "shattered": false},
+				{"rect": Rect2i(10, 6, 4, 4), "kind": "parity", "turns": 99, "shattered": false},
+			]
+			run.board.sync_boss_zones()
+			# Reveal clearable tiles across Shroud, Mirage, Parity, and the row right above Parity/Mirage!
+			for rect: Rect2i in [Rect2i(1, 1, 3, 3), Rect2i(1, 5, 4, 5), Rect2i(10, 5, 4, 5)]:
+				for y in range(rect.position.y, rect.end.y):
+					for x in range(rect.position.x, rect.end.x):
+						var p := Vector2i(x, y)
+						if run.board.in_bounds(p):
+							var c := run.board.get_cell(p)
+							if c.is_clearable() and not c.revealed:
+								c.revealed = true
+			# Place 3 flags so the new Recall button shines active in the bottom toolbar!
+			var placed := 0
+			for p in run.board.all_positions():
+				var c := run.board.get_cell(p)
+				if not c.revealed and not c.flagged and c.is_danger():
+					run.secondary_action(p)
+					placed += 1
+					if placed >= 3:
+						break
+			_clear_banners()
+			main._apply_responsive_layout()
+			main._refresh()
+			main.board_view.queue_redraw()
+		122:
+			_shot("26_mobile_sovereign_spells_360x780")
+			# Exercise Recall button to confirm 0 runtime errors and flags return to 0!
+			main._on_recall_flags()
+			assert(run.board.flags_placed() == 0, "Recall button should retrieve all placed flags")
 			root.size = Vector2i(1280, 720)
+			DisplayServer.window_set_size(Vector2i(1280, 720))
 			SaveManager.clear_save()
 			_restore_meta()
-			print("UI smoke (v2.0.1 Desktop Pick/Spoils + Mobile 360x780 Intro & Boss + All v2.0 Screens) OK")
+			print("UI smoke (v2.0.2 Sovereign Spells + Mobile Row2 + Recall + All Screens) OK")
 			return true
 	return false
 

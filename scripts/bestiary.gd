@@ -8,7 +8,7 @@ const ORDER := [
 	"goblin_exile", "goblin_raider", "goblin_tamer", "goblin_burrower", "goblin_briber",
 	"hazard_mine", "hazard_trap", "hazard_vault",
 	"boss_vaelkor", "boss_kragmora", "boss_shardling",
-	"boss_sovereign", "boss_eclipse_marshal", "boss_mega", "boss_vanguard_echo",
+	"boss_sovereign", "boss_eclipse_marshal", "boss_mini_mega", "boss_mega", "boss_vanguard_echo",
 ]
 
 const ENTRIES := {
@@ -126,14 +126,14 @@ const ENTRIES := {
 		"shrouded_lore": "A titanic crystalline subterranean horror coiled inside the eighth floor's Harmonic Quarry. Swords glance helplessly off its fool's-gold carapace while the bedrock shudders on a relentless beat.",
 		"stats": "8 HP  •  Unstoppable 9t Maw (2 DMG)  •  Melee Immune  •  5x5 Harmonic Zone  •  Floor 8 Boss",
 		"lore": "Born where gold-vein pyrite fused with ancient sapper mines, Kragmora feeds on tremor and greed alike. Its internal harmonic chamber resonates violently whenever iron markers ring its buried explosives.",
-		"tips": "100% immune to melee attacks and ALL timer slowdowns/freezes! Flag 3 true mines inside its 5x5 Harmonic Crystal Zone to trigger HARMONIC SHATTER (-2 Boss HP, reforms the 5x5 zone, and spawns 2 Shardlings). Never recklessly melee Shardlings — surround each with 4 orthogonal flags (including cleared-tile flags!) to permanently lock them without accelerating Kragmora's 9t bite!",
+		"tips": "100% immune to melee attacks and ALL timer slowdowns/freezes! Flag 3 true mines inside its 5x5 Harmonic Crystal Zone to trigger HARMONIC SHATTER (-2 Boss HP, reforms the 5x5 zone, and spawns 2 Shardlings). Never recklessly melee Shardlings — surround each with 4 orthogonal flags (including cleared-tile flags!) and keep all 4 flags in place to pin them down without accelerating Kragmora's 9t bite!",
 		"fun_fact": "Miners swore Kragmora's jaws keep more accurate time than the Royal Observatory clock in the capital.",
 	},
 	"boss_shardling": {
 		"name": "Pyrite Shardling", "category": "BOSS MINION", "sprite": "enemy_shardling.png", "color": "ffd166",
 		"stats": "2 HP  •  4t VERY FAST!  •  1 DMG  •  Melee-Only  •  Flag-Lockable",
 		"lore": "Skittering crystalline splinters shed by Kragmora whenever its Harmonic Zone shatters. Too dense to suffocate via cornering, their death-rattle vibrates straight through bedrock into the Maw.",
-		"tips": "Immune to Corner-Kills, and killing one with melee slashes -3t off Kragmora's unstoppable attack timer! Instead, place flags (normal OR cleared-tile flags!) on all 4 orthogonal sides around a Shardling to LOCK IT DOWN permanently with zero penalty!",
+		"tips": "Immune to Corner-Kills, and killing one with melee slashes -3t off Kragmora's unstoppable attack timer! Instead, place flags (normal OR cleared-tile flags!) on all 4 orthogonal sides around a Shardling to PIN IT IN PLACE with zero penalty -- just keep all 4 flags planted, or it breaks free immediately!",
 		"fun_fact": "When boxed in by four iron pennants, a Shardling simply tucks its crystalline legs underneath and hums a disappointed B-flat.",
 	},
 	"boss_sovereign": {
@@ -151,6 +151,13 @@ const ENTRIES := {
 		"lore": "A towering violet-armored lieutenant conjured during the Hollow Sovereign's second phase, rallying dungeon oozes and raiders in disciplined formation.",
 		"tips": "Slaying or cornering the Eclipse Marshal INSTANTLY wipes every remaining wave monster on the board and grants +20g & +2 Flags — but ENRAGES the Sovereign (-2t timer)! It respawns every 10 turns until Phase 3.",
 		"fun_fact": "Its plumed helmet is completely hollow — just swirling eclipse-ash shaped to look dignified.",
+	},
+	"boss_mini_mega": {
+		"name": "Proto-M.E.G.A.", "category": "ELITE AUTOMATON", "sprite": "enemy_mini_mega.png", "color": "ff8a4c",
+		"stats": "3 HP | 8t | 2 DMG | Anti-One-Shot Adapt & 3x3 Leap",
+		"lore": "Compact obsidian-and-gold scout automatons forged by the Hollow Sovereign to patrol Floors 9 through 11. Built as nimble proving units before the Sanctum's towering twin M.E.G.A. juggernauts.",
+		"tips": "Cannot be one-shot (max 2 DMG per hit)! Dealing 3+ raw DMG triggers Mini Adaptive Override (caps hit to 1 DMG, +1 Armor, -1t timer!). Every surviving hit triggers a Kinetic Leap that repositions it and scrambles a 3x3 patch of tiles. Corner it twice via deduction for a clean +14g bounty with zero retaliation!",
+		"fun_fact": "Despite standing half the height of a Floor 12 M.E.G.A., every prototype carries a full-sized brass boiler whistle that squeaks like a kettle whenever it leaps.",
 	},
 	"boss_mega": {
 		"name": "M.E.G.A. Automaton", "category": "BOSS JUGGERNAUT", "sprite": "enemy_mega.png", "color": "ff9e42",

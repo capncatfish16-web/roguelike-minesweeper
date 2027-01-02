@@ -48,6 +48,51 @@ IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 # Curated Game Metadata (enriched dynamically by scanning assets & scripts/)
 # ---------------------------------------------------------------------------
 
+BOSS_CREATURE_CONCEPT_META: dict[str, dict[str, str]] = {
+    "concept_vaelkor_colossus.jpg": {
+        "title": "Vaelkor, the Chained Colossus — Full Concept Art",
+        "tag": "FLOOR 4 BOSS 1 • FULL CONCEPT ART",
+        "accent": "#c78cff",
+        "desc": "2×2 amethyst geode wyrm bound by dwarven mooring chains to 3 Anchor Pylons inside the Shattered Vault of Chains — blazing crystal jaws poised for 3-lane Amethyst Breath.",
+    },
+    "concept_kragmora_maw.jpg": {
+        "title": "Kragmora, the Pyrite Maw & Shardlings — Full Concept Art",
+        "tag": "FLOOR 8 BOSS 2 • FULL CONCEPT ART",
+        "accent": "#f5c542",
+        "desc": "Colossal subterranean pyrite-armored quarry horror surrounded by flag-lockable Pyrite Shardlings inside its 5×5 Harmonic Crystal Shatter zone.",
+    },
+    "concept_mega_automaton.jpg": {
+        "title": "M.E.G.A. & Proto-M.E.G.A. Automatons — Full Concept Art",
+        "tag": "FLOORS 9–12 • ADAPTIVE AUTOMATONS",
+        "accent": "#ff9e42",
+        "desc": "Obsidian-and-gold armored siege constructs: Floors 9–11 Proto-M.E.G.A. scout units alongside Floor 12's towering Twin M.E.G.A. juggernauts with Adaptive Override & Kinetic Leaps.",
+    },
+    "concept_marshal_echoes.jpg": {
+        "title": "Eclipse Marshal & Corrupted Vanguard Echoes — Full Concept Art",
+        "tag": "FLOOR 12 • FINAL CRUCIBLE ENEMIES",
+        "accent": "#b892ff",
+        "desc": "The Hollow Sovereign's violet-armored Eclipse Marshal wave captain flanked by corrupted spectral echoes of Bren Ironbeard, Archmage Mira, and Captain Veyra.",
+    },
+    "prop_flag_enemies_concept.jpg": {
+        "title": "v2.1 Proposal P1 — Pyrite Leech (F1) & Resonance Hound (F2)",
+        "tag": "v2.1 PROPOSAL • FLOORS 5–7 FLAG ENEMIES",
+        "accent": "#38b6ff",
+        "desc": "Wing-2 tactical enemies built to teach cleared-tile cyan flagging before Kragmora: F1 Pyrite Leech (4-flag orthogonal Pin) & F2 Resonance Hound (2-flag 3×3 Mini Harmonic Shatter).",
+    },
+    "prop_marshal_rewards_concept.jpg": {
+        "title": "v2.1 Proposal P2 — Eclipse Marshal Kill Reward Rework (M1 / M2 / M3)",
+        "tag": "v2.1 PROPOSAL • FLOOR 12 REWARD REWORK",
+        "accent": "#a675f5",
+        "desc": "3-panel concept replacing dead-weight final-stage gold: M1 Eclipse Breaker + Relic Overcharge, M2 Burned Flags Quiver Reforge, and M3 Ward-Shatter Dispel + Barrier.",
+    },
+    "prop_relic_builds_concept.jpg": {
+        "title": "v2.1 Proposal P3 — 12 New Relics Across 4 Playstyle Archetypes (R1–R4)",
+        "tag": "v2.1 PROPOSAL • RELIC BUILDCRAFT",
+        "accent": "#50d890",
+        "desc": "Four distinct roguelike build metas inspired by Balatro, Slay the Spire, DemonCrawl & Hades: Flagsmith (R1), Berserker Glass Cannon (R2), Oracle Pure Logic (R3), and Gilded Tycoon (R4).",
+    },
+}
+
 CONCEPT_ART_META: dict[str, dict[str, str]] = {
     "cutscene_march.jpg": {
         "title": "Intro Shot 01 — The Ironclad Vanguard Descent",
@@ -250,6 +295,13 @@ BOSS_SPRITE_META: dict[str, dict[str, str]] = {
         "color": "#ff9e42",
         "stats": "5 HP • 9t • 3 DMG • 2 DMG Cap & 5×5 Leap",
         "ability": "3+ raw DMG triggers Adaptive Override (+1 Armor); every surviving hit launches a 5×5 Kinetic Leap!",
+    },
+    "enemy_mini_mega.png": {
+        "name": "Proto-M.E.G.A. Scout",
+        "variant": "FLOORS 9–11 • MINI-JUGGERNAUT (NEW v2.0.2)",
+        "color": "#ffb74d",
+        "stats": "3 HP • 8t • 2 DMG • 2 DMG Cap & 3×3 Leap",
+        "ability": "Compact obsidian-and-gold scout automaton with Anti-One-Shot Adaptive Override (+1 Armor on 3+ raw DMG) and 3×3 Kinetic Leaps — trains knights before Floor 12's full M.E.G.A.s!",
     },
     "echo_bren.png": {
         "name": "Corrupted Echo: Bren",
@@ -501,7 +553,7 @@ FLOOR_BIOMES: list[dict[str, Any]] = [
         "palette": ["#201038", "#5c1f7a", "#090412"],
         "accent": "#e066ff",
         "mood": "Otherworldly twilit trophy hall lined with vanished vanguard banners and ultraviolet haze.",
-        "enemies": "Cinder, Venom & Gilded Slimes + Raiders + Gilded Herald",
+        "enemies": "Cinder, Venom & Gilded Slimes + Raiders + Gilded Herald + Proto-M.E.G.A.",
         "ost": "G Minor 3/4 • 108 BPM (Celestial Harp Waltz)",
     },
     {
@@ -511,7 +563,7 @@ FLOOR_BIOMES: list[dict[str, Any]] = [
         "palette": ["#2b182e", "#572638", "#0e0712"],
         "accent": "#fe5f55",
         "mood": "Broken war-fortress steeped in burgundy twilight, fractured battlements, and distant march drums.",
-        "enemies": "Bone, Cinder & Frost Slimes + Symbiotic Pair + Special Goblins",
+        "enemies": "Bone, Cinder & Frost Slimes + Symbiotic Pair + Special Goblins + Proto-M.E.G.A.",
         "ost": "B Minor • 116 BPM (Martial Bastion March)",
     },
     {
@@ -521,7 +573,7 @@ FLOOR_BIOMES: list[dict[str, Any]] = [
         "palette": ["#171130", "#3d1b5c", "#06040f"],
         "accent": "#b892ff",
         "mood": "Hushed obsidian antechamber trembling with cathedral bells and whispered choir right before the throne.",
-        "enemies": "Bone, Cinder & Venom Slimes + 2 Symbiotic Pairs + Special Goblins",
+        "enemies": "Bone, Cinder & Venom Slimes + 2 Symbiotic Pairs + Special Goblins + Proto-M.E.G.A.",
         "ost": "F# Phrygian • 98 BPM (Cathedral Dread)",
     },
     {
@@ -1218,20 +1270,42 @@ def collect_art_data(
         assert p.exists(), f"Missing journal art: {p}"
         return journal_prefix + p.name
 
-    # 1a. Concept Art (docs/concept_art/)
+    # 1a. Concept Art (docs/concept_art/ only — never scans raw artifact_dir copies for concept_*/prop_*)
     concept_dir = repo_dir / "docs" / "concept_art"
-    concept_files = sorted(
+    all_concept_files = sorted(
         f for f in concept_dir.iterdir()
         if f.is_file()
         and f.suffix.lower() in IMAGE_EXTS
         and not f.name.startswith("anime_")
         and not f.name.startswith("outro_")
     )
-    order_keys = list(CONCEPT_ART_META.keys())
-    concept_files.sort(key=lambda p: (order_keys.index(p.name) if p.name in order_keys else 999, p.name))
+    boss_concept_order = list(BOSS_CREATURE_CONCEPT_META.keys())
+    core_concept_order = list(CONCEPT_ART_META.keys())
+
+    boss_concept_files = [f for f in all_concept_files if f.name in BOSS_CREATURE_CONCEPT_META]
+    boss_concept_files.sort(key=lambda p: (boss_concept_order.index(p.name), p.name))
+
+    core_concept_files = [f for f in all_concept_files if f.name not in BOSS_CREATURE_CONCEPT_META]
+    core_concept_files.sort(key=lambda p: (core_concept_order.index(p.name) if p.name in core_concept_order else 999, p.name))
+
+    boss_concepts: list[dict[str, Any]] = []
+    for f in boss_concept_files:
+        meta = BOSS_CREATURE_CONCEPT_META[f.name]
+        boss_concepts.append({
+            "id": f"boss_concept:{f.name}",
+            "filename": f.name,
+            "src": concept_src(f),
+            "title": meta["title"],
+            "tag": meta["tag"],
+            "accent": meta["accent"],
+            "desc": meta["desc"],
+            "size": get_image_size(f),
+            "kb": round(f.stat().st_size / 1024),
+            "exists": True,
+        })
 
     concepts: list[dict[str, Any]] = []
-    for f in concept_files:
+    for f in core_concept_files:
         meta = CONCEPT_ART_META.get(f.name, {})
         concepts.append({
             "id": f"concept:{f.name}",
@@ -1507,6 +1581,7 @@ def collect_art_data(
 
     return {
         "mode": mode,
+        "boss_concepts": boss_concepts,
         "concepts": concepts,
         "anime_frames": anime_frames,
         "outro_frames": outro_frames,
@@ -1520,6 +1595,7 @@ def collect_art_data(
         "biomes": FLOOR_BIOMES,
         "extra_palettes": EXTRA_PALETTES,
         "counts": {
+            "boss_concepts": len(boss_concepts),
             "concepts": len(concepts),
             "anime_live": sum(1 for a in anime_frames if a["exists"]),
             "anime_total": len(anime_frames),
@@ -1657,7 +1733,7 @@ def render_art_board(data: dict[str, Any]) -> str:
     built_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     data_json = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
 
-    total_wired = c["concepts"] + c["anime_live"] + c["outro_live"] + c["sprites_total"] + c["journal"]
+    total_wired = c["boss_concepts"] + c["concepts"] + c["anime_live"] + c["outro_live"] + c["sprites_total"] + c["journal"]
     anime_badge = (
         f'{c["anime_live"]} Intro + {c["outro_live"]} Outro Keyframes'
         if c["anime_live"] > 0
@@ -1683,13 +1759,14 @@ def render_art_board(data: dict[str, Any]) -> str:
     <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
       <div class="space-y-1.5">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--border)] text-[var(--muted-foreground)]">DELVESWEEPER • ART DIRECTION WALL • v2.0</span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--border)] text-[var(--muted-foreground)]">DELVESWEEPER • ART DIRECTION WALL • v2.0.2</span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--warning)] text-[var(--warning)]">{c["boss_concepts"]} NEW BOSS &amp; v2.1 CONCEPTS</span>
           <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--primary)] text-[var(--primary)]">{html.escape(anime_badge)}</span>
           <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--success)] text-[var(--success)]">{total_wired} ASSETS WIRED</span>
         </div>
         <h1 class="text-2xl font-bold tracking-tight">Delvesweeper — Studio Art Board &amp; Asset Gallery</h1>
         <p class="text-sm text-[var(--muted-foreground)]">
-          Concept art, 6 helmeted/Overlord anime intro keyframes + 3-shot anime victory outro, {c["bosses"]} Boss/M.E.G.A./Echo sprites, Slimes, Goblins, tiles, all {c["relics"]} relics + {c["supplies"]} supplies, {c["journal"]} journal illustrations, and 12-floor biome palettes. Click any image to inspect full-size.
+          {c["boss_concepts"]} full-bleed Boss/M.E.G.A./v2.1 creature concept plates, 6 helmeted/Overlord anime intro keyframes + 3-shot anime victory outro, {c["bosses"]} Boss/Proto-M.E.G.A./Echo pixel sprites, Slimes, Goblins, tiles, all {c["relics"]} relics + {c["supplies"]} supplies, {c["journal"]} journal illustrations, and 12-floor biome palettes. Click any image to inspect full-size.
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2 shrink-0 text-xs">
@@ -1730,7 +1807,7 @@ def render_art_board(data: dict[str, Any]) -> str:
     <div class="tab-list" role="tablist" focusgroup="tablist nomemory" aria-label="Art board sections">
       <button type="button" role="tab" id="tab-concepts" aria-selected="true" focusgroupstart
               class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer"
-              data-tab="concepts">🎨 1. Concept Art &amp; Keyframes ({c["concepts"] + c["anime_live"] + c["outro_live"]})</button>
+              data-tab="concepts">🎨 1. Concept Art &amp; Keyframes ({c["boss_concepts"] + c["concepts"] + c["anime_live"] + c["outro_live"]})</button>
       <button type="button" role="tab" id="tab-enemies" aria-selected="false"
               class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer"
               data-tab="enemies">👾 2. Bosses, Enemies &amp; Tiles ({c["bosses"] + c["slimes"] + c["goblins"] + c["world_sprites"]})</button>
@@ -1748,6 +1825,21 @@ def render_art_board(data: dict[str, Any]) -> str:
     <!-- PANEL 1: CONCEPT ART & KEYFRAMES -->
     <section id="panel-concepts" role="tabpanel" aria-labelledby="tab-concepts">
       <div class="space-y-6">
+        <!-- NEW: Bosses, M.E.G.A. & New Creatures — Full Concept Art -->
+        <div class="bg-[var(--card)] border border-[var(--warning)]/70 rounded-xl p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">FULL ILLUSTRATED CONCEPT PLATES • v2.0.2 BOSSES &amp; v2.1 PROPOSALS</span>
+              <h2 class="text-lg font-bold mt-0.5">🐉 Bosses, M.E.G.A. &amp; New Creatures — Full Concept Art ({c["boss_concepts"]})</h2>
+              <p class="text-sm text-[var(--muted-foreground)]">
+                Full-bleed illustrated concept art (clearly separated from Tab 2's pixel sprites!) showing how Vaelkor, Kragmora &amp; Shardlings, M.E.G.A. &amp; Proto-M.E.G.A., Eclipse Marshal &amp; Vanguard Echoes, plus our v2.1 Flag Enemies, Marshal Rework &amp; Relic Archetypes are imagined in full detail.
+              </p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-semibold border border-[var(--success)] text-[var(--success)] shrink-0">NEW IN v2.0.2 / v2.1</span>
+          </div>
+          <div id="boss-concept-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+
         <!-- Anime Intro Keyframes -->
         <div class="bg-[var(--card)] border border-[var(--primary)]/50 rounded-xl p-5 space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -1785,7 +1877,7 @@ def render_art_board(data: dict[str, Any]) -> str:
               <span class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">PRE-PRODUCTION &amp; VISUAL DEVELOPMENT</span>
               <h2 class="text-lg font-bold mt-0.5">Core Concept Art &amp; Storyboards ({c["concepts"]})</h2>
               <p class="text-sm text-[var(--muted-foreground)]">
-                Foundational concept paintings defining the Ironclad Vanguard, Vaelkor, the Hollow Sovereign, Slime &amp; Goblin rosters, and Dungeon Trace mood.
+                Foundational concept paintings defining the Ironclad Vanguard, Vaelkor, the Hollow Sovereign, Slime &amp; Goblin rosters, Dungeon Trace mood, and Boss Gameplay Mockups.
               </p>
             </div>
           </div>
@@ -1802,13 +1894,13 @@ def render_art_board(data: dict[str, Any]) -> str:
         <div class="bg-[var(--card)] border border-[var(--primary)]/60 rounded-xl p-5 space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
-              <span class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">v2.0 BOSS EXPANSION • {c["bosses"]} PIXEL-ART SPRITES</span>
+              <span class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">v2.0.2 BOSS EXPANSION • {c["bosses"]} PIXEL-ART SPRITES</span>
               <h2 class="text-lg font-bold mt-0.5">👑 Bosses, M.E.G.A. &amp; Vanguard Echoes ({c["bosses"]})</h2>
               <p class="text-sm text-[var(--muted-foreground)]">
-                Floors 4, 8 &amp; 12 Boss spritesheets: Vaelkor (64×64) &amp; Anchor Pylons, Kragmora (48×48) &amp; Shardlings, Hollow Sovereign (48×48), Eclipse Marshal, M.E.G.A. Automaton (48×48), Corrupted Vanguard Echoes (Bren, Mira, Veyra), and the Cleared-Tile Tactical Flag!
+                Floors 4, 8, 9–11 &amp; 12 Boss spritesheets: Vaelkor (64×64) &amp; Anchor Pylons, Kragmora (48×48) &amp; Shardlings, Hollow Sovereign (48×48), Eclipse Marshal, M.E.G.A. Automaton (48×48), Proto-M.E.G.A. Scout (36×36, NEW v2.0.2!), Corrupted Vanguard Echoes (Bren, Mira, Veyra), and the Cleared-Tile Tactical Flag!
               </p>
             </div>
-            <span class="px-2.5 py-1 rounded-full text-xs font-semibold border border-[var(--success)] text-[var(--success)] shrink-0">NEW IN v2.0</span>
+            <span class="px-2.5 py-1 rounded-full text-xs font-semibold border border-[var(--success)] text-[var(--success)] shrink-0">UPDATED IN v2.0.2</span>
           </div>
           <div id="boss-sprite-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
         </div>
@@ -2175,6 +2267,10 @@ def render_art_board(data: dict[str, Any]) -> str:
       return card;
     }}
 
+    const bossConceptGrid = document.getElementById('boss-concept-grid');
+    if (bossConceptGrid && Array.isArray(ART_DATA.boss_concepts)) {{
+      ART_DATA.boss_concepts.forEach(item => bossConceptGrid.appendChild(renderConceptCard(item)));
+    }}
     const animeGrid = document.getElementById('anime-grid');
     ART_DATA.anime_frames.forEach(item => animeGrid.appendChild(renderConceptCard(item)));
     const outroGrid = document.getElementById('outro-grid');
@@ -2183,7 +2279,7 @@ def render_art_board(data: dict[str, Any]) -> str:
     }}
     const conceptGrid = document.getElementById('concept-grid');
     ART_DATA.concepts.forEach(item => conceptGrid.appendChild(renderConceptCard(item)));
-    renderSectionNote('section-note-concepts', 'concepts', 'Concept Art, Intro & Outro Keyframes');
+    renderSectionNote('section-note-concepts', 'concepts', 'Boss Concept Art, Core Concepts, Intro & Outro Keyframes');
 
     // 2. Render Boss, Enemy & World Sprites
     function renderEnemyCard(item) {{

@@ -116,11 +116,13 @@ var _tex_enemy_shardling: Texture2D
 var _tex_boss_sovereign: Texture2D
 var _tex_enemy_marshal: Texture2D
 var _tex_enemy_mega: Texture2D
+var _tex_enemy_mini_mega: Texture2D
 var _tex_echo_bren: Texture2D
 var _tex_echo_mira: Texture2D
 var _tex_echo_veyra: Texture2D
 var _tex_traces: Dictionary = {}
 var _tex_relics: Dictionary = {}
+var _sb_cache: StyleBoxFlat = null
 
 
 func _init() -> void:
@@ -171,6 +173,7 @@ func _load_sprites() -> void:
 	_tex_boss_sovereign = _load_tex("boss_sovereign.png")
 	_tex_enemy_marshal = _load_tex("enemy_marshal.png")
 	_tex_enemy_mega = _load_tex("enemy_mega.png")
+	_tex_enemy_mini_mega = _load_tex("enemy_mini_mega.png")
 	_tex_echo_bren = _load_tex("echo_bren.png")
 	_tex_echo_mira = _load_tex("echo_mira.png")
 	_tex_echo_veyra = _load_tex("echo_veyra.png")
@@ -1080,37 +1083,91 @@ func _draw_cleared_flag(r: Rect2, has_glyph: bool) -> void:
 			draw_circle(fr.get_center(), r.size.x * 0.26, Color("7fd6ff"))
 
 
+func _draw_rounded_rect(r: Rect2, bg: Color, border: Color, border_w: float = 1.0, radius: int = 3) -> void:
+	if r.size.x <= 0.5 or r.size.y <= 0.5:
+		return
+	if _sb_cache == null:
+		_sb_cache = StyleBoxFlat.new()
+		_sb_cache.anti_aliasing = true
+	_sb_cache.bg_color = bg
+	_sb_cache.border_color = border
+	var bw := int(round(border_w)) if (border_w > 0.0 and border.a > 0.001) else 0
+	_sb_cache.set_border_width_all(bw)
+	_sb_cache.set_corner_radius_all(radius)
+	draw_style_box(_sb_cache, r)
+
+
+func _draw_corner_brackets(r: Rect2, col: Color, arm: float, width: float) -> void:
+	var a := minf(arm, minf(r.size.x, r.size.y) * 0.35)
+	if a <= 1.0:
+		return
+	var tl := r.position
+	var tr := Vector2(r.end.x, r.position.y)
+	var bl := Vector2(r.position.x, r.end.y)
+	var br := r.end
+	draw_polyline(PackedVector2Array([tl + Vector2(0.0, a), tl, tl + Vector2(a, 0.0)]), col, width, true)
+	draw_polyline(PackedVector2Array([tr + Vector2(-a, 0.0), tr, tr + Vector2(0.0, a)]), col, width, true)
+	draw_polyline(PackedVector2Array([bl + Vector2(0.0, -a), bl, bl + Vector2(a, 0.0)]), col, width, true)
+	draw_polyline(PackedVector2Array([br + Vector2(-a, 0.0), br, br + Vector2(0.0, -a)]), col, width, true)
+
+
+func _draw_dashed_rect(r: Rect2, col: Color, dash_len: float = 5.0, gap_len: float = 3.5, width: float = 1.6) -> void:
+	var step := maxf(2.0, dash_len + gap_len)
+	var x := r.position.x
+	while x < r.end.x:
+		var x2 := minf(x + dash_len, r.end.x)
+		draw_line(Vector2(x, r.position.y), Vector2(x2, r.position.y), col, width)
+		draw_line(Vector2(x, r.end.y), Vector2(x2, r.end.y), col, width)
+		x += step
+	var y := r.position.y
+	while y < r.end.y:
+		var y2 := minf(y + dash_len, r.end.y)
+		draw_line(Vector2(r.position.x, y), Vector2(r.position.x, y2), col, width)
+		draw_line(Vector2(r.end.x, y), Vector2(r.end.x, y2), col, width)
+		y += step
+
+
 func _draw_shroud_glyph(r: Rect2) -> void:
-	var pulse := 0.75 + 0.25 * sin(_time * 4.0)
-	draw_rect(r.grow(-1.0), Color("281145", 0.45 * pulse))
-	var fs := int(r.size.y * 0.62)
+	# Subtle base dimming; crisp pale-violet '?' floats above the atmospheric fog veil in _draw_boss_zones()!
+	draw_rect(r.grow(-1.0), Color(0.10, 0.03, 0.18, 0.22))
+
+
+func _draw_shroud_question_mark(r: Rect2) -> void:
+	var pulse := 0.78 + 0.22 * sin(_time * 3.6 + r.position.x * 0.03)
+	var fs := clampi(int(r.size.y * 0.56), 9, 24)
 	var baseline := r.get_center().y + (_font.get_ascent(fs) - _font.get_descent(fs)) * 0.5
 	var pos := Vector2(r.position.x, baseline)
-	draw_string_outline(_font, pos, "?", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, 5, Color("10051f"))
-	draw_string(_font, pos, "?", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, Color("d8a6ff", pulse))
+	draw_string_outline(_font, pos, "?", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, 4, Color(0.08, 0.02, 0.16, 0.85))
+	draw_string(_font, pos, "?", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, Color(0.86, 0.74, 1.0, 0.86 * pulse))
 
 
 func _draw_mirage_number(txt: String, r: Rect2) -> void:
-	var pulse := 0.80 + 0.20 * sin(_time * 5.2)
-	draw_rect(r.grow(-1.0), Color("38b6ff", 0.12 * pulse))
+	var pulse := 0.86 + 0.14 * sin(_time * 4.8)
+	draw_rect(r.grow(-1.0), Color(0.32, 0.65, 1.0, 0.08 * pulse))
 	var fs := int(r.size.y * 0.62)
 	var baseline := r.get_center().y + (_font.get_ascent(fs) - _font.get_descent(fs)) * 0.5
 	var pos := Vector2(r.position.x, baseline)
-	var col := Color("7fe8ff").lerp(Color("d599ff"), 0.5 + 0.5 * sin(_time * 4.2))
-	draw_string_outline(_font, pos + Vector2(0, 1.5), txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, 5, Color("0b0620"))
+	var col := Color("7fd6ff").lerp(Color("b6b8ff"), 0.22 + 0.18 * sin(_time * 3.8))
+	draw_string_outline(_font, pos + Vector2(0, 1.2), txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, 5, Color("09061c"))
 	draw_string(_font, pos, txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, col)
+	# Subtle icy cyan '+' indicator in top-right corner so +1 shift is immediately readable!
+	var arm := clampf(r.size.x * 0.085, 1.9, 3.2)
+	var pc := Vector2(r.end.x - arm - 2.4, r.position.y + arm + 2.4)
+	draw_circle(pc, arm + 1.1, Color("09061c", 0.62))
+	var plus_col := Color("a8e8ff", 0.92 * pulse)
+	draw_line(pc + Vector2(-arm, 0.0), pc + Vector2(arm, 0.0), plus_col, 1.3)
+	draw_line(pc + Vector2(0.0, -arm), pc + Vector2(0.0, arm), plus_col, 1.3)
 
 
 func _draw_parity_badge(txt: String, r: Rect2) -> void:
 	var short_txt := "ODD" if txt == "ODD" else "EVN"
-	var col := Color("ff70d9") if short_txt == "ODD" else Color("ffd166")
-	var pad := r.size.x * 0.08
-	var pill := Rect2(r.position + Vector2(pad, r.size.y * 0.22), Vector2(r.size.x - pad * 2.0, r.size.y * 0.56))
-	draw_rect(pill, Color("1a0a29", 0.86))
-	draw_rect(pill, col, false, 1.4)
-	var fs := maxi(9, int(r.size.y * 0.34))
+	var col := Color("ff77c8") if short_txt == "ODD" else Color("ffd166")
+	var inset := minf(4.0, r.size.x * 0.19)
+	var pill := r.grow(-inset)
+	_draw_rounded_rect(pill, Color(col.r, col.g, col.b, 0.16), Color(col.r, col.g, col.b, 0.55), 1.0, 4)
+	var fs := clampi(int(r.size.y * 0.28), 7, 11)
 	var baseline := r.get_center().y + (_font.get_ascent(fs) - _font.get_descent(fs)) * 0.5
-	draw_string_outline(_font, Vector2(r.position.x, baseline), short_txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, 4, Color("0d0518"))
+	draw_string_outline(_font, Vector2(r.position.x, baseline), short_txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, 3, Color("0d0518"))
 	draw_string(_font, Vector2(r.position.x, baseline), short_txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, col)
 
 
@@ -1237,6 +1294,9 @@ func _draw_special_enemy(_b: Board, c: Cell, p: Vector2i, r: Rect2, hovered: boo
 		"mega":
 			tex = _tex_enemy_mega
 			accent = Color("ff4477") if c.mega_overdrive else Color("ff9e42")
+		"mini_mega":
+			tex = _tex_enemy_mini_mega if _tex_enemy_mini_mega != null else _tex_enemy_mega
+			accent = Color("ff4477") if c.mega_overdrive else Color("f0a04b")
 		"echo_bren":
 			tex = _tex_echo_bren
 			accent = Color("c78cff")
@@ -1253,6 +1313,11 @@ func _draw_special_enemy(_b: Board, c: Cell, p: Vector2i, r: Rect2, hovered: boo
 		var aura_col := Color("ff2e63", 0.90 * pulse) if c.mega_overdrive else Color("ff9e42", 0.65 * pulse)
 		draw_circle(r.get_center(), s * 0.46, Color(aura_col.r, aura_col.g, aura_col.b, 0.22 * pulse))
 		draw_arc(r.get_center(), s * 0.46, 0.0, TAU, 26, aura_col, 2.8 if c.mega_overdrive else 2.2)
+	elif c.enemy_kind == "mini_mega":
+		var pulse := 0.58 + 0.42 * sin(_time * (7.0 if c.mega_overdrive else 3.6))
+		var aura_col := Color("ff2e63", 0.85 * pulse) if c.mega_overdrive else Color("f0a04b", 0.60 * pulse)
+		draw_circle(r.get_center(), s * 0.43, Color(aura_col.r, aura_col.g, aura_col.b, 0.18 * pulse))
+		draw_arc(r.get_center(), s * 0.43, 0.0, TAU, 24, aura_col, 2.0)
 	elif c.enemy_kind == "eclipse_marshal":
 		var pulse := 0.60 + 0.40 * sin(_time * 5.0)
 		draw_circle(r.get_center(), s * 0.45, Color("8a3ffc", 0.20 * pulse))
@@ -1305,7 +1370,7 @@ func _draw_special_enemy(_b: Board, c: Cell, p: Vector2i, r: Rect2, hovered: boo
 	# Standard enemy HP + timer overlay
 	_draw_enemy_overlay(c, r, angry)
 
-	# M.E.G.A. special HUD badges: heavy DMG badge + Armor Shield pips!
+	# M.E.G.A. & Proto-M.E.G.A. special HUD badges: heavy DMG badge + Armor Shield pips!
 	if c.enemy_kind == "mega":
 		var dmg_txt := "%dDMG" % c.enemy_damage
 		var fs := maxi(8, int(s * 0.22))
@@ -1317,6 +1382,13 @@ func _draw_special_enemy(_b: Board, c: Cell, p: Vector2i, r: Rect2, hovered: boo
 			var apos := Vector2(r.position.x + s * 0.04, r.position.y + s * 0.34)
 			draw_string_outline(_font, apos, atxt, HORIZONTAL_ALIGNMENT_LEFT, s, fs, 4, Color("0d0514"))
 			draw_string(_font, apos, atxt, HORIZONTAL_ALIGNMENT_LEFT, s, fs, Color("9ec5ff"))
+	elif c.enemy_kind == "mini_mega":
+		var fs := maxi(8, int(s * 0.22))
+		var dpos := Vector2(r.position.x + s * 0.04, r.end.y - s * 0.05)
+		var btxt := "SH%d" % c.mega_armor if c.mega_armor > 0 else "%dDMG" % maxi(1, c.enemy_damage)
+		var bcol := Color("9ec5ff") if c.mega_armor > 0 else (Color("ff5a7a") if c.mega_overdrive else Color("ffb84d"))
+		draw_string_outline(_font, dpos, btxt, HORIZONTAL_ALIGNMENT_LEFT, s, fs, 4, Color("0d0514"))
+		draw_string(_font, dpos, btxt, HORIZONTAL_ALIGNMENT_LEFT, s, fs, bcol)
 	elif c.enemy_kind == "shardling":
 		var fs := maxi(8, int(s * 0.22))
 		var dpos := Vector2(r.position.x + s * 0.05, r.end.y - s * 0.05)
@@ -1325,6 +1397,8 @@ func _draw_special_enemy(_b: Board, c: Cell, p: Vector2i, r: Rect2, hovered: boo
 
 
 func _draw_boss_zones(b: Board, off: Vector2) -> void:
+	var board_rect := Rect2(_origin + off, Vector2(b.width, b.height) * _cell)
+
 	# 1. Vaelkor 3-Lane Amethyst Breath Telegraph!
 	if b.boss_id == "vaelkor" and not b.breath_lanes.is_empty():
 		var urgent := b.breath_timer <= 2
@@ -1376,16 +1450,12 @@ func _draw_boss_zones(b: Board, off: Vector2) -> void:
 		)
 		var pulse := 0.65 + 0.35 * sin(_time * 4.0)
 		var amber := Color("f5c542", 0.90 * pulse)
-		var violet := Color("c78cff", 0.75 * pulse)
-		draw_rect(hr, Color("f5c542", 0.08 * pulse))
-		draw_rect(hr.grow(2.0), violet, false, 2.0)
-		draw_rect(hr, amber, false, 2.8)
-		# Corner runes
-		var crn := maxf(6.0, _cell * 0.22)
-		for cp: Vector2 in [hr.position, Vector2(hr.end.x, hr.position.y), Vector2(hr.position.x, hr.end.y), hr.end]:
-			draw_circle(cp, crn * 0.48, amber)
-			draw_circle(cp, crn * 0.24, Color("fff3c4"))
-		# Live Flag Counter Badge along top of 5x5 Zone!
+		var violet := Color("c78cff", 0.72 * pulse)
+		_draw_rounded_rect(hr.grow(-0.5), Color("f5c542", 0.08 * pulse), Color(0, 0, 0, 0), 0.0, 4)
+		_draw_rounded_rect(hr.grow(1.2), Color(0, 0, 0, 0), violet, 1.5, 5)
+		_draw_rounded_rect(hr.grow(-0.8), Color(0, 0, 0, 0), amber, 2.2, 4)
+		_draw_corner_brackets(hr.grow(-0.8), Color("fff3c4", 0.92 * pulse), maxf(6.0, _cell * 0.25), 2.0)
+		# Live Flag Counter Badge cleanly clamped INSIDE top-left corner of 5x5 Zone!
 		var planted := 0
 		for y in range(hz.position.y, hz.end.y):
 			for x in range(hz.position.x, hz.end.x):
@@ -1394,49 +1464,89 @@ func _draw_boss_zones(b: Board, off: Vector2) -> void:
 					var qc := b.get_cell(qp)
 					if not qc.revealed and qc.flagged:
 						planted += 1
-		var badge_txt := "HARMONIC ZONE  •  FLAGS %d/3" % mini(planted, 3)
-		_draw_zone_pill(hr, badge_txt, Color("241538", 0.92), amber, Color("ffe89a"))
+		var badge_txt := "ZONE %d/3" % mini(planted, 3)
+		_draw_zone_pill(hr, badge_txt, Color(0.14, 0.08, 0.22, 0.72), amber, Color("ffe89a"), board_rect, true)
 
-	# 3. Sovereign Eclipse Shrouds!
+	# 3. Sovereign Eclipse Shrouds (sleek atmospheric dark-violet mist veil + animated curves + crisp '?' + compact MIST pill)!
 	for sh: Dictionary in b.boss_shrouds:
 		var rect: Rect2i = sh["rect"]
 		var turns_left := int(sh.get("turns", 1))
 		var sr := Rect2(_origin + off + Vector2(rect.position) * _cell, Vector2(rect.size) * _cell)
-		var pulse := 0.65 + 0.35 * sin(_time * 3.8)
-		draw_rect(sr, Color("1a0633", 0.36 * pulse))
-		draw_rect(sr, Color("9b5de5", 0.85 * pulse), false, 2.2)
-		_draw_zone_pill(sr, "ECLIPSE SHROUD (%dt)" % turns_left, Color("16072b", 0.92), Color("b86eff"), Color("e2c2ff"))
+		var pulse := 0.78 + 0.22 * sin(_time * 3.2)
+		# Multi-layered atmospheric fog veil
+		_draw_rounded_rect(sr.grow(-0.5), Color(0.10, 0.03, 0.18, 0.56), Color(0, 0, 0, 0), 0.0, 5)
+		var inner_pad := clampf(_cell * 0.20, 3.0, 7.0)
+		if sr.size.x > inner_pad * 2.5 and sr.size.y > inner_pad * 2.5:
+			_draw_rounded_rect(sr.grow(-inner_pad), Color(0.06, 0.015, 0.13, 0.26), Color(0, 0, 0, 0), 0.0, 6)
+		# 3 gentle animated translucent purple mist ribbons clipped strictly inside sr
+		var mist_pad_x := 3.0
+		var mist_pad_y := 4.0
+		if sr.size.x > mist_pad_x * 2.0 + 4.0 and sr.size.y > mist_pad_y * 2.0 + 4.0:
+			var segs := 14
+			for band in 3:
+				var pts := PackedVector2Array()
+				var y_base := sr.position.y + sr.size.y * (0.26 + float(band) * 0.24)
+				var amp := minf(sr.size.y * 0.08, 4.2)
+				var phase := _time * (0.80 + float(band) * 0.25) + float(band) * 2.1 + float(rect.position.x) * 0.6
+				for i in segs + 1:
+					var u := float(i) / float(segs)
+					var mx := lerpf(sr.position.x + mist_pad_x, sr.end.x - mist_pad_x, u)
+					var env := sin(u * PI)
+					var my := clampf(y_base + sin(u * TAU * 1.4 + phase) * amp * env, sr.position.y + mist_pad_y, sr.end.y - mist_pad_y)
+					pts.append(Vector2(mx, my))
+				var mist_w := clampf(_cell * 0.20, 2.8, 6.5)
+				draw_polyline(pts, Color(0.54, 0.28, 0.88, 0.18 * pulse), mist_w, true)
+				draw_polyline(pts, Color(0.80, 0.62, 1.0, 0.14 * pulse), mist_w * 0.42, true)
+		# Soft outer glow + glowing violet dashed border
+		_draw_rounded_rect(sr.grow(-0.6), Color(0, 0, 0, 0), Color(0.62, 0.34, 0.96, 0.28 * pulse), 2.0, 5)
+		_draw_dashed_rect(sr.grow(-1.0), Color(0.76, 0.52, 1.0, 0.78 * pulse), 5.0, 3.5, 1.5)
+		# Crisp translucent pale-violet '?' on veiled revealed tiles!
+		for sy in range(rect.position.y, rect.end.y):
+			for sx in range(rect.position.x, rect.end.x):
+				var sp := Vector2i(sx, sy)
+				if not b.in_bounds(sp):
+					continue
+				var sc := b.get_cell(sp)
+				if sc.revealed and sc.is_clearable() and not b.is_tile_spored(sp):
+					_draw_shroud_question_mark(_cell_rect(sp, off))
+		# Compact inside-corner pill strictly inside board!
+		_draw_zone_pill(sr, "MIST %dt" % turns_left, Color(0.08, 0.03, 0.16, 0.70), Color(0.72, 0.48, 0.98, 0.85), Color("e6d0ff"), board_rect, true)
 
-	# 4. Sovereign Twin Mirror Rings!
+	# 4. Sovereign Twin Mirror Rings (Umbral Mirage & Fractured Parity — clean crystalline glow + inside-corner pill)!
 	for m: Dictionary in b.boss_mirrors:
 		if bool(m.get("shattered", false)):
 			continue
 		var rect: Rect2i = m["rect"]
 		var mkind := String(m.get("kind", "mirage"))
 		var mr := Rect2(_origin + off + Vector2(rect.position) * _cell, Vector2(rect.size) * _cell)
-		var pulse := 0.70 + 0.30 * sin(_time * 4.8)
+		var pulse := 0.76 + 0.24 * sin(_time * 4.2)
+		var arm := clampf(_cell * 0.28, 5.5, 11.0)
 		if mkind == "mirage":
-			var bcol := Color("56e3ff").lerp(Color("c78cff"), 0.5 + 0.5 * sin(_time * 3.5))
-			draw_rect(mr, Color("38b6ff", 0.11 * pulse))
-			draw_rect(mr.grow(1.5), Color("c78cff", 0.65 * pulse), false, 2.0)
-			draw_rect(mr, bcol, false, 2.6)
-			_draw_zone_pill(mr, "UMBRAL MIRAGE (+1)", Color("0d1c33", 0.94), bcol, Color("aef4ff"))
+			var bcol := Color("5cd4ff").lerp(Color("b68cff"), 0.35 + 0.25 * sin(_time * 3.2))
+			_draw_rounded_rect(mr.grow(-0.5), Color(0.32, 0.65, 1.0, 0.09), Color(0, 0, 0, 0), 0.0, 4)
+			_draw_rounded_rect(mr.grow(-1.0), Color(0, 0, 0, 0), Color(bcol.r, bcol.g, bcol.b, 0.82 * pulse), 1.8, 4)
+			_draw_corner_brackets(mr.grow(-1.0), Color("b8f0ff", 0.94 * pulse), arm, 2.0)
+			_draw_zone_pill(mr, "+1 MIRAGE", Color(0.05, 0.10, 0.20, 0.72), Color(bcol.r, bcol.g, bcol.b, 0.85), Color("a8ecff"), board_rect, true)
 		else:
-			var bcol := Color("ff66cc").lerp(Color("ffd166"), 0.5 + 0.5 * sin(_time * 3.5))
-			draw_rect(mr, Color("ff66cc", 0.11 * pulse))
-			draw_rect(mr.grow(1.5), Color("ffd166", 0.65 * pulse), false, 2.0)
-			draw_rect(mr, bcol, false, 2.6)
-			_draw_zone_pill(mr, "FRACTURED PARITY (ODD/EVEN)", Color("280c2e", 0.94), bcol, Color("ffe399"))
+			var bcol := Color("ff77c8").lerp(Color("ffd166"), 0.45 + 0.30 * sin(_time * 3.2))
+			_draw_rounded_rect(mr.grow(-0.5), Color(0.95, 0.52, 0.25, 0.08), Color(0, 0, 0, 0), 0.0, 4)
+			_draw_rounded_rect(mr.grow(-1.0), Color(0, 0, 0, 0), Color(bcol.r, bcol.g, bcol.b, 0.82 * pulse), 1.8, 4)
+			_draw_corner_brackets(mr.grow(-1.0), Color("ffe399", 0.94 * pulse), arm, 2.0)
+			_draw_zone_pill(mr, "ODD/EVN", Color(0.16, 0.05, 0.18, 0.72), Color(bcol.r, bcol.g, bcol.b, 0.85), Color("ffe09e"), board_rect, true)
 
 
-func _draw_zone_pill(zone_rect: Rect2, label: String, bg: Color, border: Color, text_col: Color) -> void:
-	var fs := maxi(10, int(clampf(_cell * 0.30, 10.0, 14.0)))
-	var tw := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 14.0
-	var th := float(fs) + 8.0
-	var cx := zone_rect.get_center().x
-	var pr := Rect2(cx - tw * 0.5, zone_rect.position.y - th * 0.55, tw, th)
-	draw_rect(pr, bg)
-	draw_rect(pr, border, false, 1.6)
+func _draw_zone_pill(zone_rect: Rect2, label: String, bg: Color, border: Color, text_col: Color, board_rect: Rect2 = Rect2(), inside_corner: bool = true) -> void:
+	var fs := 9 if inside_corner else maxi(10, int(clampf(_cell * 0.30, 10.0, 14.0)))
+	var pad_x := 8.0 if inside_corner else 14.0
+	var tw := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + pad_x
+	var th := 13.0 if inside_corner else (float(fs) + 8.0)
+	var px := (zone_rect.position.x + 2.0) if inside_corner else (zone_rect.get_center().x - tw * 0.5)
+	var py := (zone_rect.position.y + 2.0) if inside_corner else (zone_rect.position.y - th * 0.55)
+	if board_rect.size.x > 0.0 and board_rect.size.y > 0.0:
+		px = clampf(px, board_rect.position.x + 2.0, maxf(board_rect.position.x + 2.0, board_rect.end.x - tw - 2.0))
+		py = clampf(py, board_rect.position.y + 2.0, maxf(board_rect.position.y + 2.0, board_rect.end.y - th - 2.0))
+	var pr := Rect2(px, py, tw, th)
+	_draw_rounded_rect(pr, bg, border, 1.0 if inside_corner else 1.6, 3 if inside_corner else 4)
 	var baseline := pr.get_center().y + (_font.get_ascent(fs) - _font.get_descent(fs)) * 0.5
 	draw_string(_font, Vector2(pr.position.x, baseline), label, HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, fs, text_col)
 
@@ -1535,7 +1645,8 @@ func _draw_boss_entities(b: Board, off: Vector2) -> void:
 					draw_texture_rect(_tex_boss_sovereign, sr, false, Color(1.25, 0.92, 0.92, 1.0))
 				else:
 					draw_rect(br, Color("ff3855"))
-				_draw_zone_pill(Rect2(br.position - Vector2(s * 0.8, s * 0.55), Vector2(s * 2.6, s * 0.5)), "!! EXECUTE !!", Color("3d0814", 0.96), Color("ffd166"), Color("fff2a6"))
+				var board_rect := Rect2(_origin + off, Vector2(b.width, b.height) * s)
+				_draw_zone_pill(Rect2(br.position - Vector2(s * 0.8, s * 0.55), Vector2(s * 2.6, s * 0.5)), "!! EXECUTE !!", Color("3d0814", 0.96), Color("ffd166"), Color("fff2a6"), board_rect, false)
 			else:
 				draw_circle(br.get_center(), s * 0.68, Color("7b2cbf", 0.26 * pulse))
 				draw_arc(br.get_center(), s * 0.64, 0.0, TAU, 32, Color("c78cff", 0.85 * pulse), 2.4)

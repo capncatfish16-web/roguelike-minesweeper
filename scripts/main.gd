@@ -49,6 +49,13 @@ const HOW_TO := [
 
 const OutroCutsceneScript := preload("res://scripts/outro_cutscene.gd")
 const ChangelogScript := preload("res://scripts/changelog_data.gd")
+const MOBILE_ACTIVE_LABELS := {
+	"scanner": "Scan",
+	"aegis_buckler": "Aegis",
+	"defuser": "Defuse",
+	"sovereign_hourglass": "Clock",
+	"war_horn": "Horn",
+}
 
 var run := RunController.new()
 var audio: AudioManager
@@ -78,6 +85,8 @@ var relics_title_label: Label
 var message_label: Label
 var flag_button: Button
 var mobile_flag_button: Button
+var recall_flags_button: Button
+var zoom_controls_box: HBoxContainer
 var zoom_out_button: Button
 var zoom_reset_button: Button
 var zoom_in_button: Button
@@ -477,33 +486,38 @@ func _apply_responsive_layout() -> void:
 		_apply_eco_mode(true, true)
 
 	# Compact 2-row Mobile Top HUD vs Full Rich Desktop Top HUD
+	var ultra_narrow := vw < 400.0
+	var pill_px := 4 if ultra_narrow else (6 if narrow else 8)
+	var pill_py := 2 if narrow else 4
 	if top_flow != null:
-		top_flow.add_theme_constant_override("h_separation", 4 if narrow else 6)
+		top_flow.add_theme_constant_override("h_separation", 3 if ultra_narrow else (4 if narrow else 6))
 		top_flow.add_theme_constant_override("v_separation", 3 if narrow else 5)
 	if hearts != null:
 		hearts.visible = not narrow
 	if compact_hp_row != null:
 		compact_hp_row.visible = narrow
+	if compact_hp_label != null:
+		compact_hp_label.add_theme_font_size_override("font_size", 12 if ultra_narrow else 13)
 	if interest_label != null:
 		interest_label.visible = not narrow
 	if hp_pill != null:
-		hp_pill.add_theme_stylebox_override("panel", _box(PILL_BG, RUBY.darkened(0.35), 2, 7 if narrow else 9, 6 if narrow else 8, 2 if narrow else 4))
+		hp_pill.add_theme_stylebox_override("panel", _box(PILL_BG, RUBY.darkened(0.35), 2, 7 if narrow else 9, pill_px, pill_py))
 	if floor_pill != null:
-		floor_pill.add_theme_stylebox_override("panel", _box(PILL_BG, ACCENT.darkened(0.35), 2, 7 if narrow else 9, 6 if narrow else 8, 2 if narrow else 4))
+		floor_pill.add_theme_stylebox_override("panel", _box(PILL_BG, ACCENT.darkened(0.35), 2, 7 if narrow else 9, pill_px, pill_py))
 	if mine_pill != null:
-		mine_pill.add_theme_stylebox_override("panel", _box(PILL_BG, RUBY.darkened(0.35), 2, 7 if narrow else 9, 6 if narrow else 8, 2 if narrow else 4))
+		mine_pill.add_theme_stylebox_override("panel", _box(PILL_BG, RUBY.darkened(0.35), 2, 7 if narrow else 9, pill_px, pill_py))
 	if key_pill != null:
-		key_pill.add_theme_stylebox_override("panel", _box(PILL_BG, GOLD.darkened(0.35), 2, 7 if narrow else 9, 6 if narrow else 8, 2 if narrow else 4))
+		key_pill.add_theme_stylebox_override("panel", _box(PILL_BG, GOLD.darkened(0.35), 2, 7 if narrow else 9, pill_px, pill_py))
 	if gold_pill != null:
-		gold_pill.add_theme_stylebox_override("panel", _box(PILL_BG, GOLD.darkened(0.2), 2, 7 if narrow else 9, 6 if narrow else 8, 2 if narrow else 4))
+		gold_pill.add_theme_stylebox_override("panel", _box(PILL_BG, GOLD.darkened(0.2), 2, 7 if narrow else 9, pill_px, pill_py))
 	if floor_label != null:
-		floor_label.add_theme_font_size_override("font_size", 12 if narrow else 14)
+		floor_label.add_theme_font_size_override("font_size", 11 if ultra_narrow else (12 if narrow else 14))
 	if mines_label != null:
-		mines_label.add_theme_font_size_override("font_size", 13 if narrow else 15)
+		mines_label.add_theme_font_size_override("font_size", 12 if ultra_narrow else (13 if narrow else 15))
 	if keys_label != null:
-		keys_label.add_theme_font_size_override("font_size", 13 if narrow else 15)
+		keys_label.add_theme_font_size_override("font_size", 12 if ultra_narrow else (13 if narrow else 15))
 	if gold_label != null:
-		gold_label.add_theme_font_size_override("font_size", 13 if narrow else 16)
+		gold_label.add_theme_font_size_override("font_size", 12 if ultra_narrow else (13 if narrow else 16))
 
 	# On narrow phones, move secondary buttons into Mobile Quick-Menu so Top HUD is strictly 2 sleek rows!
 	if ability_box != null:
@@ -530,6 +544,14 @@ func _apply_responsive_layout() -> void:
 		crt_button.text = "CRT [C]"
 	if mobile_row2 != null:
 		mobile_row2.visible = narrow
+		mobile_row2.add_theme_constant_override("separation", 6)
+	if mobile_menu_button != null:
+		mobile_menu_button.custom_minimum_size = Vector2(54 if ultra_narrow else 62, 26 if ultra_narrow else 28)
+		mobile_menu_button.add_theme_font_size_override("font_size", 12 if ultra_narrow else 13)
+		var mpx := 7 if ultra_narrow else 9
+		mobile_menu_button.add_theme_stylebox_override("normal", _box(CARD_BG, GOLD.darkened(0.2), 2, 7, mpx, 2))
+		mobile_menu_button.add_theme_stylebox_override("hover", _box(CARD_BG.lightened(0.1), GOLD, 2, 7, mpx, 2))
+		mobile_menu_button.add_theme_stylebox_override("pressed", _box(GOLD.darkened(0.45), GOLD, 2, 7, mpx, 2))
 
 	# Tighten Boss HUD Strip on Mobile (2 tight lines ~48px tall instead of 145px!)
 	if boss_hud_panel != null:
@@ -552,21 +574,26 @@ func _apply_responsive_layout() -> void:
 
 	# Tighten Mobile Bottom Bars (hide zoom hint, slim buttons & status strip, 34x34 relic dock!)
 	if zoom_bar_panel != null:
-		zoom_bar_panel.add_theme_stylebox_override("panel", _box(PILL_BG, ACCENT.darkened(0.45), 1, 7 if narrow else 9, 6 if narrow else 8, 2 if narrow else 4))
+		zoom_bar_panel.add_theme_stylebox_override("panel", _box(PILL_BG, ACCENT.darkened(0.45), 1, 7 if narrow else 9, 4 if ultra_narrow else (6 if narrow else 8), 2 if narrow else 4))
+	if zoom_controls_box != null:
+		zoom_controls_box.add_theme_constant_override("separation", 4 if narrow else 6)
 	if zoom_hint_label != null:
 		zoom_hint_label.visible = not narrow
-		zoom_hint_label.text = "Pinch or +/- to zoom • Hold tile or FLAG to flag"
+		zoom_hint_label.text = "Pinch or +/- to zoom • Hold tile or FLAG to flag • [R] Recall"
 		zoom_hint_label.add_theme_font_size_override("font_size", 12)
 	var btn_h := 30 if narrow else 36
 	if mobile_flag_button != null:
-		mobile_flag_button.custom_minimum_size = Vector2(110 if narrow else 122, btn_h)
-		mobile_flag_button.add_theme_font_size_override("font_size", 13 if narrow else 14)
+		mobile_flag_button.custom_minimum_size = Vector2(94 if ultra_narrow else (106 if narrow else 122), btn_h)
+		mobile_flag_button.add_theme_font_size_override("font_size", 12 if ultra_narrow else (13 if narrow else 14))
+	if recall_flags_button != null:
+		recall_flags_button.custom_minimum_size = Vector2(58 if narrow else 132, btn_h)
+		recall_flags_button.add_theme_font_size_override("font_size", 12 if narrow else 13)
 	if zoom_out_button != null:
-		zoom_out_button.custom_minimum_size = Vector2(34 if narrow else 38, btn_h)
+		zoom_out_button.custom_minimum_size = Vector2(30 if narrow else 38, btn_h)
 	if zoom_reset_button != null:
-		zoom_reset_button.custom_minimum_size = Vector2(56 if narrow else 64, btn_h)
+		zoom_reset_button.custom_minimum_size = Vector2(48 if ultra_narrow else (54 if narrow else 64), btn_h)
 	if zoom_in_button != null:
-		zoom_in_button.custom_minimum_size = Vector2(34 if narrow else 38, btn_h)
+		zoom_in_button.custom_minimum_size = Vector2(30 if narrow else 38, btn_h)
 	if status_pill != null:
 		status_pill.add_theme_stylebox_override("panel", _box(PILL_BG, ACCENT.darkened(0.55), 1, 6 if narrow else 7, 8 if narrow else 10, 2 if narrow else 4))
 	if message_label != null:
@@ -768,6 +795,7 @@ func _update_flag_buttons() -> void:
 	var is_flag := board_view != null and board_view.flag_mode
 	var rem := run.flags_remaining() if in_run else 0
 	var cap := run.flag_cap() if in_run else 0
+	var placed := run.board.flags_placed() if in_run else 0
 	var narrow := _is_narrow()
 	var py := 3 if narrow else 6
 
@@ -783,21 +811,61 @@ func _update_flag_buttons() -> void:
 
 	if mobile_flag_button != null:
 		var suffix := " (%d/%d)" % [rem, cap] if in_run else ""
+		var mpx := 7 if narrow else 10
 		if is_flag:
 			mobile_flag_button.text = "FLAG" + suffix
 			mobile_flag_button.add_theme_color_override("font_color", Color("fff2b2"))
-			mobile_flag_button.add_theme_stylebox_override("normal", _box(Color("4c3515"), GOLD, 2, 8, 10, py))
-			mobile_flag_button.add_theme_stylebox_override("hover", _box(Color("5d421b"), GOLD.lightened(0.15), 2, 8, 10, py))
-			mobile_flag_button.add_theme_stylebox_override("pressed", _box(Color("4c3515"), GOLD, 2, 8, 10, py))
+			mobile_flag_button.add_theme_stylebox_override("normal", _box(Color("4c3515"), GOLD, 2, 8, mpx, py))
+			mobile_flag_button.add_theme_stylebox_override("hover", _box(Color("5d421b"), GOLD.lightened(0.15), 2, 8, mpx, py))
+			mobile_flag_button.add_theme_stylebox_override("pressed", _box(Color("4c3515"), GOLD, 2, 8, mpx, py))
 		else:
 			mobile_flag_button.text = "DIG" + suffix
 			var dcol := RUBY if (in_run and rem == 0) else TEXT
 			mobile_flag_button.add_theme_color_override("font_color", dcol)
-			mobile_flag_button.add_theme_stylebox_override("normal", _box(CARD_BG, ACCENT.darkened(0.25), 2, 8, 10, py))
-			mobile_flag_button.add_theme_stylebox_override("hover", _box(CARD_BG.lightened(0.1), ACCENT, 2, 8, 10, py))
-			mobile_flag_button.add_theme_stylebox_override("pressed", _box(Color("4c3515"), GOLD, 2, 8, 10, py))
+			mobile_flag_button.add_theme_stylebox_override("normal", _box(CARD_BG, ACCENT.darkened(0.25), 2, 8, mpx, py))
+			mobile_flag_button.add_theme_stylebox_override("hover", _box(CARD_BG.lightened(0.1), ACCENT, 2, 8, mpx, py))
+			mobile_flag_button.add_theme_stylebox_override("pressed", _box(Color("4c3515"), GOLD, 2, 8, mpx, py))
 		if in_run:
 			mobile_flag_button.tooltip_text = "Tap mode: %s • Quiver: %d/%d flags left" % ["FLAG (tap to flag tiles)" if is_flag else "DIG (tap to reveal tiles)", rem, cap]
+
+	if recall_flags_button != null:
+		var can_recall := in_run and run.state == RunController.State.PLAYING and placed > 0
+		var rpx := 7 if narrow else 10
+		recall_flags_button.text = "Recall" if narrow else "Recall Flags [R]"
+		recall_flags_button.disabled = not can_recall
+		if can_recall:
+			recall_flags_button.add_theme_color_override("font_color", Color("fff0b3"))
+			recall_flags_button.add_theme_stylebox_override("normal", _box(Color("3a2b14"), GOLD, 2, 8, rpx, py))
+			recall_flags_button.add_theme_stylebox_override("hover", _box(Color("4d391a"), GOLD.lightened(0.18), 2, 8, rpx, py))
+			recall_flags_button.add_theme_stylebox_override("pressed", _box(Color("2e220f"), GOLD, 2, 8, rpx, py))
+			recall_flags_button.tooltip_text = "Retrieve all %d placed flag%s back to your Quiver [R]" % [placed, "" if placed == 1 else "s"]
+		else:
+			recall_flags_button.add_theme_color_override("font_color", MUTED.darkened(0.25))
+			recall_flags_button.add_theme_stylebox_override("normal", _box(CARD_BG.darkened(0.25), Color("362e45"), 1, 8, rpx, py))
+			recall_flags_button.add_theme_stylebox_override("disabled", _box(CARD_BG.darkened(0.32), Color("2d263b"), 1, 8, rpx, py))
+			recall_flags_button.tooltip_text = "No flags placed on the board to recall [R]"
+
+
+func _on_recall_flags() -> void:
+	if run == null or run.board == null or run.state != RunController.State.PLAYING:
+		return
+	if run.board.flags_placed() <= 0:
+		return
+	if audio != null:
+		audio.play_ui_click()
+	if run.has_method("recall_all_flags"):
+		run.call("recall_all_flags")
+	else:
+		var count := 0
+		for p in run.board.all_positions():
+			var c := run.board.get_cell(p)
+			if c.flagged or c.cleared_flagged:
+				c.flagged = false
+				c.cleared_flagged = false
+				count += 1
+		if count > 0:
+			_set_message("Recalled %d flag%s back to your Quiver." % [count, "" if count == 1 else "s"], GOLD)
+	_refresh()
 
 
 func _on_zoom_changed(new_zoom: float) -> void:
@@ -875,6 +943,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		match event.keycode:
 			KEY_F:
 				_set_flag_mode(not board_view.flag_mode, true)
+			KEY_R:
+				if run.state == RunController.State.PLAYING and not codex_overlay.visible and (overlay == null or not overlay.visible):
+					_on_recall_flags()
 			KEY_EQUAL, KEY_PLUS, KEY_KP_ADD:
 				board_view.zoom_in()
 			KEY_MINUS, KEY_KP_SUBTRACT:
@@ -1012,6 +1083,9 @@ func _on_cell_hovered(p: Vector2i) -> void:
 				var arm_txt := " • Armor %d" % c.mega_armor if c.mega_armor > 0 else ""
 				var ov_txt := " • OVERDRIVE!" if c.mega_overdrive else ""
 				_set_message("M.E.G.A. Automaton [%d/%d HP • %dt • %d DMG%s%s]" % [c.enemy_hp, c.enemy_max_hp, c.enemy_timer, c.enemy_damage, arm_txt, ov_txt], RUBY if c.mega_overdrive else Color("ff9e42"))
+			"mini_mega":
+				var arm_txt := " • Armor %d" % c.mega_armor if c.mega_armor > 0 else ""
+				_set_message("Proto-M.E.G.A. [%d/%d HP • %dt • %d DMG%s]" % [c.enemy_hp, c.enemy_max_hp, c.enemy_timer, c.enemy_damage, arm_txt], Color("f0a04b"))
 			"echo_bren":
 				_set_message("Corrupted Echo: Bren Ironbeard [%d/%d HP • %dt] — bound in eclipse mist..." % [c.enemy_hp, c.enemy_max_hp, c.enemy_timer], ACCENT.lightened(0.2))
 			"echo_mira":
@@ -2083,6 +2157,14 @@ func _boss_badge(text: String, bg: Color, border: Color, text_col: Color, compac
 	return p
 
 
+func _mobile_active_label(id: String) -> String:
+	if MOBILE_ACTIVE_LABELS.has(id):
+		return String(MOBILE_ACTIVE_LABELS[id])
+	var raw := String(Relics.DEFS[id]["name"]).split(" ")[0]
+	raw = raw.trim_suffix("'s")
+	return raw.substr(0, 6) if raw.length() > 6 else raw
+
+
 func _rebuild_abilities() -> void:
 	for ch in ability_box.get_children():
 		ch.queue_free()
@@ -2109,12 +2191,13 @@ func _rebuild_abilities() -> void:
 		ability_box.add_child(b)
 
 		if mobile_ability_box != null:
-			var mb := _button("%s (%d)" % [short_name, n], col, 12)
-			mb.custom_minimum_size = Vector2(0, 28)
-			mb.add_theme_stylebox_override("normal", _box(CARD_BG, col.darkened(0.3), 2, 7, 7, 2))
-			mb.add_theme_stylebox_override("hover", _box(CARD_BG.lightened(0.1), col, 2, 7, 7, 2))
-			mb.add_theme_stylebox_override("pressed", _box(col.darkened(0.45), col, 2, 7, 7, 2))
-			mb.add_theme_stylebox_override("disabled", _box(CARD_BG.darkened(0.32), CARD_BG, 2, 7, 7, 2))
+			var mob_name := _mobile_active_label(id)
+			var mb := _button("%s (%d)" % [mob_name, n], col, 11)
+			mb.custom_minimum_size = Vector2(0, 26)
+			mb.add_theme_stylebox_override("normal", _box(CARD_BG, col.darkened(0.3), 2, 6, 6, 2))
+			mb.add_theme_stylebox_override("hover", _box(CARD_BG.lightened(0.1), col, 2, 6, 6, 2))
+			mb.add_theme_stylebox_override("pressed", _box(col.darkened(0.45), col, 2, 6, 6, 2))
+			mb.add_theme_stylebox_override("disabled", _box(CARD_BG.darkened(0.32), CARD_BG, 2, 6, 6, 2))
 			mb.toggle_mode = not Relics.is_self_cast(id)
 			mb.button_pressed = selected_ability == id
 			mb.disabled = n <= 0 or run.state != RunController.State.PLAYING
@@ -3310,21 +3393,22 @@ func _build_ui() -> void:
 
 	mobile_ability_scroll = ScrollContainer.new()
 	mobile_ability_scroll.visible = false
+	mobile_ability_scroll.clip_contents = true
 	mobile_ability_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mobile_ability_scroll.custom_minimum_size = Vector2(0, 30)
+	mobile_ability_scroll.custom_minimum_size = Vector2(0, 28)
 	mobile_ability_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	mobile_ability_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	mobile_row2.add_child(mobile_ability_scroll)
 
 	mobile_ability_box = HBoxContainer.new()
-	mobile_ability_box.add_theme_constant_override("separation", 5)
+	mobile_ability_box.add_theme_constant_override("separation", 4)
 	mobile_ability_scroll.add_child(mobile_ability_box)
 
-	mobile_menu_button = _button("Menu", GOLD, 13)
-	mobile_menu_button.custom_minimum_size = Vector2(68, 28)
-	mobile_menu_button.add_theme_stylebox_override("normal", _box(CARD_BG, GOLD.darkened(0.2), 2, 7, 10, 2))
-	mobile_menu_button.add_theme_stylebox_override("hover", _box(CARD_BG.lightened(0.1), GOLD, 2, 7, 10, 2))
-	mobile_menu_button.add_theme_stylebox_override("pressed", _box(GOLD.darkened(0.45), GOLD, 2, 7, 10, 2))
+	mobile_menu_button = _button("Menu", GOLD, 12)
+	mobile_menu_button.custom_minimum_size = Vector2(58, 26)
+	mobile_menu_button.add_theme_stylebox_override("normal", _box(CARD_BG, GOLD.darkened(0.2), 2, 7, 8, 2))
+	mobile_menu_button.add_theme_stylebox_override("hover", _box(CARD_BG.lightened(0.1), GOLD, 2, 7, 8, 2))
+	mobile_menu_button.add_theme_stylebox_override("pressed", _box(GOLD.darkened(0.45), GOLD, 2, 7, 8, 2))
 	mobile_menu_button.pressed.connect(_open_mobile_menu)
 	mobile_row2.add_child(mobile_menu_button)
 
@@ -3387,7 +3471,7 @@ func _build_ui() -> void:
 	board_view.clip_contents = true
 	root.add_child(board_view)
 
-	# Compact Mobile & Desktop Zoom + Flag Mode Toolbar right below the board!
+	# Compact Mobile & Desktop Zoom + Flag Mode + Recall Toolbar right below the board!
 	zoom_bar_panel = PanelContainer.new()
 	zoom_bar_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	zoom_bar_panel.add_theme_stylebox_override("panel", _box(PILL_BG, ACCENT.darkened(0.45), 1, 9, 8, 4))
@@ -3400,16 +3484,22 @@ func _build_ui() -> void:
 	zflow.add_theme_constant_override("v_separation", 4)
 	zoom_bar_panel.add_child(zflow)
 
-	var zcontrols := HBoxContainer.new()
-	zcontrols.alignment = BoxContainer.ALIGNMENT_CENTER
-	zcontrols.add_theme_constant_override("separation", 6)
-	zflow.add_child(zcontrols)
+	zoom_controls_box = HBoxContainer.new()
+	zoom_controls_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	zoom_controls_box.add_theme_constant_override("separation", 6)
+	zflow.add_child(zoom_controls_box)
 
 	mobile_flag_button = _button("DIG", ACCENT, 14)
 	mobile_flag_button.toggle_mode = true
 	mobile_flag_button.custom_minimum_size = Vector2(118, 36)
 	mobile_flag_button.toggled.connect(func(pressed: bool) -> void: _set_flag_mode(pressed, true))
-	zcontrols.add_child(mobile_flag_button)
+	zoom_controls_box.add_child(mobile_flag_button)
+
+	recall_flags_button = _button("Recall Flags [R]", GOLD, 13)
+	recall_flags_button.custom_minimum_size = Vector2(132, 36)
+	recall_flags_button.disabled = true
+	recall_flags_button.pressed.connect(_on_recall_flags)
+	zoom_controls_box.add_child(recall_flags_button)
 
 	zoom_out_button = _button("−", CYAN, 18)
 	zoom_out_button.custom_minimum_size = Vector2(38, 36)
@@ -3418,7 +3508,7 @@ func _build_ui() -> void:
 		audio.play_ui_click()
 		board_view.zoom_out()
 	)
-	zcontrols.add_child(zoom_out_button)
+	zoom_controls_box.add_child(zoom_out_button)
 
 	zoom_reset_button = _button("100%", GOLD, 13)
 	zoom_reset_button.custom_minimum_size = Vector2(64, 36)
@@ -3427,7 +3517,7 @@ func _build_ui() -> void:
 		audio.play_ui_click()
 		board_view.reset_view()
 	)
-	zcontrols.add_child(zoom_reset_button)
+	zoom_controls_box.add_child(zoom_reset_button)
 
 	zoom_in_button = _button("+", CYAN, 18)
 	zoom_in_button.custom_minimum_size = Vector2(38, 36)
@@ -3436,11 +3526,11 @@ func _build_ui() -> void:
 		audio.play_ui_click()
 		board_view.zoom_in()
 	)
-	zcontrols.add_child(zoom_in_button)
+	zoom_controls_box.add_child(zoom_in_button)
 
-	zoom_hint_label = _label("Pinch or +/- to zoom • Hold tile or FLAG to flag", 12, MUTED, true)
+	zoom_hint_label = _label("Pinch or +/- to zoom • Hold tile or FLAG to flag • [R] Recall", 12, MUTED, true)
 	zoom_hint_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	zoom_hint_label.tooltip_text = "Pinch with 2 fingers or tap +/- to zoom, drag to pan when zoomed, hold any tile or toggle FLAG mode to flag."
+	zoom_hint_label.tooltip_text = "Pinch with 2 fingers or tap +/- to zoom, drag to pan when zoomed, hold any tile or toggle FLAG mode to flag, or press [R] to recall all flags."
 	zflow.add_child(zoom_hint_label)
 
 	# Dedicated slim Status & Hover Inspector strip (clipped cleanly, NEVER widens root!)
