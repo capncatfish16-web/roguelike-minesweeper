@@ -49,6 +49,145 @@
     .storyboard-frame:hover {
       transform: translateY(-2px);
     }
+    /* Interactive 7x7 Boss Minesweeper Simulator */
+    .sim-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 3px;
+      background: #0b0814;
+      padding: 6px;
+      border-radius: 10px;
+      border: 2px solid #3c2f59;
+      position: relative;
+      user-select: none;
+    }
+    .sim-cell {
+      aspect-ratio: 1 / 1;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 13px;
+      position: relative;
+      transition: all 0.25s ease;
+      line-height: 1;
+    }
+    .sim-stone {
+      background: linear-gradient(180deg, #322848 0%, #231b35 100%);
+      border: 1px solid #493b69;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), inset 0 -2px 0 rgba(0,0,0,0.45);
+    }
+    .sim-floor {
+      background: #140f21;
+      border: 1px solid #261e3a;
+    }
+    .sim-n1 { color: #56b4ff; text-shadow: 0 0 6px rgba(86,180,255,0.5); }
+    .sim-n2 { color: #4ce88a; text-shadow: 0 0 6px rgba(76,232,138,0.5); }
+    .sim-n3 { color: #ff625c; text-shadow: 0 0 6px rgba(255,98,92,0.5); }
+    .sim-n4 { color: #c77dff; text-shadow: 0 0 6px rgba(199,125,255,0.5); }
+    .sim-boss {
+      background: radial-gradient(circle, #6d28d9 0%, #2e1065 80%);
+      border: 1.5px solid #d8b4fe;
+      box-shadow: 0 0 10px rgba(168,85,247,0.75);
+      color: #fff;
+    }
+    .sim-boss-exposed {
+      background: radial-gradient(circle, #b45309 0%, #451a03 80%);
+      border: 1.5px solid #fde047;
+      box-shadow: 0 0 12px rgba(250,204,21,0.9);
+      color: #fef08a;
+    }
+    .sim-anchor {
+      background: radial-gradient(circle, #7e22ce 0%, #240b42 85%);
+      border: 1.5px solid #c084fc;
+      color: #f3e8ff;
+    }
+    .sim-anchor-broken {
+      background: radial-gradient(circle, #f59e0b 0%, #451a03 85%);
+      border: 1.5px solid #fef08a;
+      color: #fef08a;
+      box-shadow: 0 0 10px rgba(250,204,21,0.8);
+    }
+    .sim-telegraph {
+      box-shadow: inset 0 0 10px rgba(192,132,252,0.85);
+      border-color: #c084fc !important;
+      animation: simPulseViolet 1.4s ease-in-out infinite;
+    }
+    .sim-zone5 {
+      box-shadow: inset 0 0 0 1.5px rgba(192,132,252,0.65);
+    }
+    .sim-gold-flash {
+      border: 1.5px solid #fde047 !important;
+      box-shadow: 0 0 12px rgba(250,204,21,0.85), inset 0 0 10px rgba(254,240,138,0.4);
+      animation: simPulseGold 1.2s ease-in-out infinite;
+    }
+    .sim-mist {
+      background: linear-gradient(135deg, #1b0b33 0%, #0d041a 100%) !important;
+      border: 1px dashed #7e22ce !important;
+      color: #c084fc;
+    }
+    .sim-mirror-l {
+      background: linear-gradient(135deg, rgba(14,116,144,0.38), rgba(88,28,135,0.32)) !important;
+      border: 1.5px solid #67e8f9 !important;
+      box-shadow: inset 0 0 8px rgba(103,232,249,0.4);
+    }
+    .sim-mirror-r {
+      background: linear-gradient(135deg, rgba(147,51,234,0.34), rgba(59,7,100,0.42)) !important;
+      border: 1.5px solid #d8b4fe !important;
+      box-shadow: inset 0 0 8px rgba(216,180,254,0.35);
+    }
+    .sim-vault-lock {
+      background: linear-gradient(180deg, #3b0764, #140524) !important;
+      border: 1.5px solid #c084fc !important;
+      box-shadow: 0 0 8px rgba(168,85,247,0.75);
+    }
+    .sim-vault-free {
+      background: linear-gradient(180deg, #713f12, #291605) !important;
+      border: 1.5px solid #fde047 !important;
+      box-shadow: 0 0 10px rgba(250,204,21,0.85);
+    }
+    .sim-step-btn[data-active="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    @keyframes simPulseViolet {
+      0%, 100% { box-shadow: inset 0 0 6px rgba(192,132,252,0.55); }
+      50% { box-shadow: inset 0 0 14px rgba(232,121,249,0.95); }
+    }
+    @keyframes simPulseGold {
+      0%, 100% { box-shadow: 0 0 6px rgba(250,204,21,0.55); }
+      50% { box-shadow: 0 0 15px rgba(254,240,138,0.98); }
+    }
+    .zoom-img-wrap {
+      position: relative;
+      cursor: zoom-in;
+      overflow: hidden;
+    }
+    .zoom-img-wrap img {
+      transition: transform 0.3s ease;
+    }
+    .zoom-img-wrap:hover img {
+      transform: scale(1.025);
+    }
+    .relic-icon-40 {
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      font-size: 18px;
+      background: #140f21;
+      flex-shrink: 0;
+    }
+    .relic-icon-40:hover, .relic-icon-40[data-active="true"] {
+      transform: translateY(-2px) scale(1.06);
+    }
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
@@ -110,15 +249,15 @@
     </nav>
 
     <!-- TAB 8: BOSS FIGHTS (N1) & READABILITY / ICONOGRAPHY PROPOSALS (AWAITING APPROVAL) -->
-    <section id="panel-boss_ui" class="space-y-5">
+    <section id="panel-boss_ui" class="space-y-6">
       <!-- PROPOSAL 1: BOSS FIGHTS FOR ROGUELIKE MINESWEEPER -->
-      <div class="bg-[var(--card)] border border-[var(--warning)] rounded-xl p-5 space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--warning)] rounded-xl p-5 space-y-5">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
-            <span class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">PROPOSAL N1 • AWAITING YOUR FINAL DECISION</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">PROPOSAL N1 • VISUAL BOSS SHOWCASE &amp; INTERACTIVE TURN SIMULATORS</span>
             <h2 class="text-xl font-bold mt-0.5">Boss Fights in Roguelike Minesweeper</h2>
             <p class="text-sm text-[var(--muted-foreground)]">
-              Researched from <strong>Balatro</strong> (Boss Blinds), <strong>DemonCrawl</strong>, <strong>Desktop Dungeons</strong>, <strong>Into the Breach</strong>, <strong>Inscryption</strong> &amp; <strong>Slay the Spire</strong>: bosses amplify core Minesweeper deduction rather than turning into HP sponges or 50/50 coin flips.
+              Every boss below includes a <strong>click-to-zoom gameplay concept mockup</strong> + a live <strong>4-step playable Minesweeper board simulator</strong>. Hit <strong>▶ Play Animation</strong> or click Steps <strong>1–4</strong> to watch exactly how each fight plays out turn-by-turn!
             </p>
           </div>
           <div class="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] shrink-0">
@@ -126,21 +265,27 @@
           </div>
         </div>
 
-        <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--warning)] pt-1">Floor 4 Mid-Boss — Vaelkor, the Crystal-Horned Wyrm</h3>
-        <div id="vaelkor-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+        <div class="flex items-center justify-between pt-1 border-t border-[var(--border)]">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">Floor 4 Mid-Boss — Vaelkor, the Crystal-Horned Wyrm (Pick V1 or V2)</h3>
+          <span class="text-[11px] text-[var(--muted-foreground)]">🔍 Click art to zoom • ▶ Watch 4-step turn sim</span>
+        </div>
+        <div id="vaelkor-grid" class="space-y-5"></div>
 
-        <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--primary)] pt-2">Floor 8 Final Boss — The Hollow Sovereign</h3>
-        <div id="sovereign-grid" class="grid grid-cols-1 md:grid-cols-3 gap-3.5"></div>
+        <div class="flex items-center justify-between pt-3 border-t border-[var(--border)]">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">Floor 8 Final Boss — The Hollow Sovereign (Pick 1 or Combine S1 + S3!)</h3>
+          <span class="text-[11px] text-[var(--muted-foreground)]">🔍 Click art to zoom • ▶ Watch 4-step turn sim</span>
+        </div>
+        <div id="sovereign-grid" class="space-y-5"></div>
       </div>
 
       <!-- PROPOSAL 2: UI READABILITY, ICONOGRAPHY & HOVER / RIGHT-CLICK PROGRESSIVE DISCLOSURE -->
-      <div class="bg-[var(--card)] border border-[var(--primary)] rounded-xl p-5 space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--primary)] rounded-xl p-5 space-y-5">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
-            <span class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">UI READABILITY PROPOSAL • AWAITING APPROVAL</span>
-            <h2 class="text-xl font-bold mt-0.5">Bigger Text + Universal Icons + Short Cards + Hover / Right-Click Inspector</h2>
+            <span class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">UI READABILITY PROPOSALS • DEDICATED BEFORE vs AFTER MOCKUPS</span>
+            <h2 class="text-xl font-bold mt-0.5">UI-1, UI-2 &amp; UI-3 — Side-by-Side Visual Comparisons</h2>
             <p class="text-sm text-[var(--muted-foreground)]">
-              Fixes cramped <code>11px</code> card descriptions by enforcing a <code>14px</code> body floor, 12 universal pixel symbols, ultra-short 1–2 line cards, and styled <strong>Hover Popover + Right-Click Expanded Inspector</strong> (showing Masterwork <code>+1</code> diff &amp; full Item Lore!).
+              Compare every individual UI upgrade visually below! Hover and click inside the <strong>UI-2</strong> and <strong>UI-3</strong> mockups to test the live Hover Popover, Right-Click Inspector, and 40×40 Compact Relic Dock directly.
             </p>
           </div>
           <div class="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] shrink-0">
@@ -148,39 +293,8 @@
           </div>
         </div>
 
-        <!-- Visual Before vs After Comparison Mockup -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-2 opacity-80">
-            <div class="text-xs font-bold uppercase tracking-wider text-[var(--error)]">✕ BEFORE (Current 11px Prose Wall)</div>
-            <div class="p-3 rounded-lg border border-[var(--border)] bg-[var(--card)] text-center space-y-1.5 max-w-xs mx-auto">
-              <div class="text-[10px] text-[var(--muted-foreground)] uppercase">LEGENDARY</div>
-              <div class="font-bold text-sm text-[var(--primary)]">Eclipse Crown</div>
-              <p class="text-[11px] leading-tight text-[var(--muted-foreground)]">LEGENDARY: All enemies start +4t slower; cornering ANY enemy triggers a free 3x3 safe shockwave reveal!</p>
-              <div class="inline-block px-2.5 py-0.5 rounded bg-[var(--background)] text-xs font-bold text-[var(--warning)]">110g</div>
-            </div>
-          </div>
-
-          <div class="p-4 rounded-xl border border-[var(--success)] bg-[var(--background)] space-y-2">
-            <div class="text-xs font-bold uppercase tracking-wider text-[var(--success)]">✓ AFTER (14px Icon-Driven Card + Hover / Right-Click)</div>
-            <div class="p-3.5 rounded-lg border-2 border-[var(--warning)] bg-[var(--card)] text-center space-y-2 max-w-xs mx-auto">
-              <div class="flex items-center justify-between text-[11px] font-bold">
-                <span class="text-[var(--warning)]">★ LEGENDARY</span>
-                <span class="text-[var(--muted-foreground)]">PASSIVE</span>
-              </div>
-              <div class="font-bold text-base text-[var(--warning)]">Eclipse Crown</div>
-              <div class="text-sm font-medium leading-snug space-y-1">
-                <div><span class="text-[var(--primary)] font-bold">⏱ +4t</span> all enemies</div>
-                <div><span class="text-[var(--success)] font-bold">⌖ Corner-Kill</span> → 3×3 Safe Reveal</div>
-              </div>
-              <div class="flex items-center justify-between pt-1 border-t border-[var(--border)]">
-                <span class="text-[11px] text-[var(--muted-foreground)]">Hover / RMB: +1 &amp; Lore</span>
-                <span class="px-2.5 py-0.5 rounded bg-[var(--background)] text-sm font-bold text-[var(--warning)]">🪙 110g</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div id="ui-grid" class="grid grid-cols-1 md:grid-cols-3 gap-3.5"></div>
+        <!-- Full-Width Dedicated Visual Before vs After Cards for UI-1, UI-2, UI-3 -->
+        <div id="ui-grid" class="space-y-5"></div>
       </div>
     </section>
 
@@ -543,6 +657,22 @@
     </section>
   </div>
 
+  <!-- Click-to-Zoom Lightbox Modal for Boss Concept Mockups -->
+  <div id="img-lightbox" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Concept mockup zoom view">
+    <div class="max-w-5xl w-full bg-[var(--card)] border border-[var(--primary)] rounded-2xl overflow-hidden shadow-2xl">
+      <div class="flex items-center justify-between px-4 py-2.5 border-b border-[var(--border)] bg-[var(--background)]">
+        <div class="min-w-0">
+          <div id="lightbox-title" class="font-bold text-sm truncate"></div>
+          <div id="lightbox-sub" class="text-xs text-[var(--muted-foreground)] truncate"></div>
+        </div>
+        <button id="lightbox-close" type="button" class="px-3 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-semibold cursor-pointer hover:border-[var(--primary)] shrink-0">✕ Close (ESC)</button>
+      </div>
+      <div class="bg-[#090612] flex items-center justify-center p-2">
+        <img id="lightbox-img" src="" alt="Zoomed boss concept art" class="max-h-[78vh] w-auto rounded-lg object-contain" />
+      </div>
+    </div>
+  </div>
+
   <script>
     // Tabs
     const tabBtns = document.querySelectorAll('.tab-btn');
@@ -802,60 +932,448 @@
       }
     ];
 
-    // TAB 8: BOSS FIGHTS (N1) & UI READABILITY PROPOSALS
+    // TAB 8: BOSS FIGHTS (N1) & UI READABILITY PROPOSALS (VISUAL SHOWCASES)
+    function makeSimGrid(baseKind, overrides) {
+      const cells = Array.from({ length: 49 }, () => ({ cls: baseKind || 'sim-stone', txt: '' }));
+      (overrides || []).forEach(o => {
+        const idx = o.r * 7 + o.c;
+        if (idx >= 0 && idx < 49) {
+          cells[idx] = {
+            cls: o.cls !== undefined ? o.cls : cells[idx].cls,
+            txt: o.txt !== undefined ? o.txt : cells[idx].txt,
+            tip: o.tip || ''
+          };
+        }
+      });
+      return cells;
+    }
+
     const vaelkorOpts = [
       {
         id: 'V1', badge: 'RECOMMENDED', name: 'The Chained Colossus (2×2 Wyrm + 3 Dwarven Anchors)',
         tag: 'Inscryption Moon × Desktop Dungeons',
-        desc: 'Vaelkor occupies a 2×2 center block with 3 Crystal Shields tethered to 3 Anchor Pylons. Corner each Anchor via pure Minesweeper logic to snap its chain (+3×3 free reveal & stun!). Telegraphs full-lane Amethyst Breath 3t ahead. Once unchained, melee or perimeter-corner Vaelkor!'
+        img: './concept_art/boss_v1_colossus.jpg',
+        desc: 'Vaelkor occupies a 2×2 center block with 3 Crystal Shields tethered to 3 Anchor Pylons. Corner each Anchor via pure Minesweeper logic to snap its chain (+3×3 free reveal & stun!). Telegraphs full-lane Amethyst Breath 3t ahead. Once unchained, melee or perimeter-corner Vaelkor!',
+        steps: [
+          {
+            hud: '🛡 3 Shields • ⛓ 3 Anchors • 🟣 Breath Row 4 (3t)',
+            caption: 'Step 1: 2×2 Vaelkor starts shielded in the center, tethered to 3 Dwarven Anchors while telegraphing a purple row breath (3t).',
+            cells: makeSimGrid('sim-stone', [
+              // 2x2 Vaelkor center
+              { r:2, c:2, cls:'sim-boss', txt:'🐉', tip:'Vaelkor 2x2 (Shielded)' }, { r:2, c:3, cls:'sim-boss', txt:'🛡', tip:'3 Crystal Shields' },
+              { r:3, c:2, cls:'sim-boss', txt:'⛓', tip:'Tethered' }, { r:3, c:3, cls:'sim-boss', txt:'3', tip:'3 Shields Left' },
+              // 3 Anchors
+              { r:0, c:0, cls:'sim-anchor', txt:'⛓1', tip:'Anchor #1' },
+              { r:0, c:6, cls:'sim-anchor', txt:'⛓2', tip:'Anchor #2' },
+              { r:6, c:6, cls:'sim-anchor', txt:'⛓3', tip:'Anchor #3' },
+              // Breath telegraph across Row 4
+              { r:4, c:0, cls:'sim-stone sim-telegraph', txt:'→' }, { r:4, c:1, cls:'sim-stone sim-telegraph', txt:'→' },
+              { r:4, c:2, cls:'sim-stone sim-telegraph', txt:'→' }, { r:4, c:3, cls:'sim-stone sim-telegraph', txt:'→' },
+              { r:4, c:4, cls:'sim-stone sim-telegraph', txt:'→' }, { r:4, c:5, cls:'sim-stone sim-telegraph', txt:'→' },
+              { r:4, c:6, cls:'sim-stone sim-telegraph', txt:'→' },
+              // A few starter revealed numbers
+              { r:1, c:2, cls:'sim-floor sim-n1', txt:'1' }, { r:1, c:1, cls:'sim-floor sim-n2', txt:'2' }
+            ])
+          },
+          {
+            hud: '🛡 3 Shields • ⛓ Cornering Anchor #1 • 🟣 Breath (2t)',
+            caption: 'Step 2: Pure Minesweeper deduction! Player reveals safe tiles around Anchor #1 (top-left) and flags the mine beside it.',
+            cells: makeSimGrid('sim-stone', [
+              { r:2, c:2, cls:'sim-boss', txt:'🐉' }, { r:2, c:3, cls:'sim-boss', txt:'🛡' },
+              { r:3, c:2, cls:'sim-boss', txt:'⛓' }, { r:3, c:3, cls:'sim-boss', txt:'3' },
+              { r:0, c:0, cls:'sim-anchor sim-gold-flash', txt:'⛓1', tip:'1 tile left to corner!' },
+              { r:0, c:6, cls:'sim-anchor', txt:'⛓2' }, { r:6, c:6, cls:'sim-anchor', txt:'⛓3' },
+              // Deduction around Anchor #1
+              { r:0, c:1, cls:'sim-floor sim-n1', txt:'1' }, { r:1, c:0, cls:'sim-floor sim-n2', txt:'2' },
+              { r:1, c:1, cls:'sim-floor sim-n2', txt:'2' }, { r:0, c:2, cls:'sim-stone', txt:'🚩' },
+              { r:1, c:2, cls:'sim-floor sim-n1', txt:'1' }, { r:2, c:0, cls:'sim-floor sim-n1', txt:'1' },
+              { r:4, c:0, cls:'sim-stone sim-telegraph', txt:'→' }, { r:4, c:1, cls:'sim-stone sim-telegraph', txt:'→' },
+              { r:4, c:2, cls:'sim-stone sim-telegraph', txt:'→' }, { r:4, c:3, cls:'sim-stone sim-telegraph', txt:'→' },
+              { r:4, c:4, cls:'sim-stone sim-telegraph', txt:'→' }, { r:4, c:5, cls:'sim-stone sim-telegraph', txt:'→' },
+              { r:4, c:6, cls:'sim-stone sim-telegraph', txt:'→' }
+            ])
+          },
+          {
+            hud: '⚡ CHAIN SNAPPED! • 🛡 2 Shields • Vaelkor STUNNED!',
+            caption: 'Step 3: Anchor #1 CORNERED! Its chain snaps — triggering a free 3×3 safe reveal & STUNNING Vaelkor to cancel its breath!',
+            banner: '⚡ CHAIN SNAPPED! +3×3 FREE REVEAL + STUN!',
+            cells: makeSimGrid('sim-stone', [
+              { r:2, c:2, cls:'sim-boss sim-gold-flash', txt:'🐉' }, { r:2, c:3, cls:'sim-boss sim-gold-flash', txt:'⚡' },
+              { r:3, c:2, cls:'sim-boss', txt:'🛡' }, { r:3, c:3, cls:'sim-boss', txt:'2' },
+              { r:0, c:0, cls:'sim-anchor-broken', txt:'💥', tip:'Chain Snapped!' },
+              { r:0, c:6, cls:'sim-anchor', txt:'⛓2' }, { r:6, c:6, cls:'sim-anchor', txt:'⛓3' },
+              // 3x3 safe reveal blast around Anchor #1
+              { r:0, c:1, cls:'sim-floor sim-n1 sim-gold-flash', txt:'1' }, { r:1, c:0, cls:'sim-floor sim-n1 sim-gold-flash', txt:'1' },
+              { r:1, c:1, cls:'sim-floor sim-n2 sim-gold-flash', txt:'2' }, { r:0, c:2, cls:'sim-stone', txt:'🚩' },
+              { r:1, c:2, cls:'sim-floor sim-n1 sim-gold-flash', txt:'1' }, { r:2, c:0, cls:'sim-floor sim-n1 sim-gold-flash', txt:'1' },
+              { r:2, c:1, cls:'sim-floor sim-n1 sim-gold-flash', txt:'1' }
+            ])
+          },
+          {
+            hud: '🔥 UNCHAINED! • 🛡 0 Shields • Vaelkor EXPOSED!',
+            caption: 'Step 4: All 3 chains snapped! Vaelkor’s crystal shield shatters — finish the 2×2 Wyrm by melee or perimeter-cornering!',
+            banner: '🔥 ALL 3 ANCHORS BROKEN — FINISH VAELKOR!',
+            cells: makeSimGrid('sim-floor', [
+              { r:2, c:2, cls:'sim-boss-exposed', txt:'🐉' }, { r:2, c:3, cls:'sim-boss-exposed', txt:'⚔' },
+              { r:3, c:2, cls:'sim-boss-exposed', txt:'🎯' }, { r:3, c:3, cls:'sim-boss-exposed', txt:'2HP' },
+              { r:0, c:0, cls:'sim-anchor-broken', txt:'✦' }, { r:0, c:6, cls:'sim-anchor-broken', txt:'✦' }, { r:6, c:6, cls:'sim-anchor-broken', txt:'✦' },
+              { r:0, c:2, cls:'sim-stone', txt:'🚩' }, { r:5, c:1, cls:'sim-stone', txt:'🚩' }, { r:5, c:5, cls:'sim-stone', txt:'🚩' },
+              { r:1, c:2, cls:'sim-floor sim-n1', txt:'1' }, { r:1, c:3, cls:'sim-floor sim-n1', txt:'1' },
+              { r:2, c:1, cls:'sim-floor sim-n1', txt:'1' }, { r:2, c:4, cls:'sim-floor sim-n2', txt:'2' },
+              { r:3, c:1, cls:'sim-floor sim-n1', txt:'1' }, { r:3, c:4, cls:'sim-floor sim-n1', txt:'1' },
+              { r:4, c:2, cls:'sim-floor sim-n1', txt:'1' }, { r:4, c:3, cls:'sim-floor sim-n2', txt:'2' }
+            ])
+          }
+        ]
       },
       {
         id: 'V2', badge: 'AGGRESSIVE', name: 'Shedding Scales & Flag-Detonation (1×1 Wyrm)',
         tag: 'Slay the Spire Slime Boss × Flag Ammo',
-        desc: 'Flag 3 confirmed mines inside Vaelkor’s 5×5 Crystal Zone to arm a zero-retaliation Harmonic Shatter blast (consuming 1 flag to defuse a mine & hit for 2 DMG + 4t stun!). Splits into 2 Shard Slimes at 50% HP.'
+        img: './concept_art/boss_v2_shatter.jpg',
+        desc: 'Flag 3 confirmed mines inside Vaelkor’s 5×5 Crystal Zone to arm a zero-retaliation Harmonic Shatter blast (consuming 1 flag to defuse a mine & hit for 2 DMG + 4t stun!). Splits into 2 Shard Slimes at 50% HP.',
+        steps: [
+          {
+            hud: '🐉 Vaelkor 6/6 HP • 5×5 Crystal Zone • 🚩 0/3 Armed',
+            caption: 'Step 1: 1×1 Vaelkor commands a glowing 5×5 purple Crystal Zone around the center of the dungeon board.',
+            cells: (() => {
+              const ov = [];
+              for (let r = 1; r <= 5; r++) for (let c = 1; c <= 5; c++) ov.push({ r, c, cls: 'sim-stone sim-zone5' });
+              ov.push(
+                { r:3, c:3, cls:'sim-boss', txt:'🐉' },
+                { r:1, c:2, cls:'sim-floor sim-zone5 sim-n1', txt:'1' }, { r:1, c:3, cls:'sim-floor sim-zone5 sim-n1', txt:'1' },
+                { r:2, c:2, cls:'sim-floor sim-zone5 sim-n2', txt:'2' }, { r:2, c:4, cls:'sim-floor sim-zone5 sim-n2', txt:'2' },
+                { r:4, c:2, cls:'sim-floor sim-zone5 sim-n1', txt:'1' }, { r:4, c:4, cls:'sim-floor sim-zone5 sim-n2', txt:'2' }
+              );
+              return makeSimGrid('sim-stone', ov);
+            })()
+          },
+          {
+            hud: '🐉 Vaelkor 6/6 HP • 🚩 3/3 MINES FLAGGED — ARMED!',
+            caption: 'Step 2: Player deduces and plants 3 iron flags (🚩) on confirmed mines inside the 5×5 Crystal Zone to arm Harmonic Shatter.',
+            cells: (() => {
+              const ov = [];
+              for (let r = 1; r <= 5; r++) for (let c = 1; c <= 5; c++) ov.push({ r, c, cls: 'sim-floor sim-zone5' });
+              ov.push(
+                { r:3, c:3, cls:'sim-boss', txt:'🐉' },
+                { r:2, c:1, cls:'sim-stone sim-gold-flash', txt:'🚩', tip:'Armed Mine #1' },
+                { r:2, c:5, cls:'sim-stone sim-gold-flash', txt:'🚩', tip:'Armed Mine #2' },
+                { r:5, c:3, cls:'sim-stone sim-gold-flash', txt:'🚩', tip:'Armed Mine #3' },
+                { r:1, c:2, cls:'sim-floor sim-zone5 sim-n1', txt:'1' }, { r:2, c:2, cls:'sim-floor sim-zone5 sim-n2', txt:'2' },
+                { r:2, c:4, cls:'sim-floor sim-zone5 sim-n2', txt:'2' }, { r:4, c:3, cls:'sim-floor sim-zone5 sim-n1', txt:'1' },
+                { r:3, c:2, cls:'sim-floor sim-zone5 sim-n1', txt:'1' }, { r:3, c:4, cls:'sim-floor sim-zone5 sim-n1', txt:'1' }
+              );
+              return makeSimGrid('sim-stone', ov);
+            })()
+          },
+          {
+            hud: '💥 HARMONIC SHATTER! • -2 DMG • ⚡ 4t STUN • 0 Retaliation',
+            caption: 'Step 3: Golden lightning links the 3 flags — safely defusing 1 mine to blast Vaelkor for 2 DMG + 4t STUN with zero HP loss!',
+            banner: '💥 HARMONIC SHATTER! -2 DMG + 4t STUN!',
+            cells: (() => {
+              const ov = [];
+              for (let r = 1; r <= 5; r++) for (let c = 1; c <= 5; c++) ov.push({ r, c, cls: 'sim-floor sim-zone5' });
+              ov.push(
+                { r:3, c:3, cls:'sim-boss-exposed sim-gold-flash', txt:'-2' },
+                { r:2, c:1, cls:'sim-floor sim-gold-flash', txt:'⚡' },
+                { r:2, c:5, cls:'sim-stone sim-gold-flash', txt:'🚩' },
+                { r:5, c:3, cls:'sim-stone sim-gold-flash', txt:'🚩' },
+                { r:2, c:2, cls:'sim-floor sim-gold-flash', txt:'⚡' }, { r:2, c:4, cls:'sim-floor sim-gold-flash', txt:'⚡' },
+                { r:4, c:3, cls:'sim-floor sim-gold-flash', txt:'⚡' }
+              );
+              return makeSimGrid('sim-stone', ov);
+            })()
+          },
+          {
+            hud: '🐉 50% HP SPLIT! • 3/6 HP • +2 Crystal Shard Slimes',
+            caption: 'Step 4: Crossing 50% HP causes Vaelkor to shed its cracked scales into 2 purple Shard Slimes that threaten adjacent lanes!',
+            banner: '🟣 50% HP THRESHOLD — 2 SHARD SLIMES SPLIT OFF!',
+            cells: (() => {
+              const ov = [];
+              for (let r = 1; r <= 5; r++) for (let c = 1; c <= 5; c++) ov.push({ r, c, cls: 'sim-floor sim-zone5' });
+              ov.push(
+                { r:3, c:3, cls:'sim-boss', txt:'🐉' },
+                { r:3, c:1, cls:'sim-anchor sim-telegraph', txt:'🟣', tip:'Shard Slime #1' },
+                { r:4, c:5, cls:'sim-anchor sim-telegraph', txt:'🟣', tip:'Shard Slime #2' },
+                { r:2, c:5, cls:'sim-stone', txt:'🚩' }, { r:5, c:3, cls:'sim-stone', txt:'🚩' },
+                { r:2, c:2, cls:'sim-floor sim-zone5 sim-n1', txt:'1' }, { r:3, c:2, cls:'sim-floor sim-zone5 sim-n2', txt:'2' },
+                { r:3, c:4, cls:'sim-floor sim-zone5 sim-n2', txt:'2' }, { r:4, c:4, cls:'sim-floor sim-zone5 sim-n1', txt:'1' }
+              );
+              return makeSimGrid('sim-stone', ov);
+            })()
+          }
+        ]
       }
     ];
+
     const sovereignOpts = [
       {
         id: 'S1', badge: 'RECOMMENDED', name: 'The Eclipse Architect (3-Phase Balatro Boss Blinds)',
         tag: '33% / 66% / 90% Board Clear Seals',
-        desc: 'Clearing safe tiles shatters 3 Eclipse Seals (directly honoring Lore Trace #4!). Phase 1: Shroud Mist + Eclipses 1 random passive Relic. Phase 2: Quiver Tithe (drains 1 flag or 20g) + Eclipse Phantom. Phase 3: All Relics burst back online for a mortal 5 HP final duel!'
+        img: './concept_art/boss_s1_eclipse.jpg',
+        desc: 'Clearing safe tiles shatters 3 Eclipse Seals (directly honoring Lore Trace #4!). Phase 1: Shroud Mist + Eclipses 1 random passive Relic. Phase 2: Quiver Tithe (drains 1 flag or 20g) + Eclipse Phantom. Phase 3: All Relics burst back online for a mortal 5 HP final duel!',
+        steps: [
+          {
+            hud: 'Phase 1 (0–33%) • Seals: ☾ ☾ ☾ • 🔒 1 Relic Eclipsed',
+            caption: 'Step 1: Phase 1 begins — Shroud Mist obscures the top-right corner ("?") while 1 passive Relic in your dock is chained in shadow.',
+            cells: makeSimGrid('sim-stone', [
+              { r:0, c:3, cls:'sim-boss', txt:'👑' },
+              // Shroud mist top-right
+              { r:0, c:4, cls:'sim-mist', txt:'?' }, { r:0, c:5, cls:'sim-mist', txt:'?' }, { r:0, c:6, cls:'sim-mist', txt:'?' },
+              { r:1, c:4, cls:'sim-mist', txt:'?' }, { r:1, c:5, cls:'sim-mist', txt:'?' }, { r:1, c:6, cls:'sim-mist', txt:'?' },
+              { r:2, c:4, cls:'sim-mist', txt:'?' }, { r:2, c:5, cls:'sim-mist', txt:'?' }, { r:2, c:6, cls:'sim-mist', txt:'?' },
+              // Left side safe progress
+              { r:2, c:1, cls:'sim-floor sim-n1', txt:'1' }, { r:2, c:2, cls:'sim-floor sim-n2', txt:'2' },
+              { r:3, c:1, cls:'sim-floor sim-n1', txt:'1' }, { r:3, c:2, cls:'sim-floor sim-n1', txt:'1' },
+              { r:4, c:1, cls:'sim-floor', txt:'' }, { r:4, c:2, cls:'sim-floor sim-n1', txt:'1' },
+              { r:1, c:2, cls:'sim-stone', txt:'🚩' }
+            ])
+          },
+          {
+            hud: '33% CLEARED! • Seals: ✦ ☾ ☾ • Mist Recedes!',
+            caption: 'Step 2: Clearing 33% of safe tiles SHATTERS Seal #1 in golden light — peeling away the Shroud Mist!',
+            banner: '✦ SEAL #1 SHATTERED (33%) — SHROUD MIST CLEARS!',
+            cells: makeSimGrid('sim-stone', [
+              { r:0, c:3, cls:'sim-boss sim-gold-flash', txt:'👑' },
+              { r:0, c:4, cls:'sim-floor sim-n1 sim-gold-flash', txt:'1' }, { r:1, c:4, cls:'sim-floor sim-n2 sim-gold-flash', txt:'2' },
+              { r:2, c:4, cls:'sim-floor sim-n1 sim-gold-flash', txt:'1' },
+              { r:1, c:1, cls:'sim-floor sim-n1', txt:'1' }, { r:1, c:2, cls:'sim-stone', txt:'🚩' }, { r:1, c:3, cls:'sim-floor sim-n2', txt:'2' },
+              { r:2, c:1, cls:'sim-floor sim-n1', txt:'1' }, { r:2, c:2, cls:'sim-floor sim-n2', txt:'2' }, { r:2, c:3, cls:'sim-floor sim-n1', txt:'1' },
+              { r:3, c:0, cls:'sim-floor', txt:'' }, { r:3, c:1, cls:'sim-floor sim-n1', txt:'1' }, { r:3, c:2, cls:'sim-floor sim-n1', txt:'1' }, { r:3, c:3, cls:'sim-floor sim-n2', txt:'2' },
+              { r:4, c:0, cls:'sim-floor', txt:'' }, { r:4, c:1, cls:'sim-floor', txt:'' }, { r:4, c:2, cls:'sim-floor sim-n1', txt:'1' }
+            ])
+          },
+          {
+            hud: 'Phase 2 (66%) • Seals: ✦ ✦ ☾ • Quiver Tithe (-1🚩 / -20g)',
+            caption: 'Step 3: Phase 2 triggers Quiver Tithe (-1 Flag or -20g) and summons an Eclipse Phantom (👻) patrolling the grid.',
+            banner: '👻 PHASE 2 — QUIVER TITHE + ECLIPSE PHANTOM!',
+            cells: makeSimGrid('sim-floor', [
+              { r:0, c:3, cls:'sim-boss', txt:'👑' },
+              { r:3, c:5, cls:'sim-anchor sim-telegraph', txt:'👻', tip:'Eclipse Phantom' },
+              { r:1, c:2, cls:'sim-stone', txt:'🚩' }, { r:4, c:4, cls:'sim-stone', txt:'🚩' }, { r:5, c:2, cls:'sim-stone', txt:'🚩' },
+              { r:2, c:5, cls:'sim-floor sim-n2', txt:'2' }, { r:3, c:4, cls:'sim-floor sim-n2', txt:'2' },
+              { r:4, c:5, cls:'sim-floor sim-n1', txt:'1' }, { r:5, c:5, cls:'sim-stone', txt:'' }, { r:6, c:5, cls:'sim-stone', txt:'' },
+              { r:6, c:6, cls:'sim-stone', txt:'' }, { r:5, c:6, cls:'sim-stone', txt:'' },
+              { r:2, c:2, cls:'sim-floor sim-n2', txt:'2' }, { r:3, c:2, cls:'sim-floor sim-n1', txt:'1' }
+            ])
+          },
+          {
+            hud: 'Phase 3 (90%) • Seals: ✦ ✦ ✦ • ALL RELICS ONLINE! (5 HP)',
+            caption: 'Step 4: All 3 Seals broken! Every Eclipsed Relic bursts gold back online as the Hollow Sovereign turns mortal (5 HP) for the final duel!',
+            banner: '✨ ALL 3 SEALS BROKEN — RELICS UNLEASHED! 5 HP DUEL!',
+            cells: makeSimGrid('sim-floor', [
+              { r:0, c:3, cls:'sim-boss-exposed sim-gold-flash', txt:'5HP' },
+              { r:1, c:2, cls:'sim-stone', txt:'🚩' }, { r:4, c:4, cls:'sim-stone', txt:'🚩' },
+              { r:5, c:2, cls:'sim-stone', txt:'🚩' }, { r:5, c:6, cls:'sim-stone', txt:'🚩' },
+              { r:1, c:3, cls:'sim-floor sim-gold-flash', txt:'⚔' }, { r:0, c:2, cls:'sim-floor sim-gold-flash', txt:'✨' }, { r:0, c:4, cls:'sim-floor sim-gold-flash', txt:'✨' },
+              { r:2, c:2, cls:'sim-floor sim-n2', txt:'2' }, { r:3, c:3, cls:'sim-floor sim-n1', txt:'1' },
+              { r:4, c:3, cls:'sim-floor sim-n2', txt:'2' }, { r:4, c:5, cls:'sim-floor sim-n2', txt:'2' }
+            ])
+          }
+        ]
       },
       {
         id: 'S2', badge: 'CEREBRAL', name: 'The Counterfeit Sovereign (Rule-Bound Mirror Zones)',
         tag: 'DemonCrawl × Deterministic Logic Twist',
-        desc: 'Projects two glowing 4×4 Mirror Rings where stone numbers obey a clearly shown rule (+1 Phantom Echo or ODD/EVEN Parity Veil). Flag 2 mines inside a ring to shatter the mirror for 2 DMG and restore honest digits.'
+        img: './concept_art/boss_s2_mirror.jpg',
+        desc: 'Projects two glowing 4×4 Mirror Rings where stone numbers obey a clearly shown rule (+1 Phantom Echo or ODD/EVEN Parity Veil). Flag 2 mines inside a ring to shatter the mirror for 2 DMG and restore honest digits.',
+        steps: [
+          {
+            hud: '👑 5/5 HP • Left Ring: +1 ECHO • Right Ring: ODD/EVEN',
+            caption: 'Step 1: Sovereign casts two glowing Mirror Rings with explicit, fair rules: Left shows +1 Phantom Echo; Right shows O (Odd) / E (Even).',
+            cells: (() => {
+              const ov = [{ r:0, c:3, cls:'sim-boss', txt:'👑' }];
+              for (let r = 2; r <= 5; r++) for (let c = 0; c <= 2; c++) ov.push({ r, c, cls:'sim-floor sim-mirror-l', txt:'' });
+              for (let r = 2; r <= 5; r++) for (let c = 4; c <= 6; c++) ov.push({ r, c, cls:'sim-floor sim-mirror-r', txt:'' });
+              ov.push(
+                { r:2, c:1, cls:'sim-floor sim-mirror-l text-cyan-300', txt:'3*', tip:'+1 Echo: really 2 mines!' },
+                { r:3, c:0, cls:'sim-floor sim-mirror-l text-cyan-300', txt:'2*' },
+                { r:3, c:2, cls:'sim-floor sim-mirror-l text-cyan-300', txt:'3*' },
+                { r:4, c:1, cls:'sim-floor sim-mirror-l text-cyan-300', txt:'2*' },
+                { r:2, c:5, cls:'sim-floor sim-mirror-r text-purple-200', txt:'O', tip:'Odd (1 or 3 mines)' },
+                { r:3, c:4, cls:'sim-floor sim-mirror-r text-purple-200', txt:'E', tip:'Even (2 mines)' },
+                { r:4, c:5, cls:'sim-floor sim-mirror-r text-purple-200', txt:'O' }
+              );
+              return makeSimGrid('sim-stone', ov);
+            })()
+          },
+          {
+            hud: '👑 5/5 HP • Reading "3*" = 2 Real Mines • Flagging 2 Mines',
+            caption: 'Step 2: Player decodes glowing "3*" inside the +1 Echo ring (knows it truly means 2 mines) and plants 2 flags (🚩 🚩) inside the ring!',
+            cells: (() => {
+              const ov = [{ r:0, c:3, cls:'sim-boss', txt:'👑' }];
+              for (let r = 2; r <= 5; r++) for (let c = 0; c <= 2; c++) ov.push({ r, c, cls:'sim-floor sim-mirror-l', txt:'' });
+              for (let r = 2; r <= 5; r++) for (let c = 4; c <= 6; c++) ov.push({ r, c, cls:'sim-floor sim-mirror-r', txt:'' });
+              ov.push(
+                { r:2, c:1, cls:'sim-floor sim-mirror-l sim-gold-flash text-cyan-200', txt:'3*' },
+                { r:3, c:1, cls:'sim-stone sim-gold-flash', txt:'🚩', tip:'Confirmed Mine #1' },
+                { r:4, c:2, cls:'sim-stone sim-gold-flash', txt:'🚩', tip:'Confirmed Mine #2' },
+                { r:3, c:0, cls:'sim-floor sim-mirror-l text-cyan-300', txt:'2*' },
+                { r:3, c:2, cls:'sim-floor sim-mirror-l text-cyan-300', txt:'3*' },
+                { r:2, c:5, cls:'sim-floor sim-mirror-r text-purple-200', txt:'O' },
+                { r:3, c:4, cls:'sim-floor sim-mirror-r text-purple-200', txt:'E' }
+              );
+              return makeSimGrid('sim-stone', ov);
+            })()
+          },
+          {
+            hud: '💎 MIRROR SHATTERED! • -2 DMG to Sovereign • Honest Digits!',
+            caption: 'Step 3: Left Mirror SHATTERS into crystal shards! Blasts Sovereign for 2 DMG (3/5 HP) and snaps all phantom digits back to honest 1s & 2s!',
+            banner: '💎 LEFT MIRROR SHATTERED! -2 DMG + HONEST DIGITS!',
+            cells: (() => {
+              const ov = [{ r:0, c:3, cls:'sim-boss-exposed sim-gold-flash', txt:'-2' }];
+              for (let r = 2; r <= 5; r++) for (let c = 0; c <= 2; c++) ov.push({ r, c, cls:'sim-floor sim-gold-flash', txt:'' });
+              for (let r = 2; r <= 5; r++) for (let c = 4; c <= 6; c++) ov.push({ r, c, cls:'sim-floor sim-mirror-r', txt:'' });
+              ov.push(
+                { r:2, c:1, cls:'sim-floor sim-n2 sim-gold-flash', txt:'2', tip:'Restored to honest 2!' },
+                { r:3, c:0, cls:'sim-floor sim-n1', txt:'1' }, { r:3, c:2, cls:'sim-floor sim-n2', txt:'2' },
+                { r:4, c:1, cls:'sim-floor sim-n1', txt:'1' },
+                { r:3, c:1, cls:'sim-stone', txt:'🚩' }, { r:4, c:2, cls:'sim-stone', txt:'🚩' },
+                { r:2, c:5, cls:'sim-floor sim-mirror-r text-purple-200', txt:'O' },
+                { r:3, c:4, cls:'sim-floor sim-mirror-r text-purple-200', txt:'E' }
+              );
+              return makeSimGrid('sim-stone', ov);
+            })()
+          },
+          {
+            hud: '👑 1/5 HP • Both Mirrors Broken • Sovereign EXPOSED!',
+            caption: 'Step 4: Flagging 2 mines in the ODD/EVEN ring breaks the second mirror (-2 DMG) — leaving the Counterfeit Sovereign exposed at 1 HP!',
+            banner: '✨ BOTH MIRRORS SHATTERED — SOVEREIGN AT 1 HP!',
+            cells: makeSimGrid('sim-floor', [
+              { r:0, c:3, cls:'sim-boss-exposed sim-gold-flash', txt:'1HP' },
+              { r:3, c:1, cls:'sim-stone', txt:'🚩' }, { r:4, c:2, cls:'sim-stone', txt:'🚩' },
+              { r:3, c:5, cls:'sim-stone', txt:'🚩' }, { r:4, c:6, cls:'sim-stone', txt:'🚩' },
+              { r:2, c:1, cls:'sim-floor sim-n2', txt:'2' }, { r:3, c:2, cls:'sim-floor sim-n2', txt:'2' },
+              { r:2, c:5, cls:'sim-floor sim-n1 sim-gold-flash', txt:'1' }, { r:3, c:4, cls:'sim-floor sim-n2 sim-gold-flash', txt:'2' },
+              { r:4, c:5, cls:'sim-floor sim-n2 sim-gold-flash', txt:'2' }, { r:1, c:3, cls:'sim-floor sim-gold-flash', txt:'⚔' }
+            ])
+          }
+        ]
       },
       {
         id: 'S3', badge: 'BEST STORY PAYOFF', name: 'Collector of Unfinished Heroes (Vanguard Echoes & Soul-Vaults)',
         tag: 'Pairs Great With S1! • Mercy vs. Steel',
-        desc: 'Sovereign locks 2 of your Relics in Violet Soul-Vaults and summons corrupted echoes of Bren, Mira & Veyra. Melee kills them — but CORNER-KILLING an Echo frees your fallen companion’s spirit for a huge heroic boon (Aegis, Heal, +4 Flags)!'
+        img: './concept_art/boss_s3_echoes.jpg',
+        desc: 'Sovereign locks 2 of your Relics in Violet Soul-Vaults and summons corrupted echoes of Bren, Mira & Veyra. Melee kills them — but CORNER-KILLING an Echo frees your fallen companion’s spirit for a huge heroic boon (Aegis, Heal, +4 Flags)!',
+        steps: [
+          {
+            hud: '🔒 2 Relics in Soul-Vaults • 3 Corrupted Echoes (Veyra, Bren, Mira)',
+            caption: 'Step 1: Sovereign seals 2 of your Relics inside Violet Soul-Vault cages (bottom corners) and summons corrupted Echoes of your fallen team!',
+            cells: makeSimGrid('sim-stone', [
+              { r:0, c:3, cls:'sim-boss', txt:'👑' },
+              { r:3, c:1, cls:'sim-anchor', txt:'V', tip:'Corrupted Captain Veyra' },
+              { r:2, c:5, cls:'sim-anchor', txt:'B', tip:'Corrupted Bren (Dwarf)' },
+              { r:4, c:5, cls:'sim-anchor', txt:'M', tip:'Corrupted Mira (Mage)' },
+              { r:6, c:0, cls:'sim-vault-lock', txt:'🔒', tip:'Soul-Vault #1: Eclipse Crown' },
+              { r:6, c:6, cls:'sim-vault-lock', txt:'🔒', tip:'Soul-Vault #2: Wyrmfang Blade' },
+              { r:2, c:1, cls:'sim-floor sim-n1', txt:'1' }, { r:3, c:2, cls:'sim-floor sim-n2', txt:'2' }
+            ])
+          },
+          {
+            hud: '⚔ Melee (Kill) vs 🎯 Corner-Kill (FREE SOUL!) around Veyra',
+            caption: 'Step 2: Mercy vs. Steel! Instead of swinging your sword at Veyra, reveal all 4 orthogonal tiles around her to purify her spirit!',
+            cells: makeSimGrid('sim-stone', [
+              { r:0, c:3, cls:'sim-boss', txt:'👑' },
+              { r:3, c:1, cls:'sim-anchor sim-gold-flash', txt:'V', tip:'Cornering Veyra!' },
+              { r:2, c:1, cls:'sim-floor sim-n1 sim-gold-flash', txt:'1' },
+              { r:4, c:1, cls:'sim-floor sim-n2 sim-gold-flash', txt:'2' },
+              { r:3, c:0, cls:'sim-floor sim-n1 sim-gold-flash', txt:'1' },
+              { r:3, c:2, cls:'sim-floor sim-n2 sim-gold-flash', txt:'2' },
+              { r:2, c:5, cls:'sim-anchor', txt:'B' }, { r:4, c:5, cls:'sim-anchor', txt:'M' },
+              { r:6, c:0, cls:'sim-vault-lock', txt:'🔒' }, { r:6, c:6, cls:'sim-vault-lock', txt:'🔒' }
+            ])
+          },
+          {
+            hud: '✨ VEYRA FREED! • +🛡 Aegis • +1♥ HP • +4🚩 • Vault #1 UNLOCKED!',
+            caption: 'Step 3: SOUL FREED! Veyra bursts into radiant gold, granting +Aegis Shield, +1 HP, +4 Flags, and shattering Soul-Vault #1 open!',
+            banner: '✨ CAPTAIN VEYRA FREED! +AEGIS +1♥ +4🚩 + RELIC UNLOCKED!',
+            cells: makeSimGrid('sim-stone', [
+              { r:0, c:3, cls:'sim-boss', txt:'👑' },
+              { r:3, c:1, cls:'sim-anchor-broken', txt:'✨', tip:'Freed Vanguard Spirit!' },
+              { r:2, c:1, cls:'sim-floor sim-n1', txt:'1' }, { r:4, c:1, cls:'sim-floor sim-n2', txt:'2' },
+              { r:3, c:0, cls:'sim-floor sim-n1', txt:'1' }, { r:3, c:2, cls:'sim-floor sim-n2', txt:'2' },
+              { r:2, c:5, cls:'sim-anchor', txt:'B' }, { r:4, c:5, cls:'sim-anchor', txt:'M' },
+              { r:6, c:0, cls:'sim-vault-free sim-gold-flash', txt:'👑', tip:'Eclipse Crown Unlocked!' },
+              { r:6, c:6, cls:'sim-vault-lock', txt:'🔒' }
+            ])
+          },
+          {
+            hud: '🔥 VANGUARD UNITED! • Both Relics Unlocked • Sovereign Defeated!',
+            caption: 'Step 4: With your freed companions’ boons and both golden Soul-Vault relics restored, Sir Aldric finishes the Hollow Sovereign!',
+            banner: '🏆 VANGUARD SPIRITS FREED — FINAL BLOW ON SOVEREIGN!',
+            cells: makeSimGrid('sim-floor', [
+              { r:0, c:3, cls:'sim-boss-exposed sim-gold-flash', txt:'💥' },
+              { r:3, c:1, cls:'sim-anchor-broken', txt:'✨' },
+              { r:2, c:5, cls:'sim-anchor-broken', txt:'✨' },
+              { r:4, c:5, cls:'sim-anchor-broken', txt:'✨' },
+              { r:6, c:0, cls:'sim-vault-free', txt:'👑' },
+              { r:6, c:6, cls:'sim-vault-free', txt:'⚔' },
+              { r:1, c:3, cls:'sim-floor sim-gold-flash', txt:'🛡' }
+            ])
+          }
+        ]
       }
     ];
+
     const uiOpts = [
       {
         id: 'UI-1', badge: 'RECOMMENDED', name: '14px Floor + 12 Universal Pixel Icons',
         tag: 'Zero Squinting • Balatro Color Coding',
-        desc: 'Raise card descriptions from 11px to 14px RichTextLabel with color-coded numbers and 16×16 icons (⚔ DMG, ⏱ Turns, 🛡 Armor, ⌖ Corner, 🚩 Flags, 🪙 Gold, ⚡ Charges, ⚒ +1). Trim card faces to 1–2 crisp lines.'
+        desc: 'Raise card descriptions from 11px to 14px RichTextLabel with color-coded numbers and 12 universal pixel icons. Trim Shop & Spoils card faces to 1–2 scannable lines.'
       },
       {
         id: 'UI-2', badge: 'RECOMMENDED', name: 'Hover Popover + Right-Click Expanded Inspector',
         tag: 'Slay the Spire Progressive Disclosure',
-        desc: 'Hovering for 0.15s shows a clean floating card (replacing the clipped bottom bar!) + auto-attached side Keyword boxes. Right-clicking ANY Shop/Spoils/HUD/Board item opens a zoomed Inspector with Masterwork +1 diff & full Item Lore!'
+        desc: 'Hovering for 0.15s pops a crisp floating card + auto-attached Keyword Sidebar (replacing the clipped bottom bar!). Right-clicking ANY item opens a zoomed Inspector with Masterwork +1 diff & Item Lore.'
       },
       {
         id: 'UI-3', badge: 'RECOMMENDED', name: 'Compact 40×40 Icon Relic Dock',
-        tag: 'Fits 20 Relics Without Scrolling',
-        desc: 'Shrink wide bottom-bar relic text pills into crisp 40×40 framed pixel icons (with ★ gold corner badge for +1 Masterwork & cyan charge pip). Full details appear on hover or right-click!'
+        tag: 'Fits 12–20 Relics Without Overflow',
+        desc: 'Shrink wide bottom-bar text pills into crisp 40×40 framed pixel icons with ★+1 Masterwork gold badges, ⚡ charge pips, and rarity glow — hovering any icon previews its full card.'
       }
     ];
 
-    // All Vote State Sets (declared BEFORE any render calls!)
+    // All Vote State Sets (declared BEFORE any render calls — zero TDZ!)
     const pickedFlags = new Set(['A1']);
     const pickedGoblins = new Set(['B1', 'B2', 'C1', 'C2']);
     const pickedNext = new Set(['N1', 'N2']);
     const pickedBosses = new Set(['V1', 'S1', 'S3']);
     const pickedUI = new Set(['UI-1', 'UI-2', 'UI-3']);
+
+    // Lightbox Controller
+    const lbEl = document.getElementById('img-lightbox');
+    const lbImg = document.getElementById('lightbox-img');
+    const lbTitle = document.getElementById('lightbox-title');
+    const lbSub = document.getElementById('lightbox-sub');
+    const lbClose = document.getElementById('lightbox-close');
+    function openLightbox(src, title, sub) {
+      if (!lbEl || !lbImg) return;
+      lbImg.src = src;
+      if (lbTitle) lbTitle.textContent = title || '';
+      if (lbSub) lbSub.textContent = sub || '';
+      lbEl.classList.remove('hidden');
+    }
+    function closeLightbox() {
+      if (lbEl) lbEl.classList.add('hidden');
+    }
+    if (lbClose) lbClose.addEventListener('click', closeLightbox);
+    if (lbEl) lbEl.addEventListener('click', (e) => { if (e.target === lbEl) closeLightbox(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLightbox(); });
+
+    // Simulator State Map (persists step index & play timer per Boss ID)
+    const bossSimState = {};
+    function clearBossTimers() {
+      Object.values(bossSimState).forEach(st => {
+        if (st && st.timer) { clearInterval(st.timer); st.timer = null; }
+      });
+    }
+
+    function updateSummaryText(summaryElId, pickSet) {
+      const sumEl = document.getElementById(summaryElId);
+      if (sumEl) {
+        const arr = Array.from(pickSet);
+        sumEl.textContent = arr.length ? arr.join(' + ') : 'None selected';
+      }
+    }
 
     function renderChoiceGrid(containerId, items, pickSet, summaryElId) {
       const el = document.getElementById(containerId);
@@ -891,13 +1409,401 @@
         });
         el.appendChild(card);
       });
-      if (summaryElId) {
-        const sumEl = document.getElementById(summaryElId);
-        if (sumEl) {
-          const arr = Array.from(pickSet);
-          sumEl.textContent = arr.length ? arr.join(' + ') : 'None selected';
+      if (summaryElId) updateSummaryText(summaryElId, pickSet);
+    }
+
+    // Full-Width Boss Visual Showcase Cards (Concept Mockup + Animated 4-Step 7x7 Simulator)
+    function renderBossShowcaseList(containerId, items) {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      el.innerHTML = '';
+
+      items.forEach(opt => {
+        if (!bossSimState[opt.id]) bossSimState[opt.id] = { step: 0, timer: null };
+        const st = bossSimState[opt.id];
+        if (st.timer) { clearInterval(st.timer); st.timer = null; }
+
+        const active = pickedBosses.has(opt.id);
+        const card = document.createElement('article');
+        card.dataset.optId = opt.id;
+        card.className = `rounded-xl border p-4 space-y-4 transition ${active ? 'border-[var(--success)] bg-[var(--background)]' : 'border-[var(--border)] bg-[var(--background)]/75'}`;
+
+        card.innerHTML = `
+          <!-- Header Row -->
+          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded text-xs font-extrabold bg-[var(--card)] border border-[var(--border)]">${opt.id}</span>
+                <span class="text-xs font-bold uppercase tracking-wider ${opt.badge === 'RECOMMENDED' || opt.badge === 'BEST STORY PAYOFF' ? 'text-[var(--success)]' : 'text-[var(--warning)]'}">${opt.badge}</span>
+                <span class="text-xs font-semibold text-[var(--primary)]">• ${opt.tag}</span>
+              </div>
+              <h4 class="font-bold text-base sm:text-lg">${opt.name}</h4>
+              <p class="text-xs sm:text-sm text-[var(--muted-foreground)] leading-relaxed">${opt.desc}</p>
+            </div>
+            <button type="button" class="boss-pick-btn px-3.5 py-1.5 rounded-full text-xs font-bold border cursor-pointer shrink-0 transition ${active ? 'border-[var(--success)] text-[var(--success)] bg-[var(--success)]/10' : 'border-[var(--border)] text-[var(--muted-foreground)] hover:border-[var(--primary)]'}">
+              ${active ? '✓ PICK' : '+ ADD'}
+            </button>
+          </div>
+
+          <!-- 2-Column Visual Showcase: Left = Gameplay Concept Art, Right = Live 4-Step Simulator -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <!-- Left: Concept Art Mockup (Click to Zoom) -->
+            <div class="lg:col-span-7 space-y-2">
+              <div class="zoom-img-wrap rounded-xl border border-[var(--border)] bg-[#090612] aspect-video" data-zoom-src="${opt.img}" data-zoom-title="${opt.id}: ${opt.name}" data-zoom-sub="${opt.tag}">
+                <img src="${opt.img}" alt="${opt.id} Gameplay Concept Mockup" class="w-full h-full object-cover" />
+                <span class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-black/75 border border-white/20 text-[11px] font-semibold text-white backdrop-blur-sm">🔍 Click to Zoom</span>
+              </div>
+              <div class="text-[11px] text-[var(--muted-foreground)] flex items-center justify-between px-1">
+                <span>🎨 Visual Gameplay Concept Mockup</span>
+                <span>16:9 Studio Preview</span>
+              </div>
+            </div>
+
+            <!-- Right: Interactive 4-Step 7x7 Turn-by-Turn Board Simulator -->
+            <div class="lg:col-span-5 rounded-xl border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-[var(--warning)]">▶ 4-Step Turn Simulator</span>
+                <div class="flex items-center gap-1">
+                  ${[0,1,2,3].map(i => `<button type="button" class="sim-step-btn w-6 h-6 rounded text-xs font-bold border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-step="${i}" data-active="${i === st.step}">${i + 1}</button>`).join('')}
+                  <button type="button" class="sim-play-btn px-2.5 h-6 rounded text-[11px] font-bold border border-[var(--primary)] text-[var(--primary)] bg-[var(--background)] cursor-pointer ml-1">▶ Play</button>
+                </div>
+              </div>
+              <div class="sim-hud px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[11px] font-bold text-center text-[var(--foreground)]"></div>
+              <div class="relative">
+                <div class="sim-grid max-w-[260px] mx-auto"></div>
+                <div class="sim-banner hidden mt-1.5 px-2.5 py-1 rounded-lg bg-[var(--warning)]/15 border border-[var(--warning)] text-[11px] font-extrabold text-[var(--warning)] text-center"></div>
+              </div>
+              <p class="sim-caption text-xs text-[var(--muted-foreground)] leading-snug min-h-[2.6rem]"></p>
+            </div>
+          </div>
+        `;
+
+        // Wire Pick toggle in-place (preserves running simulator!)
+        const pickBtn = card.querySelector('.boss-pick-btn');
+        pickBtn.addEventListener('click', () => {
+          const isNowPicked = !pickedBosses.has(opt.id);
+          if (isNowPicked) pickedBosses.add(opt.id);
+          else pickedBosses.delete(opt.id);
+          card.classList.toggle('border-[var(--success)]', isNowPicked);
+          card.classList.toggle('border-[var(--border)]', !isNowPicked);
+          pickBtn.textContent = isNowPicked ? '✓ PICK' : '+ ADD';
+          pickBtn.className = `boss-pick-btn px-3.5 py-1.5 rounded-full text-xs font-bold border cursor-pointer shrink-0 transition ${isNowPicked ? 'border-[var(--success)] text-[var(--success)] bg-[var(--success)]/10' : 'border-[var(--border)] text-[var(--muted-foreground)] hover:border-[var(--primary)]'}`;
+          updateSummaryText('boss-pick-summary', pickedBosses);
+        });
+
+        // Wire Lightbox Zoom
+        const zoomWrap = card.querySelector('.zoom-img-wrap');
+        if (zoomWrap) {
+          zoomWrap.addEventListener('click', () => openLightbox(opt.img, `${opt.id}: ${opt.name}`, opt.tag));
         }
+
+        // Wire 4-Step Simulator
+        const gridEl = card.querySelector('.sim-grid');
+        const hudEl = card.querySelector('.sim-hud');
+        const bannerEl = card.querySelector('.sim-banner');
+        const capEl = card.querySelector('.sim-caption');
+        const stepBtns = card.querySelectorAll('.sim-step-btn');
+        const playBtn = card.querySelector('.sim-play-btn');
+
+        function drawSimStep(stepIdx) {
+          st.step = stepIdx;
+          const s = opt.steps[stepIdx];
+          hudEl.textContent = s.hud;
+          capEl.textContent = s.caption;
+          if (s.banner) {
+            bannerEl.textContent = s.banner;
+            bannerEl.classList.remove('hidden');
+          } else {
+            bannerEl.classList.add('hidden');
+          }
+          gridEl.innerHTML = s.cells.map(c => `<div class="sim-cell ${c.cls}" ${c.tip ? `title="${c.tip}"` : ''}>${c.txt}</div>`).join('');
+          stepBtns.forEach(b => { b.dataset.active = String(Number(b.dataset.step) === stepIdx); });
+        }
+
+        function stopPlay() {
+          if (st.timer) { clearInterval(st.timer); st.timer = null; }
+          playBtn.textContent = '▶ Play';
+          playBtn.classList.remove('bg-[var(--primary)]', 'text-[var(--primary-foreground)]');
+        }
+
+        stepBtns.forEach(b => {
+          b.addEventListener('click', () => {
+            stopPlay();
+            drawSimStep(Number(b.dataset.step));
+          });
+        });
+
+        playBtn.addEventListener('click', () => {
+          if (st.timer) {
+            stopPlay();
+          } else {
+            playBtn.textContent = '⏸ Pause';
+            playBtn.classList.add('bg-[var(--primary)]', 'text-[var(--primary-foreground)]');
+            drawSimStep((st.step + 1) % opt.steps.length);
+            st.timer = setInterval(() => {
+              drawSimStep((st.step + 1) % opt.steps.length);
+            }, 1900);
+          }
+        });
+
+        drawSimStep(st.step);
+        el.appendChild(card);
+      });
+
+      updateSummaryText('boss-pick-summary', pickedBosses);
+    }
+
+    // Dedicated Visual Before-vs-After Mockup Renderers for UI-1, UI-2, UI-3
+    const UI3_DEMO_RELICS = [
+      { icon: '👑', name: 'Eclipse Crown', rarity: 'LEGENDARY', border: '#f5c542', mw: true, charges: '', stat: '⏱ +4t all enemies • 🎯 Corner-Kill → 3×3 Safe Reveal' },
+      { icon: '🚩', name: "Flagsmith's Belt", rarity: 'RARE', border: '#a675f5', mw: true, charges: '', stat: '🚩 +2 Max Flags • 🪙 +3g per unused flag' },
+      { icon: '🔨', name: 'Warhammer', rarity: 'RARE', border: '#a675f5', mw: false, charges: '', stat: '⚔ +1 Melee DMG • Cracks Armored Bone Slimes in 1 hit' },
+      { icon: '🏮', name: 'Lantern of Echoes', rarity: 'EPIC', border: '#67e8f9', mw: false, charges: '⚡2', stat: '👁 Reveal 3×3 safe zone (2 charges / floor)' },
+      { icon: '🛡', name: 'Aegis Buckler', rarity: 'RARE', border: '#50d890', mw: true, charges: '⚡1', stat: '🛡 Block 1 mine or enemy hit per floor' },
+      { icon: '⏳', name: 'Sovereign Hourglass', rarity: 'LEGENDARY', border: '#f5c542', mw: false, charges: '⚡1', stat: '⏱ Freeze all enemy timers for +5 turns' },
+      { icon: '🗡', name: 'Wyrmfang Blade', rarity: 'LEGENDARY', border: '#f5c542', mw: true, charges: '', stat: '⚔ +2 Boss DMG • Ignores 1 crystal shield' },
+      { icon: '🕸', name: 'Goblin Snare', rarity: 'COMMON', border: '#7b6f94', mw: false, charges: '', stat: '🪙 Halves Goblin gold theft (75% at ⚒ +1)' },
+      { icon: '🔑', name: 'Skeleton Key', rarity: 'RARE', border: '#a675f5', mw: false, charges: '⚡1', stat: '🔑 Open 1 Vault free every floor' },
+      { icon: '🧲', name: 'Metal Detector', rarity: 'COMMON', border: '#7b6f94', mw: false, charges: '⚡2', stat: '👁 Ping 1 hidden mine with a safe marker' },
+      { icon: '🧪', name: 'Antidote Vial', rarity: 'COMMON', border: '#50d890', mw: false, charges: '', stat: '☠ Immune to Venom Spore "?" tile clouds' },
+      { icon: '💰', name: 'Merchant Ledger', rarity: 'RARE', border: '#f5c542', mw: true, charges: '', stat: '🪙 -20% Shop prices • +1 extra Shop slot' }
+    ];
+
+    function getUiComparisonHtml(id) {
+      if (id === 'UI-1') {
+        const legend = [
+          ['⚔', 'DMG', 'text-red-400'], ['⏱', 'Turns', 'text-purple-300'], ['🛡', 'Armor', 'text-sky-300'], ['🎯', 'Corner', 'text-emerald-400'],
+          ['🚩', 'Flags', 'text-rose-400'], ['🪙', 'Gold', 'text-amber-300'], ['⚡', 'Charge', 'text-cyan-300'], ['⚒', '+1 MW', 'text-yellow-300'],
+          ['♥', 'HP', 'text-pink-400'], ['🔑', 'Key', 'text-amber-200'], ['👁', 'Reveal', 'text-indigo-300'], ['☠', 'Hazard', 'text-lime-400']
+        ];
+        return `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--card)] space-y-2.5 opacity-85">
+              <div class="text-xs font-bold uppercase tracking-wider text-[var(--error)]">✕ BEFORE — Cramped 11px Gray Prose Wall</div>
+              <div class="p-3 rounded-lg border border-[var(--border)] bg-[var(--background)] text-center space-y-1.5 max-w-xs mx-auto">
+                <div class="text-[10px] text-[var(--muted-foreground)] uppercase">RARE RELIC</div>
+                <div class="font-bold text-sm text-[var(--primary)]">Flagsmith's Belt</div>
+                <p class="text-[11px] leading-tight text-[var(--muted-foreground)]">PASSIVE: Start each floor with +2 max flags in your quiver; earn +3 bonus gold for every unused flag remaining when you descend the stairs!</p>
+                <div class="inline-block px-2.5 py-0.5 rounded bg-[var(--card)] text-xs font-bold text-[var(--warning)]">65g</div>
+              </div>
+              <div class="text-[11px] text-[var(--muted-foreground)] text-center">Hard to scan fast — 24 words jammed into 11px low-contrast gray text.</div>
+            </div>
+            <div class="p-4 rounded-xl border border-[var(--success)] bg-[var(--card)] space-y-2.5">
+              <div class="text-xs font-bold uppercase tracking-wider text-[var(--success)]">✓ AFTER — Bold 14px Floor + Balatro Color Icons</div>
+              <div class="p-3.5 rounded-lg border-2 border-[var(--primary)] bg-[var(--background)] text-center space-y-2 max-w-xs mx-auto shadow-lg">
+                <div class="flex items-center justify-between text-[11px] font-bold">
+                  <span class="text-[var(--primary)]">◆ RARE</span>
+                  <span class="text-[var(--muted-foreground)]">PASSIVE</span>
+                </div>
+                <div class="font-bold text-base text-[var(--foreground)]">🚩 Flagsmith's Belt</div>
+                <div class="text-[14px] font-semibold leading-snug space-y-1">
+                  <div><span class="text-rose-400 font-extrabold">🚩 +2</span> Max Flags</div>
+                  <div><span class="text-[var(--warning)] font-extrabold">🪙 +3g</span> / unused 🚩</div>
+                </div>
+                <div class="flex items-center justify-between pt-1.5 border-t border-[var(--border)]">
+                  <span class="text-[11px] text-[var(--muted-foreground)]">Hover / RMB: ⚒ +1</span>
+                  <span class="px-2.5 py-0.5 rounded bg-[var(--card)] text-sm font-bold text-[var(--warning)]">🪙 65g</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] space-y-2">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-[var(--primary)]">12 Universal Pixel Icon Legend (Used Across Every Card, HUD &amp; Tooltip)</div>
+            <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-xs">
+              ${legend.map(([ic, lbl, col]) => `<div class="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)]"><span class="text-sm">${ic}</span><span class="font-bold ${col}">${lbl}</span></div>`).join('')}
+            </div>
+          </div>
+        `;
       }
+      if (id === 'UI-2') {
+        return `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--card)] space-y-3 opacity-85">
+              <div class="text-xs font-bold uppercase tracking-wider text-[var(--error)]">✕ BEFORE — Clipped 1-Line Bottom Status Strip</div>
+              <div class="rounded-lg border border-[var(--border)] bg-[var(--background)] p-3 space-y-3">
+                <div class="text-[11px] text-[var(--muted-foreground)]">Hovering Eclipse Crown currently prints into a tiny cramped footer bar:</div>
+                <div class="px-3 py-2 rounded bg-[#0c0814] border border-[var(--border)] font-mono text-[11px] text-[var(--muted-foreground)] truncate">
+                  Eclipse Crown — LEGENDARY: All enemies start +4t slower; cornering ANY enemy triggers a free 3x3 safe shockwave...
+                </div>
+                <div class="text-[11px] text-[var(--error)]">✕ Cuts off mid-sentence! Zero keyword definitions, no Masterwork +1 preview, no item lore.</div>
+              </div>
+            </div>
+            <div class="p-4 rounded-xl border border-[var(--success)] bg-[var(--card)] space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-[var(--success)]">✓ AFTER — Interactive Hover / Right-Click Preview</span>
+                <button type="button" class="ui2-mode-btn px-2.5 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-[11px] font-bold cursor-pointer">🖱 Simulate Right-Click</button>
+              </div>
+              <!-- Hover Popover + Auto Keyword Sidebar -->
+              <div class="ui2-hover-view grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-start">
+                <div class="sm:col-span-7 p-3 rounded-lg border-2 border-[var(--warning)] bg-[var(--background)] space-y-1.5 shadow-xl">
+                  <div class="flex items-center justify-between text-[11px] font-bold">
+                    <span class="text-[var(--warning)]">★ LEGENDARY</span>
+                    <span class="text-[var(--muted-foreground)]">PASSIVE</span>
+                  </div>
+                  <div class="font-bold text-sm text-[var(--warning)]">👑 Eclipse Crown</div>
+                  <div class="text-[13px] space-y-0.5">
+                    <div><span class="text-purple-300 font-bold">⏱ +4t</span> all enemies</div>
+                    <div><span class="text-emerald-400 font-bold">🎯 Corner-Kill</span> → 3×3 Safe Reveal</div>
+                  </div>
+                  <div class="text-[10px] text-[var(--muted-foreground)] pt-1 border-t border-[var(--border)]">Right-click for ⚒ Masterwork +1 &amp; Lore</div>
+                </div>
+                <div class="sm:col-span-5 p-2.5 rounded-lg border border-[var(--primary)] bg-[#140e24] space-y-1">
+                  <div class="text-[10px] font-extrabold uppercase tracking-wider text-[var(--primary)]">Auto Keyword Box</div>
+                  <div class="text-xs font-bold text-emerald-400">🎯 Corner-Kill</div>
+                  <p class="text-[11px] text-[var(--muted-foreground)] leading-snug">Reveal all 4 orthogonal tiles around an enemy to slay it instantly for 0 HP damage.</p>
+                </div>
+              </div>
+              <!-- Zoomed Right-Click Expanded Inspector Modal -->
+              <div class="ui2-rmb-view hidden p-3.5 rounded-xl border-2 border-[var(--warning)] bg-[#120c21] space-y-2.5 shadow-2xl">
+                <div class="flex items-center justify-between border-b border-[var(--border)] pb-1.5">
+                  <div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-[var(--warning)]">🔍 EXPANDED INSPECTOR (RIGHT-CLICK)</div>
+                    <div class="font-bold text-base text-[var(--warning)]">👑 Eclipse Crown</div>
+                  </div>
+                  <span class="px-2 py-0.5 rounded bg-[var(--warning)]/15 border border-[var(--warning)] text-[11px] font-bold text-[var(--warning)]">⚒ Anvil Upgradeable</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                  <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1">
+                    <div class="text-[10px] font-bold text-[var(--muted-foreground)] uppercase">Base Tier</div>
+                    <div>⏱ <strong class="text-purple-300">+4t</strong> enemy delay</div>
+                    <div>🎯 Corner → <strong>3×3</strong> reveal</div>
+                  </div>
+                  <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--warning)] space-y-1">
+                    <div class="text-[10px] font-bold text-[var(--warning)] uppercase">⚒ Masterwork +1</div>
+                    <div>⏱ <strong class="text-[var(--warning)]">+6t</strong> enemy delay</div>
+                    <div>🎯 Corner → <strong class="text-[var(--warning)]">5×5</strong> reveal!</div>
+                  </div>
+                </div>
+                <p class="text-xs italic text-[var(--muted-foreground)] border-l-2 border-[var(--primary)] pl-2.5">
+                  "Hammered from the cracked diadem of a crypt-watcher who outlasted three violet eclipses before the stones closed over his throne."
+                </p>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      // UI-3: Compact 40x40 Icon Relic Dock
+      return `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--card)] space-y-3 opacity-85">
+            <div class="text-xs font-bold uppercase tracking-wider text-[var(--error)]">✕ BEFORE — Wide Text Pills (Overflows at 4 Relics!)</div>
+            <div class="p-3 rounded-lg border border-[var(--border)] bg-[var(--background)] overflow-hidden">
+              <div class="flex items-center gap-2 whitespace-nowrap">
+                <span class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs font-semibold">🔨 Warhammer</span>
+                <span class="px-2.5 py-1.5 rounded-md border border-[var(--primary)] bg-[var(--card)] text-xs font-semibold">🚩 Flagsmith's Belt</span>
+                <span class="px-2.5 py-1.5 rounded-md border border-[var(--warning)] bg-[var(--card)] text-xs font-semibold text-[var(--warning)]">👑 Eclipse Crown</span>
+                <span class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs font-semibold opacity-55">🏮 Lantern of Echo... →</span>
+              </div>
+            </div>
+            <div class="text-[11px] text-[var(--error)]">✕ By Floor 5, half your relics clip off-screen or force awkward horizontal scrolling!</div>
+          </div>
+          <div class="p-4 rounded-xl border border-[var(--success)] bg-[var(--card)] space-y-2.5">
+            <div class="text-xs font-bold uppercase tracking-wider text-[var(--success)]">✓ AFTER — 40×40 Framed Icon Dock (12 Relics Fit Effortlessly!)</div>
+            <div class="p-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)] flex flex-wrap items-center gap-1.5 ui3-dock">
+              ${UI3_DEMO_RELICS.map((r, i) => `
+                <button type="button" class="relic-icon-40" data-ridx="${i}" data-active="${i === 0}" style="border:2px solid ${r.border}; box-shadow: 0 0 8px ${r.border}44;" title="${r.name}">
+                  <span>${r.icon}</span>
+                  ${r.mw ? `<span class="absolute -top-1.5 -right-1.5 px-1 rounded bg-amber-400 text-[#190c02] text-[9px] font-black leading-tight">★+1</span>` : ''}
+                  ${r.charges ? `<span class="absolute -bottom-1.5 -right-1.5 px-1 rounded bg-cyan-400 text-[#041820] text-[9px] font-black leading-tight">${r.charges}</span>` : ''}
+                </button>
+              `).join('')}
+            </div>
+            <div class="ui3-preview px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--warning)]/60 text-xs flex items-center justify-between gap-2">
+              <div>
+                <span class="ui3-prev-name font-bold text-[var(--warning)]">👑 Eclipse Crown</span>
+                <span class="ui3-prev-rarity ml-1.5 text-[10px] font-bold uppercase text-[var(--muted-foreground)]">LEGENDARY • ★+1</span>
+                <div class="ui3-prev-stat text-[var(--foreground)] mt-0.5">⏱ +4t all enemies • 🎯 Corner-Kill → 3×3 Safe Reveal</div>
+              </div>
+              <span class="text-[10px] text-[var(--muted-foreground)] shrink-0">Hover any icon!</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderUIShowcaseList() {
+      const el = document.getElementById('ui-grid');
+      if (!el) return;
+      el.innerHTML = '';
+
+      uiOpts.forEach(opt => {
+        const active = pickedUI.has(opt.id);
+        const card = document.createElement('article');
+        card.dataset.optId = opt.id;
+        card.className = `rounded-xl border p-4 space-y-4 transition ${active ? 'border-[var(--success)] bg-[var(--background)]' : 'border-[var(--border)] bg-[var(--background)]/75'}`;
+        card.innerHTML = `
+          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded text-xs font-extrabold bg-[var(--card)] border border-[var(--border)]">${opt.id}</span>
+                <span class="text-xs font-bold uppercase tracking-wider text-[var(--success)]">${opt.badge}</span>
+                <span class="text-xs font-semibold text-[var(--primary)]">• ${opt.tag}</span>
+              </div>
+              <h4 class="font-bold text-base">${opt.name}</h4>
+              <p class="text-xs sm:text-sm text-[var(--muted-foreground)] leading-relaxed">${opt.desc}</p>
+            </div>
+            <button type="button" class="ui-pick-btn px-3.5 py-1.5 rounded-full text-xs font-bold border cursor-pointer shrink-0 transition ${active ? 'border-[var(--success)] text-[var(--success)] bg-[var(--success)]/10' : 'border-[var(--border)] text-[var(--muted-foreground)] hover:border-[var(--primary)]'}">
+              ${active ? '✓ PICK' : '+ ADD'}
+            </button>
+          </div>
+          ${getUiComparisonHtml(opt.id)}
+        `;
+
+        // Wire Pick Toggle in-place
+        const pickBtn = card.querySelector('.ui-pick-btn');
+        pickBtn.addEventListener('click', () => {
+          const isNowPicked = !pickedUI.has(opt.id);
+          if (isNowPicked) pickedUI.add(opt.id);
+          else pickedUI.delete(opt.id);
+          card.classList.toggle('border-[var(--success)]', isNowPicked);
+          card.classList.toggle('border-[var(--border)]', !isNowPicked);
+          pickBtn.textContent = isNowPicked ? '✓ PICK' : '+ ADD';
+          pickBtn.className = `ui-pick-btn px-3.5 py-1.5 rounded-full text-xs font-bold border cursor-pointer shrink-0 transition ${isNowPicked ? 'border-[var(--success)] text-[var(--success)] bg-[var(--success)]/10' : 'border-[var(--border)] text-[var(--muted-foreground)] hover:border-[var(--primary)]'}`;
+          updateSummaryText('ui-pick-summary', pickedUI);
+        });
+
+        // Wire Interactive UI-2 Hover vs Right-Click Inspector Toggle
+        if (opt.id === 'UI-2') {
+          const modeBtn = card.querySelector('.ui2-mode-btn');
+          const hoverView = card.querySelector('.ui2-hover-view');
+          const rmbView = card.querySelector('.ui2-rmb-view');
+          let isRmb = false;
+          const toggleRmb = () => {
+            isRmb = !isRmb;
+            hoverView.classList.toggle('hidden', isRmb);
+            rmbView.classList.toggle('hidden', !isRmb);
+            modeBtn.textContent = isRmb ? '👁 Back to Hover Popover' : '🖱 Simulate Right-Click';
+          };
+          if (modeBtn) modeBtn.addEventListener('click', toggleRmb);
+          if (hoverView) hoverView.addEventListener('contextmenu', (e) => { e.preventDefault(); toggleRmb(); });
+          if (rmbView) rmbView.addEventListener('contextmenu', (e) => { e.preventDefault(); toggleRmb(); });
+        }
+
+        // Wire Interactive UI-3 40x40 Icon Dock Live Hover Preview
+        if (opt.id === 'UI-3') {
+          const btns = card.querySelectorAll('.relic-icon-40');
+          const prevName = card.querySelector('.ui3-prev-name');
+          const prevRarity = card.querySelector('.ui3-prev-rarity');
+          const prevStat = card.querySelector('.ui3-prev-stat');
+          const showRelic = (idx) => {
+            const r = UI3_DEMO_RELICS[idx];
+            if (!r) return;
+            btns.forEach(b => { b.dataset.active = String(Number(b.dataset.ridx) === idx); });
+            if (prevName) { prevName.textContent = `${r.icon} ${r.name}`; prevName.style.color = r.border; }
+            if (prevRarity) prevRarity.textContent = `${r.rarity}${r.mw ? ' • ★+1 MASTERWORK' : ''}${r.charges ? ' • ' + r.charges : ''}`;
+            if (prevStat) prevStat.textContent = r.stat;
+          };
+          btns.forEach(b => {
+            const idx = Number(b.dataset.ridx);
+            b.addEventListener('mouseenter', () => showRelic(idx));
+            b.addEventListener('click', () => showRelic(idx));
+          });
+        }
+
+        el.appendChild(card);
+      });
+
+      updateSummaryText('ui-pick-summary', pickedUI);
     }
 
     function renderNextSteps() {
@@ -905,9 +1811,10 @@
     }
 
     function renderBossAndUI() {
-      renderChoiceGrid('vaelkor-grid', vaelkorOpts, pickedBosses, 'boss-pick-summary');
-      renderChoiceGrid('sovereign-grid', sovereignOpts, pickedBosses, 'boss-pick-summary');
-      renderChoiceGrid('ui-grid', uiOpts, pickedUI, 'ui-pick-summary');
+      clearBossTimers();
+      renderBossShowcaseList('vaelkor-grid', vaelkorOpts);
+      renderBossShowcaseList('sovereign-grid', sovereignOpts);
+      renderUIShowcaseList();
     }
 
     function renderAllMech() {
@@ -915,7 +1822,6 @@
       renderChoiceGrid('goblin-esc-grid', goblinEscOptions, pickedGoblins, 'goblin-pick-summary');
       renderChoiceGrid('sink-grid', sinkOptions, pickedGoblins, 'goblin-pick-summary');
       renderNextSteps();
-      renderBossAndUI();
     }
 
     // 1-Click Copy My Picks button so clicking cards translates straight into a chat paste!
@@ -959,6 +1865,7 @@
 
     function init() {
       renderAllMech();
+      renderBossAndUI();
     }
     init();
   </script>

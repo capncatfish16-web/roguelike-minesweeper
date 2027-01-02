@@ -93,14 +93,146 @@ def make_new_relics() -> None:
     d.rectangle([8, 24, 24, 27], fill=rgba("8f5c14"))
     add_outline(img).save(os.path.join(SPRITE_DIR, "relic_lantern_echoes.png"))
 
-    # 6. Aegis Buckler: gleaming gold-and-sapphire knight's buckler
+    # 6. Aegis Buckler: crisp iconic knight's heraldic heater/buckler shield
+    make_relic_aegis_buckler().save(os.path.join(SPRITE_DIR, "relic_aegis_buckler.png"))
+
+
+def make_relic_aegis_buckler() -> Image.Image:
+    # Crisp iconic knight's heraldic heater shield:
+    # thick polished gold-and-steel rim with corner rivets, rich royal-cobalt & deep-sapphire enamel,
+    # bold symmetrical golden winged-cross / radiant sunburst emblem, & diagonal specular sheen!
     img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    d.ellipse([5, 5, 27, 27], fill=rgba("c98d28"))
-    d.ellipse([7, 7, 25, 25], fill=rgba("f5c542"))
-    d.ellipse([10, 10, 22, 22], fill=rgba("38b6ff"))
-    d.ellipse([13, 13, 19, 19], fill=rgba("e0f8ff"))
-    add_outline(img).save(os.path.join(SPRITE_DIR, "relic_aegis_buckler.png"))
+    px = img.load()
+
+    def put(x, y, c):
+        if 0 <= x < 32 and 0 <= y < 32:
+            px[x, y] = c
+
+    gold_hi = rgba("fff6b8")
+    gold_lt = rgba("f7c948")
+    gold_md = rgba("cf8d22")
+    gold_dk = rgba("8c5510")
+    steel_hi = rgba("eef5ff")
+    steel_md = rgba("98a8c7")
+    steel_dk = rgba("353f59")
+
+    sap_dk = rgba("102963")
+    sap_md = rgba("1c4ba3")
+    sap_lt = rgba("2d72db")
+    sheen_lt = rgba("63b3ff")
+    sheen_hi = rgba("b5e2ff")
+
+    def half_width(y: int) -> int:
+        # Classic medieval heater shield profile (y=4..27)
+        if y < 4 or y > 27:
+            return -1
+        if y == 4:
+            return 9
+        if y <= 13:
+            return 10
+        # Smooth gothic taper from y=14 down to sharp point at y=27
+        t = (y - 13) / 14.0
+        return max(0, int(round(10.0 * (1.0 - t * t * 0.96))))
+
+    # 1. Fill shield body: outer gold-and-steel rim + inner sapphire enamel face
+    for y in range(4, 28):
+        hw = half_width(y)
+        x0 = 15 - hw
+        x1 = 16 + hw
+        for x in range(x0, x1 + 1):
+            dist_edge = min(x - x0, x1 - x)
+            top_dist = y - 4
+            bot_dist = 27 - y
+            # Outer gold rim (2px thick, bevel-lit top-left to bottom-right)
+            is_outer_rim = (top_dist <= 1) or (dist_edge <= 1) or (bot_dist <= 1)
+            is_inner_bevel = (not is_outer_rim) and (top_dist == 2 or dist_edge == 2 or bot_dist == 2)
+            if is_outer_rim:
+                if top_dist == 0 or x == x0:
+                    c = gold_hi if (x + y < 29) else gold_lt
+                elif x == x1 or bot_dist == 0:
+                    c = gold_dk if (x + y > 36) else gold_md
+                else:
+                    c = gold_lt if (x + y < 32) else gold_md
+            elif is_inner_bevel:
+                # Polished steel inner fillet framing the enamel
+                c = steel_hi if (x < 16 and y < 15) else (steel_md if (x + y < 34) else steel_dk)
+            else:
+                # Rich royal-cobalt & deep-sapphire enameled face
+                diag = x + y
+                if 18 <= diag <= 23 and y <= 17:
+                    # Sharp diagonal specular sheen across upper-left enamel!
+                    c = sheen_hi if diag in (20, 21) else sheen_lt
+                elif diag < 26:
+                    c = sap_lt
+                elif diag < 35:
+                    c = sap_md
+                else:
+                    c = sap_dk
+            put(x, y, c)
+
+    # Subtle royal crown bevel along top edge (x=11..20, y=3)
+    for x in range(11, 21):
+        put(x, 3, gold_hi if x <= 15 else gold_lt)
+
+    # Crisp corner & perimeter rivets along the gold rim
+    for rx, ry in [(7, 6), (24, 6), (6, 14), (25, 14), (10, 22), (21, 22), (15, 25), (16, 25)]:
+        put(rx, ry, steel_hi if rx < 16 else steel_md)
+
+    # 2. Clean symmetrical golden winged-cross / radiant sunburst emblem centered at (15.5, 14.5)
+    # Soft dark-sapphire halo behind cross arms so emblem pops sharply against upper-left sheen!
+    for y in range(8, 23):
+        put(14, y, sap_dk)
+        put(17, y, sap_dk)
+    for x in range(9, 23):
+        put(x, 13, sap_dk)
+        put(x, 16, sap_dk)
+
+    # 4 diagonal sunburst rays radiating cleanly between the cross arms
+    ray_pts = [
+        # Upper-left & upper-right rays
+        (12, 11, gold_hi), (11, 10, gold_lt),
+        (19, 11, gold_lt), (20, 10, gold_md),
+        # Lower-left & lower-right rays
+        (12, 18, gold_lt), (11, 19, gold_md),
+        (19, 18, gold_md), (20, 19, gold_dk),
+    ]
+    for rx, ry, rc in ray_pts:
+        put(rx, ry, rc)
+
+    # Vertical cross shaft (x=15..16, y=8..22) with flared heraldic north/south tips
+    for y in range(8, 23):
+        put(15, y, gold_hi if y < 16 else gold_lt)
+        put(16, y, gold_lt if y < 16 else gold_md)
+    # Flared top & bottom cross tips
+    for fx in (14, 17):
+        put(fx, 8, gold_hi if fx == 14 else gold_lt)
+        put(fx, 9, gold_lt if fx == 14 else gold_md)
+        put(fx, 21, gold_lt if fx == 14 else gold_md)
+        put(fx, 22, gold_md if fx == 14 else gold_dk)
+
+    # Horizontal winged cross arms (y=14..15, x=9..22) with flared heraldic wings!
+    for x in range(9, 23):
+        put(x, 14, gold_hi if x < 17 else gold_lt)
+        put(x, 15, gold_lt if x < 16 else gold_md)
+    # Winged tips on left (x=9..10) and right (x=21..22)
+    for wy in (13, 16):
+        put(9, wy, gold_hi if wy == 13 else gold_lt)
+        put(10, wy, gold_lt if wy == 13 else gold_md)
+        put(21, wy, gold_lt if wy == 13 else gold_md)
+        put(22, wy, gold_md if wy == 13 else gold_dk)
+
+    # Central raised diamond boss with crisp specular core (x=14..17, y=13..16)
+    for y in range(13, 17):
+        for x in range(14, 18):
+            if (x in (14, 17)) and (y in (13, 16)):
+                put(x, y, gold_dk if x == 17 else gold_md)
+            elif x <= 15 and y <= 14:
+                put(x, y, rgba("ffffff") if (x == 15 and y == 14) else gold_hi)
+            else:
+                put(x, y, gold_lt if y == 14 else gold_md)
+
+    return add_outline(img)
+
 
 
 # --- 16 Illustrated Medieval Field-Journal Sketches (160x104) ----------------
@@ -253,13 +385,8 @@ def make_journal_art() -> None:
     d.ellipse([108, 56, 124, 68], fill=rgba("f5c542"), outline=ink)
     save_j("ledger", img)
 
-    # 12. Carved Bone Tablet & Wyrm Lock
-    img, d = parchment_canvas("8a8099")
-    d.polygon([(38, 22), (120, 20), (126, 82), (34, 80)], fill=rgba("ded6c5"), outline=ink)
-    d.ellipse([60, 32, 100, 72], outline=ink, width=3)
-    d.line([(80, 26), (80, 76)], fill=rgba("7832a8"), width=3)
-    d.line([(52, 52), (108, 52)], fill=rgba("7832a8"), width=3)
-    save_j("tablet", img)
+    # 12. Carved Bone Tablet: Spiral Lock & Seven Crossed Swords
+    save_j("tablet", make_journal_tablet())
 
     # 13. Humming Obsidian Sliver
     img, d = parchment_canvas("8b42d6")
@@ -270,15 +397,8 @@ def make_journal_art() -> None:
     d.ellipse([70, 42, 90, 62], outline=rgba("ffffff"), width=2)
     save_j("obsidian", img)
 
-    # 14. Rusted Gauntlet & Broken Sword
-    img, d = parchment_canvas("7a859e")
-    d.line([(34, 76), (86, 30)], fill=rgba("8c96b0"), width=8)
-    d.line([(98, 24), (122, 40)], fill=rgba("b8c2d9"), width=6) # snapped blade tip
-    d.line([(44, 54), (66, 74)], fill=rgba("b8823c"), width=5)
-    # Rusted steel gauntlet
-    d.rounded_rectangle([88, 50, 124, 78], radius=6, fill=rgba("6e7487"), outline=ink, width=2)
-    d.rectangle([94, 54, 118, 62], fill=rgba("995a38"))
-    save_j("sword_broken", img)
+    # 14. Aldric's Missing Left Gauntlet on dark cracked crypt flagstones
+    save_j("sword_broken", make_journal_sword_broken())
 
     # 15. Cracked Eclipse Mirror (Twin Pale Eyes!)
     img, d = parchment_canvas("9d4edd")
@@ -300,7 +420,581 @@ def make_journal_art() -> None:
     save_j("wyrm_scale", img)
 
 
+def make_journal_tablet() -> Image.Image:
+    """Carved Bone Tablet (160x104): weathered cracked ivory bone slab in shadow,
+    etched with a crisp concentric spiral-lock sigil dead center and SEVEN distinct
+    crossed medieval swords carved in dark sepia/obsidian with ghostly gold dust!"""
+    img, d = parchment_canvas("8a8099")
+    px = img.load()
+
+    def put(x: int, y: int, c: tuple) -> None:
+        if 17 <= x <= 142 and 17 <= y <= 86:
+            px[x, y] = c
+
+    # 1. Moody dark crypt shadow panel inside parchment frame (x=17..142, y=17..86)
+    d.rectangle([17, 17, 142, 86], fill=rgba("1c1726"), outline=rgba("3b2c22"), width=1)
+    # Subtle radial vignette stone shadow behind tablet
+    for y in range(18, 86):
+        for x in range(18, 142):
+            dist = math.hypot((x - 80) / 62.0, (y - 52) / 34.0)
+            if dist < 0.92:
+                # Subtle dark stone noise
+                n = ((x * 37 + y * 91) % 13) == 0
+                c = rgba("2a2338") if (dist < 0.72 and n) else (rgba("241e30") if dist < 0.78 else rgba("1c1726"))
+                px[x, y] = c
+
+    # Cast drop shadow under bone tablet
+    d.polygon([(27, 23), (136, 22), (139, 85), (25, 85)], fill=rgba("120e1a"))
+
+    # 2. Ancient weathered ivory bone tablet (x=24..135, y=20..83)
+    bone_hi = rgba("f7f1e1")
+    bone_lt = rgba("ebe2cd")
+    bone_md = rgba("dcd0b4")
+    bone_dk = rgba("bfa988")
+    bone_sh = rgba("87745b")
+    bone_ink = rgba("2b1f1a")
+
+    # Organic hand-hewn bone slab outline with subtle edge notches/chips
+    def slab_bounds(y: int):
+        # Taper slightly wider toward bottom like a real carved ossuary tablet
+        t = (y - 20) / 63.0
+        lx = 26 - int(round(2.5 * t))
+        rx = 133 + int(round(2.5 * t))
+        # Subtle ancient edge chips
+        if 31 <= y <= 34:
+            lx += 2
+        if 64 <= y <= 67:
+            rx -= 2
+        if y == 20:
+            lx += 2; rx -= 2
+        elif y == 21:
+            lx += 1; rx -= 1
+        elif y == 83:
+            lx += 2; rx -= 2
+        return lx, rx
+
+    # Fill bone tablet with aged ivory mottling, chiseled 3D bevel, and dark ink border
+    for y in range(20, 84):
+        lx, rx = slab_bounds(y)
+        for x in range(lx, rx + 1):
+            if y == 20 or y == 83 or x == lx or x == rx:
+                c = bone_ink
+            elif y <= 22 or x <= lx + 2:
+                c = bone_hi if (y == 21 or x == lx + 1) else bone_lt
+            elif y >= 80 or x >= rx - 2:
+                c = bone_sh if (y >= 82 or x >= rx - 1) else bone_dk
+            else:
+                # Subtle organic bone grain & edge weathering
+                grain = ((x * 19 + y * 53) ^ (x * 7)) % 29
+                edge_dist = min(x - lx, rx - x, y - 20, 83 - y)
+                if edge_dist <= 4:
+                    c = bone_md if grain > 6 else bone_dk
+                elif grain < 4:
+                    c = bone_hi
+                elif grain < 16:
+                    c = bone_lt
+                else:
+                    c = bone_md
+            put(x, y, c)
+
+    # Subtle recessed decorative carved border frame on the tablet face
+    d.rectangle([28, 24, 131, 79], outline=rgba("b5a080"), width=1)
+    # 2–3 weathered hairline cracks from the outer edges (kept clear of carvings)
+    for crack in [
+        [(26, 33), (30, 35), (33, 34), (35, 37)],
+        [(134, 65), (129, 64), (126, 67)],
+        [(59, 21), (61, 25), (60, 28)],
+        [(102, 82), (100, 78), (102, 75)],
+    ]:
+        for i in range(len(crack) - 1):
+            d.line([crack[i], crack[i + 1]], fill=bone_sh, width=1)
+            # tiny bone highlight beside crack
+            p0, p1 = crack[i], crack[i + 1]
+            put(p0[0] + 1, p0[1], bone_hi)
+
+    # Etching colors: deep obsidian-sepia groove + ghostly gold dust highlight!
+    etch_dk = rgba("261914")
+    etch_md = rgba("543d30")
+    gold_dust = rgba("e8c460")
+    gold_hi = rgba("fff2b0")
+
+    def carve_px(x: int, y: int, gold_edge: bool = True):
+        put(x, y, etch_dk)
+        if gold_edge and 25 <= x + 1 <= 132 and 22 <= y + 1 <= 80:
+            # Ghostly gold dust glint tucked on lower-right bevel of groove
+            cur = px[x + 1, y + 1]
+            if cur != etch_dk:
+                px[x + 1, y + 1] = gold_dust if ((x + y) % 3 != 0) else gold_hi
+
+    def carve_line(x0: float, y0: float, x1: float, y1: float, thickness: int = 1, gold: bool = True):
+        steps = max(1, int(math.hypot(x1 - x0, y1 - y0) * 2))
+        for i in range(steps + 1):
+            t = i / steps
+            x = int(round(x0 + (x1 - x0) * t))
+            y = int(round(y0 + (y1 - y0) * t))
+            carve_px(x, y, gold_edge=gold)
+            if thickness >= 2:
+                put(x + 1, y, etch_dk)
+                if gold and px[x + 2, y + 1] != etch_dk:
+                    put(x + 2, y + 1, gold_dust)
+
+    def draw_etched_sword(hx: float, hy: float, tx: float, ty: float, blade_w: int = 2, guard_half: float = 4.5):
+        """Draw a razor-crisp carved medieval sword from pommel (hx,hy) to tip (tx,ty)."""
+        dx = tx - hx
+        dy = ty - hy
+        L = math.hypot(dx, dy)
+        ux, uy = dx / L, dy / L
+        # Perpendicular unit vector
+        nx, ny = -uy, ux
+
+        # Key stations along sword axis
+        grip_end = 0.20 * L
+        blade_start = 0.23 * L
+        taper_start = 0.80 * L
+
+        # 1. Pommel (crisp small diamond/ball at hilt end)
+        px0, py0 = int(round(hx)), int(round(hy))
+        for oy in (-1, 0, 1):
+            for ox in (-1, 0, 1):
+                if abs(ox) + abs(oy) <= 1:
+                    carve_px(px0 + ox, py0 + oy, gold_edge=True)
+
+        # 2. Grip (narrow handle from pommel to crossguard)
+        gx1, gy1 = hx + ux * grip_end, hy + uy * grip_end
+        carve_line(hx, hy, gx1, gy1, thickness=1, gold=False)
+
+        # 3. Bold medieval Crossguard perpendicular to blade!
+        cx, cy = hx + ux * blade_start, hy + uy * blade_start
+        carve_line(cx - nx * guard_half, cy - ny * guard_half,
+                   cx + nx * guard_half, cy + ny * guard_half, thickness=1, gold=True)
+        # Slightly thicker guard center + flared tips
+        put(int(round(cx - nx * guard_half)), int(round(cy - ny * guard_half)) - 1, etch_md)
+        put(int(round(cx + nx * guard_half)), int(round(cy + ny * guard_half)) - 1, etch_md)
+
+        # 4. Tapered pointed medieval blade from crossguard to tip!
+        steps = max(1, int(L * 2.2))
+        for i in range(int(steps * 0.23), steps + 1):
+            dist = (i / steps) * L
+            bx = hx + ux * dist
+            by = hy + uy * dist
+            # Taper width near tip
+            if dist < taper_start:
+                half_w = 0.9 if blade_w >= 2 else 0.5
+            else:
+                half_w = max(0.0, 0.9 * (1.0 - (dist - taper_start) / (L - taper_start)))
+            ix, iy = int(round(bx)), int(round(by))
+            put(ix, iy, etch_dk)
+            if half_w >= 0.45:
+                put(int(round(bx - nx * half_w)), int(round(by - ny * half_w)), etch_dk)
+                put(int(round(bx + nx * half_w)), int(round(by + ny * half_w)), etch_dk)
+                # Ghostly gold edge along one side of carved blade fuller!
+                gx = int(round(bx + nx * (half_w + 1.0)))
+                gy = int(round(by + ny * (half_w + 1.0)))
+                if px[gx, gy] != etch_dk:
+                    put(gx, gy, gold_dust if (i % 4 != 0) else gold_hi)
+            # Subtle inner gold fuller highlight line down blade center
+            if blade_start + 3 < dist < taper_start - 2 and i % 3 == 0:
+                put(ix, iy, etch_md)
+
+    # 3. Draw the 7th Sovereign Sword vertically through the dead center (behind the spiral lock!)
+    # Pommel at top (80, 25), crossguard at y=31, sharp tip emerging below lock at (80, 79)!
+    draw_etched_sword(80, 25, 80, 79, blade_w=2, guard_half=6.0)
+
+    # 4. Left Cluster: THREE unmistakable crossed medieval swords centered at (44, 52)!
+    # Hilts cleanly fanned at bottom, blades crossing at center, 3 crisp tips fanned at top!
+    draw_etched_sword(34, 71, 55, 34, blade_w=2, guard_half=4.2)  # Sword 1: /
+    draw_etched_sword(54, 71, 33, 34, blade_w=2, guard_half=4.2)  # Sword 2: \
+    draw_etched_sword(44, 74, 44, 29, blade_w=2, guard_half=4.8)  # Sword 3: |
+
+    # 5. Right Cluster: THREE unmistakable crossed medieval swords centered at (116, 52)! (mirror)
+    draw_etched_sword(106, 71, 127, 34, blade_w=2, guard_half=4.2)  # Sword 4: /
+    draw_etched_sword(126, 71, 105, 34, blade_w=2, guard_half=4.2)  # Sword 5: \
+    draw_etched_sword(116, 74, 116, 29, blade_w=2, guard_half=4.8)  # Sword 6: |
+
+    # 6. Central Medallion Clearing & Geometric Concentric Spiral-Lock Sigil at (80, 52)!
+    cx, cy = 80, 52
+    lock_r = 16
+    # Clear the bone face cleanly inside the spiral medallion so the lock sits OVER sword #7
+    for y in range(cy - lock_r, cy + lock_r + 1):
+        for x in range(cx - lock_r, cx + lock_r + 1):
+            dist = math.hypot(x - cx, y - cy)
+            if dist <= lock_r - 0.5:
+                put(x, y, bone_lt if (x + y < cx + cy) else bone_md)
+
+    # Outer carved circular lock bezel with 4 cardinal warden lock-notches
+    for deg in range(0, 360, 2):
+        r = math.radians(deg)
+        rx = int(round(cx + math.cos(r) * (lock_r - 1.0)))
+        ry = int(round(cy + math.sin(r) * (lock_r - 1.0)))
+        carve_px(rx, ry, gold_edge=True)
+        rx2 = int(round(cx + math.cos(r) * (lock_r - 2.0)))
+        ry2 = int(round(cy + math.sin(r) * (lock_r - 2.0)))
+        put(rx2, ry2, etch_md)
+
+    # Four cardinal lock-key teeth pointing slightly inward at N, S, E, W
+    for nx, ny in [(cx, cy - lock_r + 1), (cx, cy + lock_r - 1), (cx - lock_r + 1, cy), (cx + lock_r - 1, cy)]:
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                if abs(dx) + abs(dy) <= 1:
+                    put(nx + dx, ny + dy, etch_dk)
+        put(nx, ny, gold_hi)
+
+    # Crisp geometric 2.75-turn Archimedean Spiral Lock winding tightly into central keyhole!
+    turns = 2.65
+    steps = 260
+    for i in range(steps + 1):
+        t = i / steps
+        theta = t * turns * 2.0 * math.pi - math.pi * 0.5
+        rad = 1.6 + t * (lock_r - 4.2)
+        sx = int(round(cx + math.cos(theta) * rad))
+        sy = int(round(cy + math.sin(theta) * rad))
+        put(sx, sy, etch_dk)
+        # Ghostly gold dust highlight hugging inner edge of spiral groove!
+        gx = int(round(cx + math.cos(theta) * max(0.0, rad - 1.1)))
+        gy = int(round(cy + math.sin(theta) * max(0.0, rad - 1.1)))
+        if px[gx, gy] != etch_dk:
+            put(gx, gy, gold_hi if (i % 7 < 2) else gold_dust)
+
+    # Deep central keyhole / lock-core pin dead center
+    for dy in (-2, -1, 0, 1, 2):
+        for dx in (-2, -1, 0, 1, 2):
+            if dx * dx + dy * dy <= 3:
+                put(cx + dx, cy + dy, etch_dk)
+    put(cx, cy, gold_hi)
+    put(cx - 1, cy - 1, gold_dust)
+
+    # Tiny scattered ghostly gold dust motes in the carvings
+    for gx, gy in [(44, 52), (116, 52), (80, 31), (80, 74), (44, 34), (116, 34)]:
+        put(gx, gy, gold_hi)
+
+    return img
+
+
+def make_journal_sword_broken() -> Image.Image:
+    """Aldric's Missing Left Gauntlet (160x104): battered, articulated silver-steel
+    medieval knight's left gauntlet lying on dark cracked crypt flagstone, with
+    5 segmented metal finger plates, brass knuckle studs, flared vambrace cuff,
+    torn blue-and-gold Ironclad Vanguard cloth sleeve, faint violet scorch marks,
+    and warm golden rim highlight!"""
+    img, d = parchment_canvas("7a859e")
+    px = img.load()
+
+    def put(x: int, y: int, c: tuple) -> None:
+        if 18 <= x <= 141 and 18 <= y <= 85:
+            px[x, y] = c
+
+    # 1. Moody dark cracked crypt flagstone vignette (x=17..142, y=17..86)
+    d.rectangle([17, 17, 142, 86], fill=rgba("1b1826"), outline=rgba("3b2c22"), width=1)
+
+    stone_dk = rgba("1b1826")
+    stone_md = rgba("272436")
+    stone_lt = rgba("343047")
+    stone_hi = rgba("45405c")
+    mortar = rgba("110e1a")
+
+    # Fill flagstone floor with subtle masonry blocks & textured stone grain
+    for y in range(18, 86):
+        for x in range(18, 142):
+            row = (y - 18) // 17
+            col_off = 22 if (row % 2 == 1) else 0
+            in_mortar = ((y - 18) % 17 == 0) or ((x - 18 + col_off) % 38 == 0)
+            if in_mortar:
+                c = mortar
+            else:
+                # Subtle stone block tone variation + pixel texture
+                block_id = row * 7 + ((x - 18 + col_off) // 38)
+                base = stone_lt if (block_id % 3 == 0) else stone_md
+                n = (x * 41 + y * 73 + block_id * 17) % 19
+                if (y - 18) % 17 == 1 and n > 5:
+                    c = stone_hi  # top bevel catch on flagstone block
+                elif n == 0:
+                    c = stone_hi
+                elif n <= 3:
+                    c = stone_dk
+                else:
+                    c = base
+            px[x, y] = c
+
+    # Jagged impact cracks in the flagstones around where the gauntlet fell
+    for crack in [
+        [(62, 68), (54, 77), (46, 83)],
+        [(92, 64), (104, 74), (118, 79), (128, 84)],
+        [(108, 34), (120, 27), (132, 22)],
+        [(48, 36), (36, 28), (24, 24)],
+    ]:
+        for i in range(len(crack) - 1):
+            d.line([crack[i], crack[i + 1]], fill=mortar, width=1)
+
+    # Subtle eerie violet arcane scorch glow pooling around the stone cracks near knuckles
+    scorch_cx, scorch_cy = 90, 42
+    for y in range(22, 68):
+        for x in range(66, 120):
+            dist = math.hypot((x - scorch_cx) / 24.0, (y - scorch_cy) / 18.0)
+            if dist < 1.0 and ((x + y) % 2 == 0 or dist < 0.55):
+                r0, g0, b0, _ = px[x, y]
+                mix = (1.0 - dist) * 0.42
+                px[x, y] = (
+                    min(255, int(r0 + (140 - r0) * mix)),
+                    min(255, int(g0 + (58 - g0) * mix)),
+                    min(255, int(b0 + (210 - b0) * mix)),
+                    255,
+                )
+
+    # Tiny emerald dungeon moss tufts peeking from flagstone mortar cracks
+    for mx, my in [(29, 35), (31, 35), (30, 34), (58, 69), (59, 70), (118, 69), (119, 68), (120, 69)]:
+        put(mx, my, rgba("488f59") if (mx + my) % 2 == 0 else rgba("2c633b"))
+
+    # Deep ground shadow under the gauntlet so it sits heavily on the flagstones
+    d.polygon([
+        (24, 67), (46, 76), (86, 72), (116, 76), (132, 54), (128, 38), (94, 40), (42, 49)
+    ], fill=rgba("100d18"))
+
+    # --- Build the Gauntlet on a clean transparent layer so we get a crisp dark ink outline! ---
+    g_img = Image.new("RGBA", (160, 104), (0, 0, 0, 0))
+    gpx = g_img.load()
+    gd = ImageDraw.Draw(g_img)
+
+    def gput(x: int, y: int, c: tuple) -> None:
+        if 18 <= x <= 141 and 18 <= y <= 85:
+            gpx[x, y] = c
+
+    # Metallic & cloth palettes
+    st_wh = rgba("f5f8ff")
+    st_hi = rgba("c7d4ed")
+    st_lt = rgba("92a1bf")
+    st_md = rgba("626f8c")
+    st_dk = rgba("3e475e")
+    st_sh = rgba("252b3b")
+    ink_dk = rgba("14101c")
+
+    rim_gold = rgba("ffe078")
+    rim_warm = rgba("e8b238")
+    brass_hi = rgba("fff2a6")
+    brass_md = rgba("d99b26")
+    brass_dk = rgba("8a5512")
+
+    blu_hi = rgba("5c9cf0")
+    blu_lt = rgba("346dc7")
+    blu_md = rgba("1f498f")
+    blu_dk = rgba("142c5c")
+    cloth_gold = rgba("f5c542")
+    cloth_gold_dk = rgba("b57c18")
+
+    vio_dk = rgba("4b2078")
+    vio_md = rgba("8b42d6")
+    vio_hi = rgba("d49eff")
+
+    # 2. Torn Blue-and-Gold Ironclad Vanguard Cloth Sleeve emerging from wrist cuff (left: x=21..48, y=49..73)
+    sleeve_poly = [
+        (46, 48), (33, 51), (24, 54), (28, 57), (21, 61),
+        (29, 64), (23, 69), (32, 70), (36, 74), (49, 71),
+    ]
+    gd.polygon(sleeve_poly, fill=blu_md)
+    # Cloth folds & shading inside sleeve
+    for y in range(48, 75):
+        for x in range(21, 50):
+            if gpx[x, y][3] > 0:
+                fold = math.sin((y - 48) * 0.48 + (x - 21) * 0.12)
+                if y <= 53:
+                    gput(x, y, blu_hi if fold > -0.2 else blu_lt)
+                elif y >= 68:
+                    gput(x, y, blu_dk)
+                elif fold > 0.35:
+                    gput(x, y, blu_lt)
+                elif fold < -0.45:
+                    gput(x, y, blu_dk)
+    # Frayed golden Vanguard stripe & trim embroidered on sleeve!
+    gd.line([(30, 53), (44, 51)], fill=cloth_gold, width=2)
+    gd.line([(28, 66), (45, 65)], fill=cloth_gold_dk, width=2)
+    gd.line([(29, 65), (44, 64)], fill=cloth_gold, width=1)
+    # Dark hollow interior inside the flared steel wrist cuff
+    gd.ellipse([38, 46, 51, 72], fill=rgba("161221"))
+    # Four tiny dagger-scratched tally marks inside the inner cuff lip (lore detail!)
+    for tx in (41, 43, 45, 47):
+        gput(tx, 57, rgba("9ca8c4"))
+        gput(tx, 58, rgba("c4d0e8"))
+        gput(tx, 59, rgba("6e7a96"))
+
+    # 3. Flared Silver-Steel Vambrace Cuff (x=42..72, y=42..72)
+    # Sweeps from wide flared mouth at left (x=44) narrowing slightly toward wrist (x=71)
+    for x in range(43, 73):
+        t = (x - 43) / 29.0  # 0 at cuff rim -> 1 at wrist joint
+        y_top = int(round(44 - 2.0 * (1.0 - t) + 1.5 * t))
+        y_bot = int(round(72 - 5.0 * t))
+        span = max(1, y_bot - y_top)
+        for y in range(y_top, y_bot + 1):
+            # Keep cuff opening arch on far left (x=43..48) showing hollow interior in middle
+            if x <= 47 and y_top + 3 < y < y_bot - 3:
+                continue
+            v = (y - y_top) / span  # 0 top -> 1 bottom (cylindrical metallic reflection!)
+            if v < 0.08:
+                c = rim_gold if x % 3 != 0 else st_wh  # warm golden rim highlight on upper silhouette!
+            elif v < 0.22:
+                c = st_wh if t < 0.7 else st_hi
+            elif v < 0.38:
+                c = st_hi
+            elif v < 0.56:
+                c = st_lt
+            elif v < 0.74:
+                c = st_md
+            elif v < 0.88:
+                c = st_dk
+            else:
+                c = st_sh
+            # Raised rolled lip along far left edge of vambrace
+            if x in (43, 44, 45) and (y <= y_top + 4 or y >= y_bot - 4):
+                c = st_wh if y < 56 else st_lt
+            if x == 46:
+                c = st_sh
+            gput(x, y, c)
+
+    # Rivets along the flared cuff rim
+    for rx, ry in [(48, 45), (48, 52), (48, 60), (48, 67)]:
+        gput(rx, ry, brass_hi)
+        gput(rx + 1, ry + 1, brass_dk)
+
+    # Dry-rotted leather wrist strap & tarnished brass buckle (x=63..68)
+    for y in range(44, 68):
+        for x in range(63, 68):
+            if gpx[x, y][3] > 0:
+                if x == 63 or x == 67:
+                    gput(x, y, rgba("2b190f"))
+                else:
+                    gput(x, y, rgba("784a2a") if y < 54 else rgba("4f2f1a"))
+    # Brass wrist buckle at center of strap
+    gd.rectangle([62, 52, 68, 59], fill=brass_md, outline=ink_dk)
+    gd.rectangle([64, 54, 66, 57], fill=rgba("3b2214"))
+    gput(63, 53, brass_hi); gput(64, 53, brass_hi)
+
+    # 4. Articulated Steel Metacarpal Hand Plate (x=70..98, y=38..66)
+    # 3 overlapping articulated steel lames stepping smoothly from wrist to knuckles!
+    lames = [
+        (69, 77, 42, 66),
+        (76, 86, 40, 65),
+        (85, 97, 38, 63),
+    ]
+    for idx, (lx0, lx1, yt0, yb0) in enumerate(lames):
+        for x in range(lx0, lx1 + 1):
+            lt = (x - lx0) / max(1, lx1 - lx0)
+            yt = int(round(yt0 - lt * 1.5))
+            yb = int(round(yb0 - lt * 1.0))
+            span = max(1, yb - yt)
+            for y in range(yt, yb + 1):
+                v = (y - yt) / span
+                if x == lx0 and idx > 0:
+                    c = ink_dk  # crisp articulated plate overlap seam!
+                elif x == lx0 + 1 and idx > 0:
+                    c = st_wh if v < 0.45 else st_lt
+                elif v < 0.09:
+                    c = rim_gold if (x % 2 == 0) else st_wh
+                elif v < 0.28:
+                    c = st_hi
+                elif v < 0.52:
+                    c = st_lt
+                elif v < 0.74:
+                    c = st_md
+                elif v < 0.90:
+                    c = st_dk
+                else:
+                    c = st_sh
+                gput(x, y, c)
+
+    # Diagonal battle dent & sword gouge across metacarpal plate
+    gd.line([(76, 50), (88, 44)], fill=ink_dk, width=1)
+    gd.line([(76, 51), (88, 45)], fill=st_wh, width=1)
+    gd.line([(80, 56), (91, 52)], fill=st_sh, width=1)
+    gd.line([(80, 57), (91, 53)], fill=st_hi, width=1)
+
+    # Faint eerie violet scorch marks & pitting on upper knuckle plate!
+    scorch_pts = [
+        (82, 41, vio_dk), (83, 41, vio_md), (84, 42, vio_dk), (85, 42, vio_md),
+        (86, 40, vio_md), (87, 41, vio_hi), (88, 42, vio_md), (89, 43, vio_dk),
+        (87, 43, vio_dk), (90, 41, vio_md), (91, 40, vio_hi), (92, 42, vio_dk),
+        (85, 44, vio_dk), (88, 45, vio_dk),
+    ]
+    for sx, sy, sc in scorch_pts:
+        gput(sx, sy, sc)
+
+    # Raised steel knuckle ridge & FOUR gleaming brass knuckle studs! (x=94..97)
+    for y in range(37, 63):
+        gput(94, y, st_dk)
+        gput(95, y, st_hi if y < 50 else st_lt)
+        gput(96, y, st_wh if y < 48 else st_md)
+        gput(97, y, st_dk)
+    for ky in (40, 46, 53, 59):
+        gput(95, ky, brass_hi)
+        gput(96, ky, brass_md)
+        gput(95, ky + 1, brass_md)
+        gput(96, ky + 1, brass_dk)
+        gput(94, ky, ink_dk)
+
+    # 5. FIVE Articulated Segmented Metal Fingers (anatomical LEFT hand resting palm-down!)
+    # Helper to draw a crisp 3-segment articulated armored finger from (x0,y0) through 3 joints
+    def draw_articulated_finger(joints, half_w=2.4, gold_top=True):
+        """joints: list of 4 (x,y) points defining 3 articulated steel finger plates."""
+        for seg in range(3):
+            p0 = joints[seg]
+            p1 = joints[seg + 1]
+            dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+            L = max(1.0, math.hypot(dx, dy))
+            ux, uy = dx / L, dy / L
+            nx, ny = -uy, ux  # points "upward" when finger points right
+            if ny > 0:
+                nx, ny = -nx, -ny
+            w_seg = half_w * (1.0 - seg * 0.16)
+            steps = int(L * 2.5)
+            for i in range(steps + 1):
+                t = i / max(1, steps)
+                # Taper fingertip cleanly on distal segment
+                w_cur = w_seg * (1.0 - 0.55 * t) if seg == 2 else w_seg
+                cx = p0[0] + dx * t
+                cy = p0[1] + dy * t
+                for s in range(-int(math.ceil(w_cur)) - 1, int(math.ceil(w_cur)) + 2):
+                    if abs(s) > w_cur + 0.35:
+                        continue
+                    px_i = int(round(cx + nx * s))
+                    py_i = int(round(cy + ny * s))
+                    if i <= 1 and seg > 0:
+                        c = ink_dk  # dark plate joint articulation crease!
+                    elif s >= w_cur - 0.65:
+                        c = rim_gold if (gold_top and seg < 2 and i % 2 == 0) else st_wh
+                    elif s >= 0.2:
+                        c = st_hi
+                    elif s >= -0.6:
+                        c = st_lt
+                    elif s >= -w_cur + 0.6:
+                        c = st_md
+                    else:
+                        c = st_sh
+                    gput(px_i, py_i, c)
+            # Tiny brass knuckle rivet at joint
+            jx, jy = int(round(p0[0])), int(round(p0[1]))
+            gput(jx, jy, brass_hi if seg == 1 else st_hi)
+
+    # Four main fingers fanning naturally upper-right (Pinky top -> Ring -> Middle longest -> Index)
+    # 1. Pinky finger (top, shorter, slightly curled up-right)
+    draw_articulated_finger([(96, 39), (105, 34), (112, 32), (118, 33)], half_w=2.0, gold_top=True)
+    # 2. Ring finger
+    draw_articulated_finger([(97, 45), (108, 41), (118, 39), (126, 41)], half_w=2.2, gold_top=True)
+    # 3. Middle finger (longest, commanding silhouette!)
+    draw_articulated_finger([(97, 52), (110, 49), (122, 48), (132, 51)], half_w=2.4, gold_top=True)
+    # 4. Index finger (slightly curved down-right)
+    draw_articulated_finger([(96, 59), (108, 57), (119, 58), (128, 62)], half_w=2.3, gold_top=False)
+    # 5. Articulated Armored THUMB (splaying downward-right from lower left palm — unmistakable LEFT gauntlet!)
+    draw_articulated_finger([(83, 63), (92, 69), (102, 73), (112, 74)], half_w=2.6, gold_top=False)
+    # Thumb base hinged plate & brass rivet
+    gd.ellipse([78, 59, 88, 67], fill=st_md, outline=ink_dk)
+    gput(82, 61, st_hi); gput(83, 62, brass_hi); gput(84, 63, brass_dk)
+
+    # 6. Add crisp 1px dark iron-ink outline around the entire gauntlet & sleeve, then composite onto flagstones!
+    g_out = add_outline(g_img)
+    img.alpha_composite(g_out)
+
+    return img
+
+
 if __name__ == "__main__":
     make_new_relics()
     make_journal_art()
     print("Generated 6 new relic icons + 16 illustrated journal sketches!")
+

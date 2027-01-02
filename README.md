@@ -8,9 +8,9 @@ A medieval dungeon roguelike take on Minesweeper, built with **Godot 4.8** (GDSc
 
 - **Play in Browser (GitHub Pages):** https://capncatfish16-web.github.io/roguelike-minesweeper/
 - **Studio Boards (Live Online & Local in `docs/`):**
-  - **Design & Proposal Board:** [`docs/design_board.html`](docs/design_board.html) (or `https://capncatfish16-web.github.io/roguelike-minesweeper/boards/design_board.html` online) — Storyboard, Mechanics Lab, Boss Fight (`N1`) & UI Readability Proposals
-  - **Art Direction Board:** [`docs/art_board.html`](docs/art_board.html) (or `https://capncatfish16-web.github.io/roguelike-minesweeper/boards/art_board.html` online) — 100 assets: Anime Keyframes, Concept Art, Enemy/Relic Spritesheets, 16 Journal Arts & 8 Biome Palettes
-  - **Sound Design Board:** [`docs/sound_board.html`](docs/sound_board.html) (or `https://capncatfish16-web.github.io/roguelike-minesweeper/boards/sound_board.html` online) — Web Audio API interactive studio for all **11 BGM loops + 44 SFX** with live mix testing, ratings & comments
+  - **Design & Proposal Board:** [`docs/design_board.html`](docs/design_board.html) (or `https://capncatfish16-web.github.io/roguelike-minesweeper/boards/design_board.html` online) — Storyboard, Mechanics Lab, **Visual Boss Fight Proposals (`V1/V2`, `S1/S2/S3`) with click-to-zoom mockups + playable 4-step Minesweeper turn simulators**, and **individual Before-vs-After UI Readability (`UI-1/2/3`) comparisons**
+  - **Art Direction Board:** [`docs/art_board.html`](docs/art_board.html) (or `https://capncatfish16-web.github.io/roguelike-minesweeper/boards/art_board.html` online) — **105 assets**: 6 2D Cel-Shaded Anime Intro Keyframes, 12 Concept Art & Boss Mockups, Redone Relics & Journal Art, Enemy/Tile Spritesheets, and 8 Biome Palettes
+  - **Sound Design Board:** [`docs/sound_board.html`](docs/sound_board.html) (or `https://capncatfish16-web.github.io/roguelike-minesweeper/boards/sound_board.html` online) — Web Audio API interactive studio for all **11 BGM loops + 44 SFX** (with recomposed Floor 1 D-Dorian OST, Floor 3 cavern water droplets, 3-strike Anvil Forge, Sukuna-tier Ambush & classic funny mine boom preserved in `assets/audio/archive/`)
 - **Desktop Builds (Windows `.exe` & Linux):** Automatically built via GitHub Actions (`.github/workflows/deploy-web-and-releases.yml`) on every push to `main` (downloadable from the **Actions** tab or **Releases** on `v*` tags).
 
 ## How to Play (Desktop & Mobile Browser)

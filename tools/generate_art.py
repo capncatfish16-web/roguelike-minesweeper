@@ -341,12 +341,170 @@ def make_relic_icon(id_name: str) -> Image.Image:
         d.rectangle([11, 12, 13, 14], fill=rgba("ffb3b8"))
 
     elif id_name == "bomb_suit":
-        # Medieval iron knight helmet
-        d.rounded_rectangle([7, 6, 25, 25], radius=6, fill=rgba("7c859e"))
-        d.rounded_rectangle([9, 8, 23, 16], radius=4, fill=rgba("b0b9d1"))
-        d.rectangle([9, 16, 23, 19], fill=rgba("1c1826"))
-        d.line([15, 7, 17, 25], fill=rgba("e69f45"), width=2)
-        d.rectangle([12, 3, 20, 7], fill=rgba("e68a3e"))
+        # Heavy armored sapper juggernaut suit: visored helmet + blast collar + bulky pauldrons + breastplate + hazard sash!
+        px = img.load()
+        def put(x, y, c):
+            if 0 <= x < 32 and 0 <= y < 32:
+                px[x, y] = c
+
+        st_hi = rgba("d4def2")
+        st_lt = rgba("98a6c4")
+        st_md = rgba("68748f")
+        st_dk = rgba("454e66")
+        st_sh = rgba("2d3345")
+        visor_bg = rgba("161221")
+        amber_hi = rgba("fff08a")
+        amber_md = rgba("ff9e1b")
+        haz_y = rgba("f5c542")
+        haz_hi = rgba("fff299")
+        haz_k = rgba("1e1a29")
+        brass_hi = rgba("ffe380")
+        brass_md = rgba("c98d28")
+
+        # 1. Domed knight-sapper helmet (x=11..20, y=3..11)
+        helm_rows = [
+            (3, 13, 18), (4, 12, 19), (5, 11, 20), (6, 11, 20),
+            (7, 11, 20), (8, 11, 20), (9, 11, 20), (10, 12, 19),
+        ]
+        for y, x0, x1 in helm_rows:
+            for x in range(x0, x1 + 1):
+                if y <= 4 or (x <= 13 and y <= 6):
+                    put(x, y, st_hi if x <= 15 else st_lt)
+                elif x <= 16:
+                    put(x, y, st_lt if y < 9 else st_md)
+                elif x <= 18:
+                    put(x, y, st_md)
+                else:
+                    put(x, y, st_dk)
+        # Reinforced brow crest & top vent ridge
+        put(15, 2, st_lt)
+        put(16, 2, st_md)
+        for x in range(11, 21):
+            put(x, 6, st_hi if x < 16 else st_md)
+        # Narrow amber-glowing slit visor (y=7..8)
+        for x in range(12, 20):
+            put(x, 7, visor_bg)
+            put(x, 8, visor_bg)
+        for x in range(13, 19):
+            put(x, 7, amber_hi if x in (14, 15, 16) else amber_md)
+        put(15, 8, amber_md)
+        put(16, 8, amber_md)
+        # Chin breather grill
+        put(14, 10, st_sh)
+        put(16, 10, st_sh)
+        put(17, 10, st_sh)
+
+        # 2. Heavy blast collar / gorget (x=9..22, y=11..13)
+        for y in range(11, 14):
+            for x in range(9, 23):
+                if y == 11:
+                    put(x, y, st_hi if x < 16 else st_lt)
+                elif y == 12:
+                    put(x, y, st_md if x < 18 else st_dk)
+                else:
+                    put(x, y, st_sh)
+        for bx in (11, 15, 16, 20):
+            put(bx, 12, brass_hi if bx < 16 else brass_md)
+
+        # 3. Bulky layered bolted shoulder pauldrons (left x=3..9, right x=22..28, y=12..20)
+        for y in range(12, 21):
+            # Left pauldron
+            lx0 = 5 if y == 12 else (4 if y in (13, 19, 20) else 3)
+            lx1 = 9 if y < 19 else 8
+            for x in range(lx0, lx1 + 1):
+                if y in (12, 13):
+                    put(x, y, st_hi if x <= 6 else st_lt)
+                elif y == 16:
+                    put(x, y, st_sh)  # layered plate seam
+                elif y == 17:
+                    put(x, y, st_lt if x <= 6 else st_md)
+                elif y >= 19:
+                    put(x, y, st_dk)
+                else:
+                    put(x, y, st_lt if x <= 5 else st_md)
+            # Right pauldron
+            rx0 = 22 if y < 19 else 23
+            rx1 = 26 if y == 12 else (27 if y in (13, 19, 20) else 28)
+            for x in range(rx0, rx1 + 1):
+                if y in (12, 13):
+                    put(x, y, st_lt if x <= 25 else st_md)
+                elif y == 16:
+                    put(x, y, st_sh)  # layered plate seam
+                elif y == 17:
+                    put(x, y, st_md if x <= 25 else st_dk)
+                elif y >= 19:
+                    put(x, y, st_sh)
+                else:
+                    put(x, y, st_md if x <= 25 else st_dk)
+        # Pauldron rivets
+        put(5, 14, brass_hi)
+        put(5, 18, brass_hi)
+        put(26, 14, brass_md)
+        put(26, 18, brass_md)
+
+        # 4. Heavy layered steel breastplate & tasset skirt (x=8..23, y=13..28)
+        for y in range(13, 29):
+            if y <= 21:
+                x0, x1 = 8, 23
+            elif y <= 24:
+                x0, x1 = 9, 22  # armored waist taper
+            else:
+                x0, x1 = 8, 23  # armored hip tassets
+            for x in range(x0, x1 + 1):
+                if y == 28 and x in (15, 16):
+                    continue  # tasset center split
+                if y >= 25 and x in (15, 16):
+                    put(x, y, st_sh)
+                elif x <= 11:
+                    put(x, y, st_lt if y < 22 else st_md)
+                elif x <= 17:
+                    put(x, y, st_md)
+                elif x <= 21:
+                    put(x, y, st_dk)
+                else:
+                    put(x, y, st_sh)
+
+        # Breastplate pectoral highlights & center ridge
+        for x in range(10, 15):
+            put(x, 14, st_hi)
+            put(x, 15, st_lt)
+        for x in range(17, 22):
+            put(x, 14, st_lt)
+        for y in range(14, 22):
+            put(15, y, st_hi if y < 18 else st_lt)
+            put(16, y, st_dk)
+        # Tasset upper trim highlight
+        for x in range(9, 23):
+            if x not in (15, 16):
+                put(x, 25, st_lt if x < 15 else st_md)
+
+        # 5. Diagonal yellow-black hazard sash across chestplate (top-left to bottom-right)
+        for y in range(14, 23):
+            cx = 10 + int((y - 14) * 1.35)
+            for dx in (-1, 0, 1):
+                x = cx + dx
+                if 9 <= x <= 22:
+                    stripe = ((x + y) // 2) % 2 == 0
+                    if stripe:
+                        put(x, y, haz_hi if x < 15 else haz_y)
+                    else:
+                        put(x, y, haz_k)
+
+        # 6. Heavy armored hazard belt & brass buckle (y=22..24)
+        for x in range(9, 23):
+            put(x, 22, haz_k)
+            put(x, 23, haz_y if (x % 3 != 0) else haz_k)
+            put(x, 24, haz_k)
+        # Bold brass buckle dead center (x=13..18, y=21..24)
+        for y in range(21, 25):
+            for x in range(13, 19):
+                if y in (21, 24) or x in (13, 18):
+                    put(x, y, brass_hi if (x <= 15 and y <= 22) else brass_md)
+                else:
+                    put(x, y, st_sh)
+        put(15, 22, amber_hi)
+        put(16, 22, amber_md)
+
 
     elif id_name == "lucky_charm":
         # Four-leaf emerald clover in gold ring
@@ -400,13 +558,127 @@ def make_relic_icon(id_name: str) -> Image.Image:
         d.rectangle([12, 19, 20, 21], fill=rgba("8c580a"))
 
     elif id_name == "healing_herb":
-        # Lush emerald dungeon herb + glowing blossoms
-        d.line([16, 27, 16, 9], fill=rgba("2f8f50"), width=2)
-        for lx, ly in [(10, 19), (22, 19), (9, 13), (23, 13), (16, 8)]:
-            d.ellipse([lx - 4, ly - 3, lx + 4, ly + 3], fill=rgba("4cd97b"))
-            d.point((lx - 1, ly - 1), fill=rgba("b8ffd0"))
-        for bx, by in [(12, 8), (20, 9), (16, 5)]:
-            d.rectangle([bx, by, bx + 2, by + 2], fill=rgba("fff3b0"))
+        # Authentic tied medieval apothecary herb sprig: curving woody stem, twine bow,
+        # asymmetrical feathery sage/rosemary leaf pairs, tiny golden-white blossoms & sparkles!
+        px = img.load()
+        def put(x, y, c):
+            if 0 <= x < 32 and 0 <= y < 32:
+                px[x, y] = c
+
+        stem_dk = rgba("4d3624")
+        stem_md = rgba("6e5230")
+        stem_gn = rgba("357548")
+        leaf_dk = rgba("1e633b")
+        leaf_md = rgba("36a65c")
+        leaf_lt = rgba("6be088")
+        leaf_hi = rgba("c4ffd4")
+        twine_dk = rgba("8f2820")
+        twine_md = rgba("d64937")
+        twine_hi = rgba("ff8c69")
+        blos_w = rgba("fffbe0")
+        blos_y = rgba("ffd95e")
+        blos_c = rgba("ff9e3b")
+
+        def draw_leaf(pts, flip_light=False):
+            # pts: list of (x, y, tone) where tone in ('dk','md','lt','hi')
+            tones = {"dk": leaf_dk, "md": leaf_md, "lt": leaf_lt, "hi": leaf_hi}
+            for x, y, t in pts:
+                put(x, y, tones[t])
+
+        # 1. Curving woody-green main stalk from bottom-left (9,28) to upper-right (22,5)
+        main_stem = [
+            (9, 28, stem_dk), (10, 27, stem_dk), (10, 26, stem_md), (11, 25, stem_md),
+            (11, 24, stem_md), (12, 23, stem_md), (12, 22, stem_md), (13, 21, stem_gn),
+            (13, 20, stem_gn), (14, 19, stem_gn), (14, 18, stem_gn), (15, 17, stem_gn),
+            (15, 16, stem_gn), (16, 15, stem_gn), (17, 14, stem_gn), (17, 13, stem_gn),
+            (18, 12, stem_gn), (19, 11, stem_gn), (19, 10, stem_gn), (20, 9, stem_gn),
+            (20, 8, stem_gn), (21, 7, leaf_dk), (21, 6, leaf_md),
+        ]
+        for x, y, c in main_stem:
+            put(x, y, c)
+
+        # Secondary slender sprig branching left-upward from the tie (12,22) -> (8,10)
+        sub_stem = [
+            (11, 22, stem_dk), (11, 21, stem_md), (10, 20, stem_gn), (10, 19, stem_gn),
+            (9, 18, stem_gn), (9, 17, stem_gn), (8, 16, stem_gn), (8, 15, stem_gn),
+            (8, 14, stem_gn), (8, 13, leaf_dk), (8, 12, leaf_md),
+        ]
+        for x, y, c in sub_stem:
+            put(x, y, c)
+
+        # 2. Asymmetrical feathery sage/rosemary leaf pairs branching along both stalks!
+        # Helper to draw a crisp pointed narrow herbal leaf from (x0,y0) in direction (dx,dy)
+        def sprig_leaf(x0, y0, dx, dy, length=5):
+            for i in range(1, length + 1):
+                lx = int(round(x0 + dx * i))
+                ly = int(round(y0 + dy * i))
+                # Core spine
+                tone = leaf_hi if i == length else (leaf_lt if i >= length - 1 else leaf_md)
+                put(lx, ly, tone)
+                # Width on middle segments
+                if 1 <= i <= length - 1:
+                    # perpendicular offset
+                    px1, py1 = lx, ly - 1
+                    px2, py2 = lx, ly + 1
+                    if abs(dy) > abs(dx):
+                        px1, py1 = lx - 1, ly
+                        px2, py2 = lx + 1, ly
+                    put(px1, py1, leaf_hi if i == length - 1 else leaf_lt)
+                    put(px2, py2, leaf_dk if i <= 2 else leaf_md)
+
+        # Main stalk asymmetrical pairs (feathery rosemary/sage leaves angling upward!)
+        sprig_leaf(13, 20, -1.0, -0.7, 5)   # lower-left frond
+        sprig_leaf(14, 19, 1.0, -0.25, 6)   # lower-right frond
+        sprig_leaf(15, 16, -0.85, -0.95, 6) # mid-left frond
+        sprig_leaf(16, 15, 1.0, -0.45, 6)   # mid-right frond
+        sprig_leaf(18, 12, -0.7, -1.0, 5)   # upper-left frond
+        sprig_leaf(19, 11, 1.0, -0.6, 5)    # upper-right frond
+        sprig_leaf(20, 8, -0.45, -1.0, 4)   # crown-left tip
+        sprig_leaf(21, 7, 0.75, -0.85, 4)   # crown-right tip
+
+        # Secondary left sprig leaves
+        sprig_leaf(9, 18, -1.0, -0.45, 4)
+        sprig_leaf(8, 15, -0.95, -0.75, 4)
+        sprig_leaf(8, 13, 0.4, -1.0, 4)
+        sprig_leaf(8, 12, -0.6, -1.0, 3)
+
+        # 3. Tiny warm terracotta/crimson apothecary twine wrap & bow near base (x=10..15, y=21..25)
+        for bx in (10, 11, 12, 13):
+            put(bx, 22, twine_hi if bx <= 11 else twine_md)
+            put(bx, 23, twine_md if bx <= 11 else twine_dk)
+        # Cute tied bow loop & trailing ribbons on the right
+        put(14, 21, twine_hi)
+        put(15, 22, twine_md)
+        put(14, 22, twine_dk)
+        put(14, 23, twine_md)
+        put(15, 24, twine_md)
+        put(16, 25, twine_dk)
+        put(9, 24, twine_md)
+        put(8, 25, twine_dk)
+
+        # 4. 3 delicate tiny golden-white healing blossoms tucked near the upper tips
+        for bx, by in [(22, 5), (14, 8), (7, 10)]:
+            put(bx, by, blos_c)
+            put(bx - 1, by, blos_w)
+            put(bx + 1, by, blos_y)
+            put(bx, by - 1, blos_w)
+            put(bx, by + 1, blos_y)
+
+        # Outline the botanical sprig cleanly, THEN add warm emerald/gold sparkle motes!
+        out = add_outline(img)
+        opx = out.load()
+        for sx, sy, sc in [
+            (26, 4, rgba("fff6b8")),
+            (27, 9, rgba("80ffaa")),
+            (18, 3, rgba("ffffff")),
+            (18, 2, rgba("80ffaa", 200)),
+            (4, 13, rgba("fff6b8")),
+            (25, 16, rgba("6bf096", 220)),
+        ]:
+            if 0 <= sx < 32 and 0 <= sy < 32 and opx[sx, sy][3] == 0:
+                opx[sx, sy] = sc
+        return out
+
 
     elif id_name == "iron_boots":
         # Pair of steel medieval sabatons
@@ -445,13 +717,137 @@ def make_relic_icon(id_name: str) -> Image.Image:
             d.ellipse([cx - 2, cy - 2, cx + 2, cy + 2], fill=rgba("ffe66d"))
 
     elif id_name == "scanner":
-        # Glowing arcane sapphire orb in brass cradle
-        d.ellipse([7, 5, 25, 23], fill=rgba("1c7ed6"))
-        d.ellipse([9, 7, 23, 21], fill=rgba("38b6ff"))
-        d.ellipse([11, 8, 18, 15], fill=rgba("b8ecff"))
-        d.point((12, 9), fill=rgba("ffffff"))
-        d.rectangle([10, 23, 22, 27], fill=rgba("c98d28"))
-        d.line([11, 23, 21, 23], fill=rgba("ffe07d"))
+        # Iconic glowing cyan crystal orb in ornate brass tripod/ring mount
+        # + crisp concentric emerald-cyan radar/sonar echo arcs, diagonal sweep wedge, & green ping blips!
+        import math
+        px = img.load()
+        def put(x, y, c):
+            if 0 <= x < 32 and 0 <= y < 32:
+                px[x, y] = c
+
+        orb_cx, orb_cy, orb_r = 13.5, 16.5, 7.2
+        glass_dk = rgba("0c3d66")
+        glass_md = rgba("146ea8")
+        glass_lt = rgba("32b8f0")
+        glass_hi = rgba("b5f2ff")
+        sweep_md = rgba("2ce8b5")
+        sweep_hi = rgba("9effe6")
+        grid_c = rgba("1c8ec2")
+        brass_hi = rgba("fff099")
+        brass_lt = rgba("f2bc3d")
+        brass_md = rgba("b87b1a")
+        brass_dk = rgba("78490c")
+
+        # 1. Crystal orb interior with radar reticle & diagonal sweep wedge
+        for y in range(9, 25):
+            for x in range(6, 22):
+                dx = x - orb_cx
+                dy = y - orb_cy
+                dist = math.hypot(dx, dy)
+                if dist <= orb_r:
+                    ang = math.degrees(math.atan2(dy, dx))  # -180..180, upper-right is -75..-15
+                    if dist > orb_r - 1.1:
+                        c = glass_lt if (dx < 0 and dy < 0) else glass_dk
+                    elif -72 <= ang <= -18:
+                        # Bright emerald-cyan radar sweep wedge!
+                        if -34 <= ang <= -18:
+                            c = sweep_hi if dist > 2.2 else rgba("ffffff")
+                        else:
+                            c = sweep_md
+                    elif abs(dist - 4.0) < 0.65 or (abs(dx) < 0.6 and dist < 6.0) or (abs(dy) < 0.6 and dist < 6.0):
+                        c = grid_c
+                    elif dx < -1.0 and dy < -1.0 and dist < 5.2:
+                        c = glass_lt
+                    else:
+                        c = glass_md if (dx + dy) < 2.0 else glass_dk
+                    put(x, y, c)
+
+        # Specular glass crescent on upper-left of orb
+        for sx, sy in [(9, 12), (10, 11), (11, 11), (9, 13)]:
+            put(sx, sy, glass_hi)
+        put(10, 12, rgba("ffffff"))
+
+        # Center emitter node + 2 bright green ping blips inside the orb!
+        put(13, 16, rgba("d6fff5"))
+        put(14, 16, sweep_hi)
+        # Ping blip 1 (upper-right in sweep)
+        put(16, 13, rgba("ffffff"))
+        put(17, 13, rgba("6bff7a"))
+        put(16, 14, rgba("6bff7a"))
+        # Ping blip 2 (lower-left)
+        put(10, 19, rgba("6bff7a"))
+        put(11, 19, rgba("c9ffd0"))
+
+        # 2. Ornate brass ring cradle & tripod mount gripping bottom of orb (y=20..28)
+        # Brass collar ring hugging orb sides
+        for x in range(7, 21):
+            put(x, 22, brass_hi if x < 13 else brass_lt)
+            put(x, 23, brass_md if x < 16 else brass_dk)
+        # Side claw prongs cradling the orb
+        put(6, 20, brass_hi); put(6, 21, brass_lt); put(7, 21, brass_md)
+        put(20, 20, brass_lt); put(21, 20, brass_md); put(20, 21, brass_dk)
+        # Central stem & tripod feet
+        for y in range(24, 27):
+            put(13, y, brass_lt)
+            put(14, y, brass_md)
+        # Left foot, center foot, right foot
+        for fx, fy, fc in [
+            (9, 25, brass_lt), (8, 26, brass_hi), (7, 27, brass_lt), (8, 27, brass_md), (9, 27, brass_dk),
+            (12, 26, brass_hi), (13, 27, brass_lt), (14, 27, brass_md), (15, 26, brass_dk),
+            (18, 25, brass_md), (19, 26, brass_lt), (20, 27, brass_md), (19, 27, brass_dk), (18, 27, brass_dk),
+        ]:
+            put(fx, fy, fc)
+        # Ornate bottom brass base bar
+        for x in range(8, 20):
+            put(x, 27, brass_hi if x < 12 else (brass_lt if x < 16 else brass_md))
+            put(x, 28, brass_md if x < 15 else brass_dk)
+
+        # Outline the orb & brass mount cleanly first
+        out = add_outline(img)
+        opx = out.load()
+        def oput(x, y, c):
+            if 0 <= x < 32 and 0 <= y < 32:
+                opx[x, y] = c
+
+        # 3. AFTER outline: Glowing radar sweep beam & concentric emerald-cyan sonar echo arcs!
+        # Subtle beam ray projecting out upper-right from orb
+        for bx, by, bc in [
+            (19, 10, rgba("a8fff0", 230)), (20, 9, rgba("5ef5d0", 210)),
+            (21, 8, rgba("5ef5d0", 180)), (22, 7, rgba("38e8bd", 145)),
+        ]:
+            if opx[bx, by][3] == 0:
+                oput(bx, by, bc)
+
+        # Concentric radar/sonar echo arcs radiating upper-right & around orb!
+        arc_specs = [
+            (10.5, -88, 6, rgba("48f5c8", 245), rgba("b8fff0", 255)),
+            (13.8, -82, 12, rgba("32e6be", 225), rgba("8cffdf", 245)),
+            (17.0, -72, 4, rgba("28c9b0", 180), rgba("6bffdc", 210)),
+            # Subtle counter-echo wave on upper-left to frame the scan!
+            (10.5, -162, -122, rgba("38d9f0", 190), rgba("a6f2ff", 220)),
+        ]
+        for rad, a0, a1, col_edge, col_mid in arc_specs:
+            amid = (a0 + a1) * 0.5
+            for deg in range(a0, a1 + 1, 2):
+                r = math.radians(deg)
+                ax = int(round(orb_cx + math.cos(r) * rad))
+                ay = int(round(orb_cy + math.sin(r) * rad))
+                if 0 <= ax < 32 and 0 <= ay < 32 and opx[ax, ay][3] == 0:
+                    c = col_mid if abs(deg - amid) < 18 else col_edge
+                    oput(ax, ay, c)
+
+        # Glowing green ping blip caught on the outer sonar arc!
+        oput(26, 10, rgba("ffffff"))
+        oput(25, 10, rgba("6bff7a"))
+        oput(27, 10, rgba("6bff7a"))
+        oput(26, 9, rgba("6bff7a"))
+        oput(26, 11, rgba("42d964"))
+        # Second smaller ping blip near top wave
+        oput(18, 4, rgba("d9ffe0"))
+        oput(19, 4, rgba("6bff7a"))
+
+        return out
+
 
     elif id_name == "defuser":
         # Tinker's iron calipers / rune pliers
@@ -462,10 +858,110 @@ def make_relic_icon(id_name: str) -> Image.Image:
         d.point((16, 5), fill=rgba("ffffff"))
 
     elif id_name == "bandage":
-        d.rounded_rectangle([6, 9, 26, 23], radius=4, fill=rgba("ede4d3"))
-        d.rectangle([8, 10, 24, 14], fill=rgba("ffffff"))
-        d.rectangle([14, 11, 18, 21], fill=rgba("fe4a49"))
-        d.rectangle([11, 14, 21, 18], fill=rgba("fe4a49"))
+        # Classic unrolling spiral spool of cream-white linen gauze bandage
+        # with spiral top rings, folded cylinder shading, wavy trailing strip, & subtle crimson end-stitch!
+        import math
+        px = img.load()
+        def put(x, y, c):
+            if 0 <= x < 32 and 0 <= y < 32:
+                px[x, y] = c
+
+        lin_hi = rgba("fffdf7")
+        lin_lt = rgba("f5ecda")
+        lin_md = rgba("dfd0b6")
+        lin_dk = rgba("bda98a")
+        lin_sh = rgba("8f7a5e")
+        stitch = rgba("d9454e")
+        stitch_dk = rgba("9e2832")
+
+        # 1. Cylindrical vertical spool body on the left (x=5..17, y=13..24)
+        for y in range(13, 25):
+            for x in range(5, 18):
+                # Gently rounded bottom rim of cylinder
+                if y == 24 and (x <= 6 or x >= 16):
+                    continue
+                if y == 23 and (x == 5 or x == 17):
+                    continue
+                # Smooth cylindrical shading left-lit -> right-shadowed
+                if x <= 7:
+                    c = lin_hi if y < 22 else lin_lt
+                elif x <= 10:
+                    c = lin_lt if y < 22 else lin_md
+                elif x <= 13:
+                    c = lin_md
+                elif x <= 15:
+                    c = lin_dk
+                else:
+                    c = lin_sh
+                # Subtle woven linen horizontal gauze texture & fold line
+                if y in (17, 20) and 6 <= x <= 15 and x % 2 == 0:
+                    c = lin_md if x < 11 else lin_dk
+                if y == 23 and 7 <= x <= 15:
+                    c = lin_dk if x < 13 else lin_sh
+                put(x, y, c)
+
+        # 2. Elliptical top face of the linen roll (cx=11, cy=12, rx=6, ry=3.5) with unmistakable SPIRAL rings!
+        for y in range(8, 17):
+            for x in range(5, 18):
+                nx = (x - 11.0) / 6.2
+                ny = (y - 12.2) / 3.6
+                r2 = nx * nx + ny * ny
+                if r2 <= 1.0:
+                    put(x, y, lin_hi if y < 12 else lin_lt)
+        # Draw crisp concentric spiral crease on the top face!
+        spiral_crease = [
+            # Outer spiral ring
+            (7, 11), (8, 10), (9, 10), (10, 10), (11, 10), (12, 10), (13, 10), (14, 11),
+            (15, 12), (14, 13), (13, 14), (12, 14), (11, 14), (10, 14), (9, 14), (8, 13),
+            # Inner spiral turn curving into center core
+            (7, 12), (8, 11), (9, 11), (10, 11), (11, 11), (12, 11), (13, 12),
+            (12, 13), (11, 13), (10, 13), (9, 12), (10, 12), (11, 12),
+        ]
+        for idx, (sx, sy) in enumerate(spiral_crease):
+            # Core center is deepest shadow; outer spiral is crisp warm taupe crease
+            if (sx, sy) in ((10, 12), (11, 12), (12, 13), (11, 13), (13, 12)):
+                put(sx, sy, rgba("6e5a42"))
+            elif sy <= 11:
+                put(sx, sy, lin_sh)
+            else:
+                put(sx, sy, lin_sh)
+        # Bright cream spiral ridge highlights between creases
+        for hx, hy in [(6, 11), (6, 12), (7, 10), (9, 9), (11, 9), (13, 9), (15, 11), (16, 12), (11, 15), (9, 15)]:
+            put(hx, hy, lin_hi)
+
+        # 3. Wavy trailing strip of wrapped linen bandage unrolling cleanly to the right (x=14..28, y=15..24)
+        # Smooth organic wave profile: y_top(x) undulates cleanly!
+        for x in range(14, 29):
+            t = (x - 14) / 14.0
+            # Wave rises gently in middle then curls down at cut edge
+            wave_y = 18.2 - 2.3 * math.sin(t * math.pi * 1.15)
+            y0 = int(round(wave_y))
+            band_h = 6 if x < 27 else 5
+            for dy in range(band_h):
+                y = y0 + dy
+                if x <= 16 and dy < 4:
+                    # Slight tucked shadow where strip leaves the spool
+                    c = lin_dk if x == 14 else (lin_md if dy > 0 else lin_lt)
+                elif dy == 0:
+                    c = lin_hi  # crisp top lit fold edge
+                elif dy <= 2:
+                    c = lin_hi if (18 <= x <= 23) else lin_lt
+                elif dy == 3:
+                    c = lin_lt if (18 <= x <= 23) else lin_md
+                elif dy == 4:
+                    c = lin_md if (19 <= x <= 24) else lin_dk
+                else:
+                    c = lin_dk if x < 25 else lin_sh  # soft underside curl shadow
+                # Subtle woven gauze weave dots
+                if dy in (2, 3) and x in (19, 21, 23, 25):
+                    c = lin_md if dy == 3 else lin_lt
+                put(x, y, c)
+
+        # 4. Tiny subtle crimson woven edge-stitch near right cut edge (clean 2px linen hem!)
+        end_y = int(round(18.2 - 2.3 * math.sin((26 - 14) / 14.0 * math.pi * 1.15)))
+        put(26, end_y + 1, stitch)
+        put(26, end_y + 3, stitch_dk)
+
 
     elif id_name == "gold_pouch":
         d.ellipse([7, 11, 25, 27], fill=rgba("9c6633"))
