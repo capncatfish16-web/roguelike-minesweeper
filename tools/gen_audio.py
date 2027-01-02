@@ -272,10 +272,11 @@ def render_seamless_loop(
     si = int(round(loop_dur * SR))
     ll = int(round(loop_dur * SR))
     loop = rv[si : si + ll].copy()
-    # 20ms equal-power-like crossfade across loop seam
+    # 20ms equal-power crossfade from post-cycle-2 continuation into cycle-2 start
+    # so loop[-1] -> loop[0] is phase-continuous with virtually zero seam click.
     cf = int(0.020 * SR)
-    ramp = np.linspace(0.0, 1.0, cf)[:, None]
-    loop[:cf] = loop[:cf] * ramp + rv[si - cf : si] * (1.0 - ramp)
+    theta = np.linspace(0.0, 0.5 * np.pi, cf)[:, None]
+    loop[:cf] = loop[:cf] * np.sin(theta) + rv[si + ll : si + ll + cf] * np.cos(theta)
     return loop
 
 
@@ -609,6 +610,228 @@ def synth_anvil_strike(dur: float, rng: np.random.Generator, pitch_scale: float 
     atk = np.clip(t / 0.0012, 0.0, 1.0)
     rel = np.clip((dur - t) / 0.06, 0.0, 1.0)
     return peak_soft_limit(out * (atk * rel)[:, None], 1.2) * velocity
+
+
+def synth_pipe_organ(
+    freqs: list[float],
+    dur: float,
+    bright_hz: float = 2500.0,
+    rng: np.random.Generator | None = None,
+) -> np.ndarray:
+    """Towering gothic cathedral pipe organ chord (16' sub-bourdon + 8' principal + 4' + 2-2/3' + 2')."""
+    if rng is None:
+        rng = np.random.default_rng(7001)
+    n = int(SR * dur)
+    t = np.arange(n) / SR
+    out = np.zeros((n, 2), dtype=np.float64)
+    # Pipe stops: (harmonic_ratio, amplitude, pan_spread)
+    stops = [
+        (0.5, 0.42, 0.0),   # 16' Sub-bourdon foundation
+        (1.0, 0.85, -0.15), # 8' Principal
+        (2.0, 0.48,  0.18), # 4' Octave
+        (3.0, 0.22, -0.28), # 2-2/3' Nazard (classic cathedral shimmer)
+        (4.0, 0.16,  0.28), # 2' Superoctave
+        (6.0, 0.07,  0.0),  # Mixture sparkle (kept warm!)
+    ]
+    for fi, f0 in enumerate(freqs):
+        base_pan = -0.42 + 0.84 * (fi / max(len(freqs) - 1, 1)) if len(freqs) > 1 else 0.0
+        for ratio, amp, sp in stops:
+            f = f0 * ratio
+            if f > SR * 0.40 or f < 28.0:
+                continue
+            # Real organ pipes have gentle natural pitch micro-detune between left/right chests
+            ph_l = 2.0 * np.pi * (f * 0.9992) * t + fi * 0.7
+            ph_r = 2.0 * np.pi * (f * 1.0008) * t + fi * 1.3 + 0.5
+            pan = float(np.clip(base_pan + sp * 0.45, -0.85, 0.85))
+            angle = (pan + 1.0) * 0.25 * np.pi
+            w = amp / max(len(freqs), 1)
+            out[:, 0] += np.sin(ph_l) * w * np.cos(angle)
+            out[:, 1] += np.sin(ph_r) * w * np.sin(angle)
+    # Authentic gentle organ pipe wind-chiff onset (decays in 45ms)
+    chiff_l = fft_filter(rng.standard_normal(n), lo_hz=600.0, hi_hz=2600.0, order=4) * np.exp(-t / 0.045) * 0.08
+    chiff_r = fft_filter(rng.standard_normal(n), lo_hz=600.0, hi_hz=2600.0, order=4) * np.exp(-t / 0.045) * 0.08
+    out[:, 0] += chiff_l
+    out[:, 1] += chiff_r
+    atk = np.clip(t / 0.065, 0.0, 1.0) ** 1.15
+    rel = np.clip((dur - t) / 0.16, 0.0, 1.0) ** 1.15
+    out *= (atk * rel)[:, None]
+    for ch in range(2):
+        out[:, ch] = fft_filter(out[:, ch], lo_hz=36.0, hi_hz=bright_hz, order=4)
+    return peak_soft_limit(out, 1.15)
+
+
+def synth_war_timpani(
+    freq: float,
+    dur: float = 0.65,
+    accent: float = 1.0,
+    rng: np.random.Generator | None = None,
+) -> np.ndarray:
+    """Thunderous orchestral war-timpani with pitched kettle flex & felt mallet thump."""
+    if rng is None:
+        rng = np.random.default_rng(int(freq * 31) + 9)
+    n = int(SR * dur)
+    t = np.arange(n) / SR
+    # Kettlehead tension flex on strike
+    f_inst = freq * (1.0 + 0.20 * np.exp(-t / 0.022))
+    ph = 2.0 * np.pi * np.cumsum(f_inst) / SR
+    # Kettle drum modal partials (1.00 fundamental, 1.50 fifth, 1.98 octave)
+    body = (
+        1.00 * np.sin(ph) * np.exp(-t / (dur * 0.44))
+        + 0.36 * np.sin(1.50 * ph + 0.3) * np.exp(-t / (dur * 0.22))
+        + 0.20 * np.sin(1.98 * ph + 0.7) * np.exp(-t / (dur * 0.12))
+    )
+    mallet = fft_filter(rng.standard_normal(n), lo_hz=70.0, hi_hz=680.0, order=4) * np.exp(-t / 0.018) * 0.55
+    atk = np.clip(t / 0.003, 0.0, 1.0)
+    rel = np.clip((dur - t) / 0.08, 0.0, 1.0)
+    sig = peak_soft_limit((body + mallet) * atk * rel, 1.30)
+    return fft_filter(sig, lo_hz=32.0, hi_hz=900.0, order=4) * accent
+
+
+def synth_spiccato_string(
+    freq: float,
+    dur: float,
+    bright_hz: float = 2200.0,
+    rng: np.random.Generator | None = None,
+) -> np.ndarray:
+    """Urgent articulate orchestral spiccato cello/viola/violin ostinato stroke (stereo)."""
+    if rng is None:
+        rng = np.random.default_rng(int(freq * 17) + 3)
+    n = int(SR * dur)
+    t = np.arange(n) / SR
+    out = np.zeros((n, 2), dtype=np.float64)
+    voices = [(-0.0028, -0.28, 0.0), (0.0026, 0.28, 1.4)]
+    max_h = min(9, int((SR * 0.38) / max(freq, 45.0)))
+    for det, pan, ph0 in voices:
+        ph = 2.0 * np.pi * freq * (1.0 + det) * t + ph0
+        v = np.zeros(n, dtype=np.float64)
+        for h in range(1, max_h + 1):
+            v += (1.0 / (h ** 0.92)) * np.sin(h * ph)
+        out += pan_stereo(v, pan) * 0.48
+    # Rosin bow-bite attack transient
+    rosin = fft_filter(rng.standard_normal(n), lo_hz=900.0, hi_hz=3400.0, order=4) * np.exp(-t / 0.014) * 0.22
+    out += pan_stereo(rosin, 0.0)
+    atk = np.clip(t / 0.012, 0.0, 1.0)
+    env = atk * np.exp(-t / max(dur * 0.48, 0.055)) * np.clip((dur - t) / 0.025, 0.0, 1.0)
+    out *= env[:, None]
+    for ch in range(2):
+        out[:, ch] = fft_filter(out[:, ch], lo_hz=50.0, hi_hz=bright_hz, order=4)
+    return out
+
+
+def synth_legato_violin(
+    freq: float,
+    dur: float,
+    vibrato: float = 0.0085,
+    bright_hz: float = 2900.0,
+    seed: int = 0,
+) -> np.ndarray:
+    """Soaring expressive orchestral legato violin/cello lead — warm woody body, zero harsh fizz."""
+    n = int(SR * dur)
+    t = np.arange(n) / SR
+    rng = np.random.default_rng(int(freq * 23) + seed)
+    # Expressive bow scoop & delayed lyrical vibrato
+    scoop = 1.0 - 0.010 * np.exp(-t / 0.040)
+    vib_env = np.clip((t - 0.14) / 0.26, 0.0, 1.0)
+    out = np.zeros((n, 2), dtype=np.float64)
+    voices = [(-0.0018, -0.22, 0.0), (0.0019, 0.22, 1.7)]
+    max_h = min(10, int((SR * 0.36) / max(freq, 65.0)))
+    for det, pan, ph0 in voices:
+        vib = 1.0 + vibrato * vib_env * np.sin(2.0 * np.pi * (5.3 + det * 90) * t + ph0)
+        ph = 2.0 * np.pi * np.cumsum(freq * (1.0 + det) * scoop * vib) / SR + ph0
+        v = np.zeros(n, dtype=np.float64)
+        for h in range(1, max_h + 1):
+            w = 1.0 / (h ** 1.05)
+            v += w * np.sin(h * ph)
+        out += pan_stereo(v, pan) * 0.45
+    # Subtle wooden violin resonance formants mixed smoothly with warm low-passed tone
+    body_fmts = [(460.0, 3.2, 0.85), (1080.0, 4.0, 0.65), (2250.0, 4.8, 0.35)]
+    for ch in range(2):
+        warm = fft_filter(out[:, ch], lo_hz=85.0, hi_hz=bright_hz, order=4)
+        res = fft_formant_bank(out[:, ch], body_fmts)
+        out[:, ch] = warm * 0.65 + res * 0.35
+    # Whisper of soft bow onset
+    bow = fft_filter(rng.standard_normal(n), lo_hz=1100.0, hi_hz=3200.0, order=4) * np.exp(-t / 0.032) * 0.07
+    out += pan_stereo(bow, 0.0)
+    atk = np.clip(t / 0.085, 0.0, 1.0) ** 1.25
+    rel = np.clip((dur - t) / 0.14, 0.0, 1.0) ** 1.2
+    swell = 0.86 + 0.14 * np.sin(np.minimum(t / max(dur, 0.15), 1.0) * np.pi)
+    return out * (atk * rel * swell)[:, None]
+
+
+def synth_clockwork_tick(accent: bool = True, rng: np.random.Generator | None = None) -> np.ndarray:
+    """Crisp mechanical quarry clockwork escapement tick-tock (brass gear snap + hollow click)."""
+    if rng is None:
+        rng = np.random.default_rng(811 if accent else 812)
+    dur = 0.055
+    n = int(SR * dur)
+    t = np.arange(n) / SR
+    f1 = 2480.0 if accent else 1920.0
+    f2 = 4120.0 if accent else 3260.0
+    snap = fft_filter(rng.standard_normal(n), lo_hz=1800.0, hi_hz=7200.0, order=4) * np.exp(-t / 0.0032) * 0.72
+    gear = (
+        0.75 * np.sin(2.0 * np.pi * f1 * t) * np.exp(-t / 0.009)
+        + 0.45 * np.sin(2.0 * np.pi * f2 * t) * np.exp(-t / 0.0055)
+        + 0.30 * np.sin(2.0 * np.pi * (f1 * 0.38) * t) * np.exp(-t / 0.014)
+    )
+    atk = np.clip(t / 0.0007, 0.0, 1.0)
+    return peak_soft_limit((snap + gear) * atk, 1.2) * (0.72 if accent else 0.52)
+
+
+def synth_crystal_marimba(
+    freq: float,
+    dur: float,
+    rng: np.random.Generator | None = None,
+    metallic: float = 0.38,
+) -> np.ndarray:
+    """Resonant pyrite/crystal stone-marimba bar with warm mallet thock & crystalline overtones."""
+    if rng is None:
+        rng = np.random.default_rng(int(freq * 13) + 5)
+    n = int(SR * dur)
+    t = np.arange(n) / SR
+    atk = np.clip(t / 0.0025, 0.0, 1.0)
+    # Marimba + crystalline mineral bar partials (1.0, 2.756 bar mode, 4.0 octave-2)
+    sig = (
+        0.95 * np.sin(2.0 * np.pi * freq * t) * np.exp(-t / (dur * 0.38))
+        + metallic * 0.42 * np.sin(2.0 * np.pi * freq * 2.756 * t) * np.exp(-t / (dur * 0.16))
+        + 0.28 * np.sin(2.0 * np.pi * freq * 4.0 * t) * np.exp(-t / (dur * 0.11))
+        + 0.18 * np.sin(2.0 * np.pi * freq * 2.0 * t) * np.exp(-t / (dur * 0.24))
+    )
+    mallet = fft_filter(rng.standard_normal(n), lo_hz=900.0, hi_hz=4200.0, order=4) * np.exp(-t / 0.005) * 0.28
+    rel = np.clip((dur - t) / 0.04, 0.0, 1.0)
+    return fft_filter((sig + mallet) * atk * rel, lo_hz=90.0, hi_hz=4800.0, order=4)
+
+
+def synth_lute_pluck(
+    freq: float,
+    dur: float,
+    rng: np.random.Generator | None = None,
+) -> np.ndarray:
+    """Somber medieval wooden lute pluck (warmer, tighter body than Celtic harp)."""
+    sig = synth_nylon_harp(freq, dur, warmth=0.78, rng=rng)
+    n = len(sig)
+    t = np.arange(n) / SR
+    # Faster acoustic lute body damping + warm mid-wood box focus
+    sig = sig * np.exp(-t / max(dur * 0.52, 0.18))
+    return fft_filter(sig, lo_hz=85.0, hi_hz=min(2800.0, freq * 5.8), order=4)
+
+
+def synth_chain_clank(rng: np.random.Generator) -> np.ndarray:
+    """Heavy dark-fantasy iron chain rattle/clank accent for Vaelkor, the Chained Colossus."""
+    dur = 0.28
+    n = int(SR * dur)
+    t = np.arange(n) / SR
+    out = np.zeros((n, 2), dtype=np.float64)
+    links = [(0.00, 1180.0, -0.35, 0.65), (0.032, 1640.0, 0.30, 0.85), (0.068, 920.0, -0.18, 0.55)]
+    for st, f0, pan, g in links:
+        tl = np.arange(int(SR * 0.14)) / SR
+        link = (
+            np.sin(2.0 * np.pi * f0 * tl) * np.exp(-tl / 0.038) * 0.65
+            + np.sin(2.0 * np.pi * (f0 * 1.73) * tl) * np.exp(-tl / 0.024) * 0.45
+            + np.sin(2.0 * np.pi * (f0 * 2.89) * tl) * np.exp(-tl / 0.015) * 0.28
+            + fft_filter(rng.standard_normal(len(tl)), lo_hz=1600.0, hi_hz=6200.0, order=4) * np.exp(-tl / 0.008) * 0.45
+        ) * np.clip(tl / 0.001, 0.0, 1.0)
+        mix_at(out, link, st, g, pan)
+    return peak_soft_limit(out, 1.2)
 
 
 # =============================================================================
@@ -1072,51 +1295,84 @@ def build_sfx_goblin_steal() -> None:
 
 
 def build_sfx_goblin_die() -> None:
-    """9. sfx_goblin_die.wav [REDO] — Short defeated goblin squeal/yelp (~0.17s)
-    immediately erupting into a generous celebratory spill of loot coins raining
-    & rattling onto dungeon stone (~0.78s)!
+    """9. sfx_goblin_die.wav [TWEAK] — Crisp, snappy high-pitched comic goblin 'yek!'
+    squeak (clean high-formant 1150Hz -> 680Hz, 95ms, ZERO low-frequency buzz/sawtooth
+    rasp!) immediately bursting into a bright, crystalline waterfall of 12 metallic
+    gold coins bouncing & ringing on stone (2.8k-7.4kHz)!
     """
-    rng = np.random.default_rng(901)
+    rng = np.random.default_rng(909)
     dur = 0.78
     n = int(SR * dur)
     buf = np.zeros((n, 2), dtype=np.float64)
 
-    # 1. Defeated goblin squeal/yelp (descending nasal formant cry 670Hz -> 225Hz)
-    yelp_fmts = [(780.0, 5.2, 1.0), (2120.0, 6.5, 0.95), (3180.0, 7.5, 0.48)]
-    yelp = synth_goblin_syllable(670.0, 225.0, 0.175, rng, formants=yelp_fmts, rasp=0.30)
-    mix_at(buf, yelp, 0.0, 1.05, -0.05)
-
-    # Soft sack burst / goblin tumble thump at t=0.10s
-    tt = np.arange(int(SR * 0.09)) / SR
-    thump = (
-        np.sin(2.0 * np.pi * np.cumsum(145.0 * np.exp(-tt / 0.025) + 58.0) / SR) * np.exp(-tt / 0.042) * 0.65
-        + fft_filter(rng.standard_normal(len(tt)), lo_hz=450.0, hi_hz=2600.0, order=4) * np.exp(-tt / 0.022) * 0.35
+    # 1. Crisp, snappy high-pitched comic goblin "yek!" squeak (0.000..0.095s)
+    #    Clean high harmonic voice (NO sawtooth rasp, NO vocal-fry buzz, NO low thump!)
+    n_sq = int(SR * 0.095)
+    tsq = np.arange(n_sq) / SR
+    u = tsq / 0.095
+    # Cheeky little upward flip then crisp downward squeak: 1150Hz -> 1210Hz -> 680Hz
+    f_sq = 1150.0 + 70.0 * np.sin(np.pi * np.minimum(u * 2.2, 1.0)) - 470.0 * (u ** 1.35)
+    ph_sq = 2.0 * np.pi * np.cumsum(f_sq) / SR
+    # Pure clean high squeak harmonics (zero low-mid sawtooth buzz!)
+    raw_sq = (
+        1.00 * np.sin(ph_sq)
+        + 0.34 * np.sin(2.0 * ph_sq + 0.3)
+        + 0.14 * np.sin(3.0 * ph_sq + 0.7)
     )
-    mix_at(buf, thump, 0.095, 0.75, 0.0)
+    # Crisp bright high vowel formants ("ye-") + clean high-pass at 560Hz
+    sq_fmts = [(1180.0, 4.8, 1.00), (2420.0, 6.0, 0.88), (3650.0, 6.8, 0.42)]
+    squeak = fft_formant_bank(raw_sq, sq_fmts)
+    squeak = fft_filter(squeak, lo_hz=560.0, hi_hz=6800.0, order=4)
+    # Snappy envelope with crisp comic "-k!" consonant pop at t=0.072s
+    sq_env = np.clip(tsq / 0.005, 0.0, 1.0) * np.clip((0.088 - tsq) / 0.018, 0.0, 1.0)
+    k_t = np.maximum(0.0, tsq - 0.072)
+    k_m = (tsq >= 0.072).astype(np.float64)
+    k_pop = k_m * fft_filter(rng.standard_normal(n_sq), lo_hz=2600.0, hi_hz=7600.0, order=4) * np.exp(-k_t / 0.0045) * 0.42
+    mix_at(buf, peak_soft_limit(squeak * sq_env * 1.15 + k_pop, 1.15), 0.0, 0.82, -0.06)
 
-    # 2. Generous celebratory loot spill of 16 gold coins raining & rattling onto stone!
-    spill_freqs = [
-        2620.0, 3140.0, 3520.0, 2940.0, 3950.0, 3320.0, 4180.0, 2790.0,
-        3680.0, 3080.0, 4420.0, 3460.0, 2880.0, 3840.0, 3260.0, 4050.0,
+    # 2. Bright, crystalline waterfall of 12 metallic gold coins bouncing & ringing on stone (2.8k-7.4kHz!)
+    #    12 distinct high-sparkle coin fundamentals spanning 2820Hz .. 5180Hz whose bright
+    #    disc overtones (1.0x, 1.48x, 2.08x) fill the entire 2.8k-7.4kHz crystalline band!
+    coin_waterfall = [
+        # (start_s, base_hz, gain, pan)
+        (0.072, 2860.0, 0.64, -0.58),
+        (0.102, 3420.0, 0.72,  0.48),
+        (0.132, 3980.0, 0.68, -0.30),
+        (0.160, 3140.0, 0.70,  0.62),
+        (0.190, 4480.0, 0.66, -0.64),
+        (0.222, 3690.0, 0.74,  0.22),
+        (0.256, 4860.0, 0.62, -0.18),
+        (0.292, 3290.0, 0.66,  0.54),
+        (0.332, 4210.0, 0.60, -0.46),
+        (0.376, 5140.0, 0.54,  0.34),
+        (0.424, 3840.0, 0.50, -0.24),
+        (0.478, 4620.0, 0.44,  0.42),
     ]
-    for i, f0 in enumerate(spill_freqs):
-        st = 0.11 + i * 0.028 + rng.uniform(-0.005, 0.006)
-        pan = -0.62 + 1.24 * ((i * 5) % 11) / 10.0
-        g = 0.52 if i < 10 else 0.42 - (i - 10) * 0.03
-        mix_at(buf, synth_coin_hit(f0, 0.24, rng, brightness=1.05), st, g, pan)
+    for i, (st, f0, g, pan) in enumerate(coin_waterfall):
+        # Main stone strike
+        c_main = fft_filter(synth_coin_hit(f0, 0.24, rng, brightness=1.18), lo_hz=2600.0, hi_hz=7800.0, order=4)
+        mix_at(buf, c_main, st, g, pan)
+        # Lively double stone bounces for super-satisfying waterfall rattle!
+        b1 = st + 0.044 + rng.uniform(-0.004, 0.006)
+        b2 = b1 + 0.026 + rng.uniform(-0.003, 0.004)
+        c_b1 = fft_filter(synth_coin_hit(f0 * 1.045, 0.14, rng, brightness=1.0), lo_hz=2700.0, hi_hz=7600.0, order=4)
+        mix_at(buf, c_b1, b1, g * 0.48, pan * 0.78)
         if i % 2 == 0:
-            b1 = st + 0.044 + rng.uniform(0.0, 0.008)
-            b2 = b1 + 0.026
-            mix_at(buf, synth_coin_hit(f0 * 1.04, 0.14, rng, brightness=0.85), b1, g * 0.44, pan * 0.8)
-            mix_at(buf, synth_coin_hit(f0 * 1.08, 0.09, rng, brightness=0.70), b2, g * 0.22, pan * 0.6)
+            c_b2 = fft_filter(synth_coin_hit(f0 * 1.085, 0.095, rng, brightness=0.85), lo_hz=2800.0, hi_hz=7400.0, order=4)
+            mix_at(buf, c_b2, b2, g * 0.25, pan * 0.55)
 
-    # Subtle rewarding golden celesta sparkle peeking through the loot rain
-    mix_at(buf, synth_celesta(note_freq("D6"), 0.35, shimmer=0.25), 0.18, 0.24, -0.25)
-    mix_at(buf, synth_celesta(note_freq("A6") * 0.5, 0.38, shimmer=0.25), 0.26, 0.26, 0.25)
+    # Tiny crystalline golden celesta sparkle crowning the loot spill
+    mix_at(buf, synth_celesta(note_freq("D6"), 0.34, shimmer=0.32), 0.11, 0.22, -0.28)
+    mix_at(buf, synth_celesta(note_freq("A6"), 0.36, shimmer=0.28), 0.19, 0.20,  0.28)
 
-    out = stereo_reverb_custom(buf, wet=0.24, decay=0.42, ir_sec=1.0, lp_hz=6800.0, seed=902)
-    out = fade_edges(out, 0.001, 0.06)
+    # Clean high-pass at 320Hz to guarantee ZERO muddy low-end or fart-like artifacts
+    for ch in range(2):
+        buf[:, ch] = fft_filter(buf[:, ch], lo_hz=320.0, hi_hz=9200.0, order=4)
+
+    out = stereo_reverb_custom(buf, wet=0.22, decay=0.40, ir_sec=0.95, lp_hz=7600.0, hp_hz=400.0, seed=910)
+    out = fade_edges(out, 0.001, 0.055)
     save_wav("sfx_goblin_die.wav", out, peak_db=-1.0)
+
 
 
 def build_sfx_goblin_bribe() -> None:
@@ -1588,14 +1844,1108 @@ def build_sfx_gameover() -> None:
 
 
 # =============================================================================
+# NEW FLOOR BGMs (Floors 9-11), 3 BOSS OSTs, & ENDING THEME (7 Tracks)
+# =============================================================================
+
+def build_bgm_floor_9() -> None:
+    """bgm_floor_9.ogg — Eclipse Gallery (108 BPM, G Minor, 12 bars in 3/4 = 20.00s).
+    Mysterious celestial harp & glassy celesta floating over velvety G-minor strings.
+    """
+    bpm = 108.0
+    beat = 60.0 / bpm
+    # 12 bars of graceful 3/4 celestial waltz -> 36 beats -> exact 20.00s seamless loop!
+    chords = [
+        ("G2", "D3", ["G3", "D4", "A4", "Bb4", "D5", "A4"]),   # Gm9
+        ("Eb2", "Bb2", ["Eb3", "Bb3", "F4", "G4", "Bb4", "G4"]),  # Ebmaj9
+        ("C2", "G2", ["C3", "G3", "D4", "Eb4", "G4", "D4"]),   # Cm9
+        ("D2", "A2", ["D3", "A3", "C4", "F#4", "A4", "C4"]),   # D7
+        ("G2", "D3", ["G3", "Bb3", "D4", "G4", "Bb4", "D4"]),  # Gm
+        ("F2", "C3", ["F3", "C4", "G4", "A4", "C5", "A4"]),    # Fadd9
+        ("Eb2", "Bb2", ["Eb3", "G3", "Bb3", "D4", "G4", "D4"]),  # Ebmaj7
+        ("D2", "A2", ["D3", "A3", "D4", "F#4", "A4", "F#4"]),  # D
+        ("C2", "G2", ["C3", "Eb3", "G3", "Bb3", "D4", "G3"]),  # Cm9
+        ("G2", "D3", ["D3", "G3", "Bb3", "D4", "A4", "D4"]),   # Gm9/D
+        ("Eb2", "Bb2", ["Eb3", "Bb3", "D4", "G4", "Bb4", "G4"]),  # Ebmaj7
+        ("D2", "A2", ["D3", "A3", "C4", "G4", "F#4", "A3"]),   # D7sus4 -> D7
+    ]
+
+    # Haunting starlight melody (warm ocarina + doubled glassy celesta glints)
+    melody = [
+        (0.0, 2.0, "D5"), (2.0, 1.0, "F5"),
+        (3.0, 2.0, "G5"), (5.0, 1.0, "D5"),
+        (6.0, 1.5, "Eb5"), (7.5, 0.5, "D5"), (8.0, 1.0, "C5"),
+        (9.0, 2.5, "A4"),
+        (12.0, 2.0, "Bb4"), (14.0, 1.0, "D5"),
+        (15.0, 2.0, "C5"), (17.0, 1.0, "A4"),
+        (18.0, 2.0, "Bb4"), (20.0, 1.0, "G4"),
+        (21.0, 2.5, "A4"),
+        (24.0, 1.5, "G5"), (25.5, 0.5, "F5"), (26.0, 1.0, "Eb5"),
+        (27.0, 2.0, "D5"), (29.0, 1.0, "Bb4"),
+        (30.0, 2.0, "C5"), (32.0, 1.0, "Bb4"),
+        (33.0, 2.6, "A4"),
+    ]
+
+    loop_dur = len(chords) * 3.0 * beat
+    rng = np.random.default_rng(9001)
+    drum_lo = synth_deep_frame_drum(False)
+
+    def fill(buf: np.ndarray, base_t: float) -> None:
+        for bi, (bass, fifth, arp) in enumerate(chords):
+            tb = base_t + bi * 3.0 * beat
+            # Velvety celestial strings pad
+            mix_at(buf, synth_warm_strings(note_freq(bass), 3.0 * beat + 0.35, bright_hz=1300.0), tb, 0.25, 0.0)
+            mix_at(buf, synth_warm_strings(note_freq(fifth), 3.0 * beat + 0.30, bright_hz=1200.0), tb, 0.11, 0.10)
+
+            # Rolling 6-note celestial harp arpeggio
+            for si, nn in enumerate(arp):
+                ts = tb + si * 0.5 * beat
+                pan = -0.50 + 1.00 * (si / 5.0)
+                vel = 0.28 if si in (0, 3) else 0.21
+                mix_at(buf, synth_nylon_harp(note_freq(nn), 1.55, warmth=0.42, rng=rng), ts, vel, pan)
+                # Glassy celesta starlight pings on alternating celestial steps
+                if si in (0, 4):
+                    mix_at(buf, synth_celesta(note_freq(nn) * 2.0, 1.45, shimmer=0.30), ts, 0.13, -pan * 0.85)
+
+            # Subtle glassy crystal marimba echo on odd bars
+            if bi % 2 == 1:
+                mix_at(buf, synth_crystal_marimba(note_freq(arp[2]) * 2.0, 1.2, rng=rng, metallic=0.45), tb + 1.5 * beat, 0.11, 0.42 if bi % 4 == 1 else -0.42)
+
+            # Very gentle heartbeat frame drum on beat 1 of alternate bars
+            if bi % 2 == 0:
+                mix_at(buf, drum_lo, tb, 0.10, 0.0)
+
+        for i, (sb, db, nn) in enumerate(melody):
+            t_n = base_t + sb * beat
+            mix_at(buf, synth_warm_ocarina(note_freq(nn), db * beat * 0.96, vibrato=0.0085, seed=i + 90), t_n, 0.28, 0.06)
+            mix_at(buf, synth_celesta(note_freq(nn), db * beat + 0.35, shimmer=0.25), t_n, 0.14, -0.18)
+
+    loop = render_seamless_loop(loop_dur, fill, wet=0.44, decay=0.72, lp_hz=3800.0, seed=909)
+    save_ogg("bgm_floor_9", loop, peak_db=-3.0)
+
+
+def build_bgm_floor_10() -> None:
+    """bgm_floor_10.ogg — Shattered Bastion (116 BPM, B Minor, 12 bars in 4/4 = 24.83s).
+    Martial somber lute, velvety low strings, distant bastion march drums, & solemn horn lament.
+    """
+    bpm = 116.0
+    beat = 60.0 / bpm
+    # 12 bars in 4/4 = 48 beats -> 24.83s seamless loop!
+    chords = [
+        ("B1", "F#2", ["B2", "F#3", "B3", "D4", "F#4", "D4", "B3", "F#3"]),   # Bm
+        ("G2", "D3",  ["G3", "B3", "D4", "G4", "D4", "B3", "G3", "D3"]),      # G
+        ("E2", "B2",  ["E3", "G3", "B3", "E4", "B3", "G3", "E3", "B2"]),      # Em
+        ("F#2", "C#3", ["F#3", "A#3", "C#4", "F#4", "C#4", "A#3", "F#3", "C#3"]),  # F#
+        ("B1", "F#2", ["B2", "D3", "F#3", "B3", "D4", "B3", "F#3", "D3"]),    # Bm
+        ("A1", "E2",  ["A2", "E3", "A3", "C#4", "E4", "C#4", "A3", "E3"]),    # A
+        ("G2", "D3",  ["G3", "D4", "G4", "B4", "G4", "D4", "B3", "D4"]),      # G
+        ("F#2", "C#3", ["F#3", "C#4", "F#4", "A#4", "F#4", "C#4", "A#3", "C#4"]),  # F#
+        ("E2", "B2",  ["E3", "B3", "E4", "G4", "B4", "G4", "E4", "B3"]),      # Em
+        ("D2", "A2",  ["D3", "A3", "D4", "F#4", "A4", "F#4", "D4", "A3"]),    # D
+        ("C#2", "G2", ["C#3", "G3", "B3", "E4", "B3", "G3", "E3", "G3"]),     # C#m7b5
+        ("F#2", "C#3", ["F#3", "C#4", "E4", "A#4", "F#4", "C#4", "A#3", "F#3"]),   # F#7
+    ]
+
+    # Martial noble lament melody (French horn & somber legato violin alternating/blending)
+    melody = [
+        (0.0, 1.5, "F#4"), (1.5, 0.5, "G4"), (2.0, 1.0, "A4"), (3.0, 1.0, "B4"),
+        (4.0, 2.0, "D5"), (6.0, 1.5, "B4"), (7.5, 0.5, "A4"),
+        (8.0, 2.0, "G4"), (10.0, 1.0, "F#4"), (11.0, 1.0, "E4"),
+        (12.0, 3.0, "F#4"),
+        (16.0, 1.5, "B4"), (17.5, 0.5, "C#5"), (18.0, 1.0, "D5"), (19.0, 1.0, "F#5"),
+        (20.0, 2.0, "E5"), (22.0, 1.5, "C#5"), (23.5, 0.5, "A4"),
+        (24.0, 2.0, "B4"), (26.0, 1.0, "D5"), (27.0, 1.0, "B4"),
+        (28.0, 3.0, "A#4"),
+        (32.0, 1.5, "G4"), (33.5, 0.5, "A4"), (34.0, 1.0, "B4"), (35.0, 1.0, "E5"),
+        (36.0, 2.0, "D5"), (38.0, 1.5, "A4"), (39.5, 0.5, "F#4"),
+        (40.0, 2.0, "G4"), (42.0, 1.0, "E4"), (43.0, 1.0, "G4"),
+        (44.0, 3.2, "F#4"),
+    ]
+
+    loop_dur = len(chords) * 4.0 * beat
+    rng = np.random.default_rng(10010)
+    drum_hi = synth_deep_frame_drum(True)
+    drum_lo = synth_deep_frame_drum(False)
+
+    def fill(buf: np.ndarray, base_t: float) -> None:
+        for bi, (bass, fifth, arp) in enumerate(chords):
+            tb = base_t + bi * 4.0 * beat
+            # Somber low strings foundation
+            mix_at(buf, synth_warm_strings(note_freq(bass), 4.0 * beat + 0.30, bright_hz=1250.0), tb, 0.28, -0.08)
+            mix_at(buf, synth_warm_strings(note_freq(fifth), 4.0 * beat + 0.25, bright_hz=1100.0), tb, 0.13, 0.12)
+
+            # Martial somber lute arpeggios
+            for si, nn in enumerate(arp):
+                ts = tb + si * 0.5 * beat
+                pan = -0.42 + 0.84 * (si / 7.0)
+                vel = 0.30 if si in (0, 4) else 0.21
+                mix_at(buf, synth_lute_pluck(note_freq(nn), 1.15, rng=rng), ts, vel, pan)
+
+            # Distant martial drum cadence (steady bastion watch march)
+            mix_at(buf, drum_hi, tb, 0.22, -0.08)
+            mix_at(buf, drum_lo, tb + 1.5 * beat, 0.13, 0.10)
+            mix_at(buf, drum_hi, tb + 2.0 * beat, 0.18, 0.06)
+            mix_at(buf, drum_lo, tb + 3.0 * beat, 0.14, -0.08)
+            if bi % 4 == 3:
+                mix_at(buf, synth_war_timpani(note_freq(bass), 0.55, accent=0.65, rng=rng), tb + 3.5 * beat, 0.22, 0.0)
+
+        # Solemn noble horn + legato strings lament
+        for i, (sb, db, nn) in enumerate(melody):
+            t_n = base_t + sb * beat
+            if sb < 16.0 or sb >= 32.0:
+                mix_at(buf, synth_brass_horn(note_freq(nn), db * beat * 0.94, brightness=0.72, scoop_cents=-16.0, section=True), t_n, 0.30, -0.06)
+                mix_at(buf, synth_warm_ocarina(note_freq(nn) * 2.0, db * beat * 0.92, vibrato=0.007, seed=i), t_n, 0.11, 0.16)
+            else:
+                mix_at(buf, synth_legato_violin(note_freq(nn), db * beat * 0.96, vibrato=0.0085, bright_hz=2600.0, seed=i + 10), t_n, 0.34, 0.08)
+                mix_at(buf, synth_brass_horn(note_freq(nn) * 0.5, db * beat * 0.92, brightness=0.62, scoop_cents=-12.0, section=False), t_n, 0.18, -0.18)
+
+    loop = render_seamless_loop(loop_dur, fill, wet=0.38, decay=0.66, lp_hz=3500.0, seed=1010)
+    save_ogg("bgm_floor_10", loop, peak_db=-3.0)
+
+
+def build_bgm_floor_11() -> None:
+    """bgm_floor_11.ogg — Threshold of the Hollow (98 BPM, F# Phrygian, 8 bars = 19.59s).
+    Ominous quiet tension, pulsing sub-strings, echoing cathedral bells & whispered choir
+    building dread right before Floor 12!
+    """
+    bpm = 98.0
+    beat = 60.0 / bpm
+    # 8 bars in 4/4 = 32 beats -> 19.59s seamless loop!
+    chords = [
+        ("F#1", "C#2", ["F#2", "C#3", "F#3", "G3", "C#4", "G3", "F#3", "C#3"], ["F#3", "C#4", "G4"]),
+        ("G1",  "D2",  ["G2", "D3", "G3", "B3", "D4", "B3", "G3", "D3"],       ["G3", "D4", "B4"]),
+        ("F#1", "C#2", ["F#2", "C#3", "E3", "A3", "C#4", "A3", "E3", "C#3"],   ["F#3", "A3", "E4"]),
+        ("E1",  "B1",  ["E2", "B2", "E3", "G3", "B3", "G3", "E3", "B2"],       ["E3", "G3", "B3"]),
+        ("G1",  "D2",  ["G2", "D3", "F#3", "B3", "D4", "B3", "F#3", "D3"],     ["G3", "B3", "F#4"]),
+        ("F#1", "C#2", ["F#2", "C#3", "F#3", "A3", "C#4", "A3", "F#3", "C#3"], ["F#3", "A3", "C#4"]),
+        ("G1",  "C#2", ["G2", "C#3", "F#3", "G3", "B3", "G3", "F#3", "C#3"],   ["G3", "C#4", "F#4"]),
+        ("F#1", "C#2", ["F#2", "C#3", "F#3", "G3", "A3", "G3", "F#3", "C#3"],  ["F#3", "C#4", "F#4"]),
+    ]
+
+    # Sparse echoing ominous bells & hushed dark violin sighs
+    bell_events = [
+        (0.0, "F#4", -0.45, 0.24),
+        (4.0, "G4",   0.45, 0.22),
+        (8.0, "A4",  -0.38, 0.20),
+        (12.0, "E4",  0.38, 0.22),
+        (16.0, "B4", -0.42, 0.20),
+        (20.0, "C#5", 0.44, 0.18),
+        (24.0, "G4", -0.48, 0.24),
+        (28.0, "F#4", 0.00, 0.26),
+    ]
+    sigh_melody = [
+        (2.0, 2.5, "C#5"), (6.0, 2.0, "D5"), (10.0, 2.5, "C#5"), (14.0, 2.0, "B4"),
+        (18.0, 2.5, "D5"), (22.0, 2.0, "C#5"), (26.0, 2.0, "G4"), (28.5, 3.0, "F#4"),
+    ]
+
+    loop_dur = len(chords) * 4.0 * beat
+    rng = np.random.default_rng(11011)
+    drum_hi = synth_deep_frame_drum(True)
+    drum_lo = synth_deep_frame_drum(False)
+
+    def fill(buf: np.ndarray, base_t: float) -> None:
+        for bi, (bass, fifth, arp, choir_notes) in enumerate(chords):
+            tb = base_t + bi * 4.0 * beat
+            # Deep ominous pulsing sub-strings
+            mix_at(buf, synth_warm_strings(note_freq(bass) * 2.0, 4.0 * beat + 0.40, bright_hz=780.0), tb, 0.30, 0.0)
+            mix_at(buf, synth_warm_strings(note_freq(fifth) * 2.0, 4.0 * beat + 0.35, bright_hz=920.0), tb, 0.15, -0.15)
+            # Subtle ominous eighth-note pulsing low cello throb
+            for p_step in range(4):
+                tp = tb + p_step * beat
+                mix_at(buf, synth_spiccato_string(note_freq(bass) * 2.0, 0.55 * beat, bright_hz=680.0, rng=rng), tp, 0.16 if p_step in (0, 2) else 0.11, 0.0)
+
+            # Eerie spectral choir whispers on odd/tense bars
+            if bi in (0, 2, 4, 6):
+                choir = synth_choir_pad([note_freq(n) for n in choir_notes], 4.0 * beat + 0.5)
+                mix_at(buf, choir, tb, 0.24, 0.0)
+
+            # Hushed dark cavern harp motif
+            for si, nn in enumerate(arp):
+                ts = tb + si * 0.5 * beat
+                pan = -0.52 + 1.04 * (si / 7.0)
+                mix_at(buf, synth_nylon_harp(note_freq(nn), 1.65, warmth=0.72, rng=rng), ts, 0.20 if si % 2 == 0 else 0.14, pan)
+
+            # Slow dread heartbeat drum pulse
+            mix_at(buf, drum_hi, tb, 0.18, 0.0)
+            mix_at(buf, drum_lo, tb + 0.5 * beat, 0.11, 0.0)
+            mix_at(buf, drum_lo, tb + 2.5 * beat, 0.12, -0.06)
+
+        # Echoing bronze cathedral bells tolling across the threshold
+        for sb, nn, pan, g in bell_events:
+            mix_at(buf, synth_cathedral_bell(note_freq(nn), 2.4, rng), base_t + sb * beat, g, pan)
+
+        # Haunting slow Phrygian violin sighs
+        for i, (sb, db, nn) in enumerate(sigh_melody):
+            mix_at(buf, synth_legato_violin(note_freq(nn), db * beat, vibrato=0.009, bright_hz=2100.0, seed=i + 111), base_t + sb * beat, 0.24, 0.12 if i % 2 == 0 else -0.12)
+
+    loop = render_seamless_loop(loop_dur, fill, wet=0.48, decay=0.78, lp_hz=3100.0, seed=1111)
+    save_ogg("bgm_floor_11", loop, peak_db=-3.0)
+
+
+def build_bgm_boss_vaelkor() -> None:
+    """bgm_boss_vaelkor.ogg — Floor 4 Boss 1: Vaelkor, the Chained Colossus
+    (132 BPM, D Minor / Phrygian, 12 bars = 21.82s).
+    Heroic, high-stakes Zelda/Castlevania dragon-slayer duel: urgent driving low-string
+    ostinato, thunderous war-timpani, soaring heroic brass/horn melody, shimmering
+    amethyst harp arpeggios, & heavy iron chain accents!
+    """
+    bpm = 132.0
+    beat = 60.0 / bpm
+    # 12 bars in 4/4 = 48 beats -> 21.82s seamless loop!
+    bars_spec = [
+        # (bass, ostinato_notes, harp_arp)
+        ("D2",  ["D2", "D2", "A2", "D2", "F2", "D2", "A2", "Eb2"], ["D4", "A4", "D5", "F5", "A4", "F5", "D5", "A4"]),
+        ("Eb2", ["Eb2", "Eb2", "Bb2", "Eb2", "G2", "Eb2", "Bb2", "F2"], ["Eb4", "Bb4", "Eb5", "G5", "Bb4", "G5", "Eb5", "Bb4"]),
+        ("C2",  ["C2", "C2", "G2", "C2", "Eb2", "C2", "G2", "Bb1"], ["C4", "G4", "C5", "Eb5", "G4", "Eb5", "C5", "G4"]),
+        ("A1",  ["A1", "A1", "E2", "A1", "C#2", "A1", "E2", "G2"], ["A3", "E4", "A4", "C#5", "E5", "C#5", "A4", "E4"]),
+        ("D2",  ["D2", "D2", "A2", "D2", "F2", "D2", "A2", "C2"], ["D4", "F4", "A4", "D5", "F5", "D5", "A4", "F4"]),
+        ("Bb1", ["Bb1", "Bb1", "F2", "Bb1", "D2", "Bb1", "F2", "A1"], ["Bb3", "F4", "Bb4", "D5", "F5", "D5", "Bb4", "F4"]),
+        ("G2",  ["G2", "G2", "D3", "G2", "Bb2", "G2", "D3", "F2"], ["G3", "D4", "G4", "Bb4", "D5", "Bb4", "G4", "D4"]),
+        ("A1",  ["A1", "A1", "E2", "A1", "G2", "F2", "E2", "C#2"], ["A3", "E4", "A4", "C#5", "E5", "C#5", "A4", "E4"]),
+        # Section B — heroic dragon-slayer lift!
+        ("Bb1", ["Bb1", "Bb1", "F2", "Bb1", "D2", "Bb1", "F2", "D2"], ["Bb3", "F4", "Bb4", "D5", "F5", "D5", "Bb4", "F4"]),
+        ("C2",  ["C2", "C2", "G2", "C2", "E2", "C2", "G2", "E2"], ["C4", "G4", "C5", "E5", "G5", "E5", "C5", "G4"]),
+        ("Eb2", ["Eb2", "Eb2", "Bb2", "Eb2", "G2", "Eb2", "Bb2", "G2"], ["Eb4", "Bb4", "Eb5", "G5", "Bb5", "G5", "Eb5", "Bb4"]),
+        ("A1",  ["A1", "A1", "E2", "A1", "C#2", "E2", "G2", "A2"], ["A3", "E4", "G4", "C#5", "E5", "C#5", "A4", "E4"]),
+    ]
+
+    # Soaring heroic brass/horn duel melody: (start_beat, dur_beats, lead_note, harm_note)
+    brass_mel = [
+        # Bars 1-4: Urgent Phrygian-tinged heroic call
+        (0.0, 1.0, "D4", "A3"), (1.0, 0.5, "F4", "D4"), (1.5, 0.5, "G4", "D4"), (2.0, 1.5, "A4", "F4"), (3.5, 0.5, "Bb4", "G4"),
+        (4.0, 1.5, "G4", "Eb4"), (5.5, 0.5, "F4", "D4"), (6.0, 1.5, "Eb4", "Bb3"), (7.5, 0.5, "F4", "D4"),
+        (8.0, 1.0, "G4", "Eb4"), (9.0, 1.0, "Eb4", "C4"), (10.0, 1.0, "F4", "C4"), (11.0, 1.0, "G4", "Eb4"),
+        (12.0, 3.0, "A4", "E4"), (15.0, 1.0, "G4", "E4"),
+        # Bars 5-8: Answering dragon-slayer surge!
+        (16.0, 1.0, "A4", "F4"), (17.0, 0.5, "Bb4", "F4"), (17.5, 0.5, "C5", "A4"), (18.0, 1.5, "D5", "A4"), (19.5, 0.5, "C5", "A4"),
+        (20.0, 1.5, "Bb4", "F4"), (21.5, 0.5, "A4", "F4"), (22.0, 2.0, "F4", "D4"),
+        (24.0, 1.0, "G4", "D4"), (25.0, 1.0, "A4", "F4"), (26.0, 1.0, "Bb4", "G4"), (27.0, 1.0, "D5", "Bb4"),
+        (28.0, 3.0, "C#5", "A4"), (31.0, 1.0, "A4", "E4"),
+        # Bars 9-12: Climactic soaring anthem!
+        (32.0, 1.5, "D5", "Bb4"), (33.5, 0.5, "C5", "A4"), (34.0, 1.0, "Bb4", "F4"), (35.0, 1.0, "D5", "Bb4"),
+        (36.0, 1.5, "E5", "C5"), (37.5, 0.5, "D5", "Bb4"), (38.0, 1.0, "C5", "G4"), (39.0, 1.0, "E5", "C5"),
+        (40.0, 1.5, "Eb5", "Bb4"), (41.5, 0.5, "D5", "Bb4"), (42.0, 1.0, "Bb4", "G4"), (43.0, 1.0, "G4", "Eb4"),
+        (44.0, 2.5, "A4", "E4"), (46.5, 1.2, "C#5", "A4"),
+    ]
+
+    loop_dur = len(bars_spec) * 4.0 * beat
+    rng = np.random.default_rng(4040)
+    drum_hi = synth_deep_frame_drum(True)
+    drum_lo = synth_deep_frame_drum(False)
+    chain = synth_chain_clank(rng)
+
+    def fill(buf: np.ndarray, base_t: float) -> None:
+        for bi, (bass, ost, arp) in enumerate(bars_spec):
+            tb = base_t + bi * 4.0 * beat
+            # Warm dark brass/cello sustain underneath for orchestral glue
+            mix_at(buf, synth_warm_strings(note_freq(bass), 4.0 * beat + 0.25, bright_hz=1100.0), tb, 0.24, 0.0)
+
+            # Urgent driving 8th-note low-string spiccato ostinato!
+            for si, onn in enumerate(ost):
+                ts = tb + si * 0.5 * beat
+                accent = 0.34 if si in (0, 3, 6) else 0.22
+                mix_at(buf, synth_spiccato_string(note_freq(onn) * 2.0, 0.48 * beat, bright_hz=1900.0, rng=rng), ts, accent, -0.22 if si % 2 == 0 else 0.22)
+
+            # Shimmering amethyst harp arpeggios weaving wide stereo!
+            for si, ann in enumerate(arp):
+                ts = tb + si * 0.5 * beat
+                pan = -0.58 + 1.16 * (si / 7.0)
+                mix_at(buf, synth_nylon_harp(note_freq(ann), 1.10, warmth=0.44, rng=rng), ts, 0.20, pan)
+
+            # Thunderous war-timpani & battle drums!
+            mix_at(buf, synth_war_timpani(note_freq(bass), 0.62, accent=1.0, rng=rng), tb, 0.36, -0.10)
+            mix_at(buf, drum_hi, tb, 0.26, 0.0)
+            mix_at(buf, drum_lo, tb + 0.75 * beat, 0.18, 0.15)
+            mix_at(buf, drum_hi, tb + 1.5 * beat, 0.22, -0.12)
+            mix_at(buf, synth_war_timpani(note_freq(bass) * 1.5, 0.48, accent=0.78, rng=rng), tb + 2.0 * beat, 0.28, 0.12)
+            mix_at(buf, drum_lo, tb + 2.5 * beat, 0.20, -0.10)
+            mix_at(buf, drum_hi, tb + 3.0 * beat, 0.24, 0.08)
+            mix_at(buf, drum_lo, tb + 3.5 * beat, 0.20, 0.0)
+            if bi % 4 == 3:
+                # Heroic bar-4 timpani roll turnaround
+                for k in range(4):
+                    mix_at(buf, synth_war_timpani(note_freq(bass), 0.32, accent=0.6 + 0.12 * k, rng=rng), tb + (3.0 + k * 0.25) * beat, 0.26, -0.18 + 0.12 * k)
+
+            # Subtle Vaelkor iron chain-clank signature on bars 0, 4, 8
+            if bi % 4 == 0:
+                mix_at(buf, chain, tb + 2.0 * beat, 0.18, 0.35 if bi % 8 == 0 else -0.35)
+
+        # Soaring heroic brass/horn melody & harmony
+        for sb, db, lead, harm in brass_mel:
+            t_n = base_t + sb * beat
+            mix_at(buf, synth_brass_horn(note_freq(lead), db * beat * 0.94, brightness=1.08, scoop_cents=-20.0, section=True), t_n, 0.42, 0.06)
+            mix_at(buf, synth_brass_horn(note_freq(harm), db * beat * 0.92, brightness=0.82, scoop_cents=-12.0, section=False), t_n, 0.22, -0.24)
+            # Subtle soaring strings doubling the anthem on bars 9-12
+            if sb >= 32.0:
+                mix_at(buf, synth_legato_violin(note_freq(lead) * 2.0, db * beat * 0.94, vibrato=0.007, bright_hz=2600.0, seed=int(sb)), t_n, 0.16, -0.16)
+
+    loop = render_seamless_loop(loop_dur, fill, wet=0.34, decay=0.60, lp_hz=3600.0, seed=4044)
+    save_ogg("bgm_boss_vaelkor", loop, peak_db=-3.0)
+
+
+def build_bgm_boss_kragmora() -> None:
+    """bgm_boss_kragmora.ogg — Floor 8 Boss 2: Kragmora, the Pyrite Maw
+    (126 BPM, E Phrygian Dominant, 12 bars = 22.86s).
+    Relentless unstoppable ticking-clock quarry behemoth: rhythmic anvil-percussion pulse,
+    ticking clockwork clicks on offbeats, brooding low brass & resonant crystalline
+    pyrite marimba/bell accents!
+    """
+    bpm = 126.0
+    beat = 60.0 / bpm
+    # 12 bars in 4/4 = 48 beats -> 22.86s seamless loop!
+    # E Phrygian Dominant: E - F - G# - A - B - C - D
+    bars_spec = [
+        ("E2", "B2",  ["E4", "F4", "G#4", "B4", "C5", "B4", "G#4", "F4"]),
+        ("F2", "C3",  ["F4", "A4", "C5", "F5", "E5", "C5", "A4", "F4"]),
+        ("E2", "B2",  ["E4", "G#4", "B4", "D5", "C5", "B4", "G#4", "E4"]),
+        ("D2", "A2",  ["D4", "F4", "A4", "D5", "C5", "A4", "F4", "D4"]),
+        ("E2", "B2",  ["E4", "F4", "G#4", "B4", "E5", "D5", "C5", "B4"]),
+        ("C2", "G2",  ["C4", "E4", "G4", "C5", "B4", "G4", "E4", "C4"]),
+        ("F2", "C3",  ["F4", "G#4", "C5", "F5", "C5", "G#4", "F4", "C4"]),
+        ("E2", "B2",  ["E4", "G#4", "B4", "E5", "B4", "G#4", "F4", "E4"]),
+        # Section B — grinding quarry engine climax!
+        ("A1", "E2",  ["A3", "C4", "E4", "A4", "B4", "A4", "E4", "C4"]),
+        ("F2", "C3",  ["F4", "A4", "C5", "E5", "D5", "C5", "A4", "F4"]),
+        ("G2", "D3",  ["G4", "B4", "D5", "F5", "E5", "D5", "B4", "G4"]),
+        ("E2", "B2",  ["E4", "G#4", "B4", "D5", "F5", "D5", "B4", "G#4"]),
+    ]
+
+    # Brooding menacing low brass statements (bar-anchored heavy quarry roars!)
+    low_brass = [
+        (0.0, 2.0, "E3", "B2"), (2.0, 1.5, "F3", "C3"), (3.5, 0.5, "E3", "B2"),
+        (4.0, 2.0, "F3", "C3"), (6.0, 2.0, "G#3", "E3"),
+        (8.0, 1.5, "B3", "E3"), (9.5, 0.5, "C4", "F3"), (10.0, 2.0, "G#3", "E3"),
+        (12.0, 2.5, "F3", "D3"), (14.5, 1.5, "D3", "A2"),
+        (16.0, 2.0, "E3", "B2"), (18.0, 1.0, "G#3", "E3"), (19.0, 1.0, "B3", "E3"),
+        (20.0, 2.5, "C4", "G3"), (22.5, 1.5, "B3", "G3"),
+        (24.0, 2.0, "A3", "F3"), (26.0, 1.0, "G#3", "F3"), (27.0, 1.0, "F3", "C3"),
+        (28.0, 3.2, "E3", "B2"),
+        (32.0, 2.0, "A3", "E3"), (34.0, 1.0, "C4", "A3"), (35.0, 1.0, "B3", "E3"),
+        (36.0, 2.0, "C4", "F3"), (38.0, 2.0, "A3", "F3"),
+        (40.0, 1.5, "B3", "G3"), (41.5, 0.5, "D4", "G3"), (42.0, 2.0, "F4", "B3"),
+        (44.0, 2.0, "E4", "G#3"), (46.0, 1.5, "B3", "E3"),
+    ]
+
+    # Angular crystalline pyrite bell lead accents over the quarry machine
+    bell_motifs = [
+        (0.0, "E5"), (1.0, "F5"), (1.5, "G#5"), (2.5, "B5"),
+        (4.0, "C6"), (5.0, "B5"), (6.0, "A5"), (7.0, "F5"),
+        (8.0, "G#5"), (9.0, "B5"), (10.0, "C6"), (11.0, "G#5"),
+        (12.0, "F5"), (13.0, "D5"), (14.0, "F5"), (15.0, "E5"),
+        (16.0, "E5"), (17.0, "G#5"), (18.0, "B5"), (19.0, "E6"),
+        (20.0, "C6"), (21.5, "B5"), (22.5, "G5"),
+        (24.0, "F5"), (25.0, "G#5"), (26.0, "C6"), (27.0, "A5"),
+        (28.0, "G#5"), (29.5, "F5"), (30.5, "E5"),
+        (32.0, "A5"), (33.0, "C6"), (34.0, "E6"), (35.0, "C6"),
+        (36.0, "F6"), (37.5, "E6"), (38.5, "C6"),
+        (40.0, "D6"), (41.5, "B5"), (42.5, "G#5"),
+        (44.0, "B5"), (45.0, "G#5"), (46.0, "F5"), (47.0, "E5"),
+    ]
+
+    loop_dur = len(bars_spec) * 4.0 * beat
+    rng = np.random.default_rng(8080)
+    tick_hi = synth_clockwork_tick(True, rng)
+    tick_lo = synth_clockwork_tick(False, rng)
+    drum_hi = synth_deep_frame_drum(True)
+    anvil_1 = synth_anvil_strike(0.38, rng, pitch_scale=0.92, velocity=0.82)
+    anvil_2 = synth_anvil_strike(0.34, rng, pitch_scale=1.08, velocity=0.68)
+
+    def fill(buf: np.ndarray, base_t: float) -> None:
+        for bi, (bass, fifth, marimba_seq) in enumerate(bars_spec):
+            tb = base_t + bi * 4.0 * beat
+            # Heavy brooding quarry sub-strings
+            mix_at(buf, synth_warm_strings(note_freq(bass), 4.0 * beat + 0.25, bright_hz=900.0), tb, 0.26, 0.0)
+            # Grinding spiccato bass pulse on beats 1, 2.5, 3
+            for bo, vel in [(0.0, 0.34), (1.0, 0.22), (1.5, 0.26), (2.0, 0.30), (3.0, 0.24), (3.5, 0.28)]:
+                mix_at(buf, synth_spiccato_string(note_freq(bass), 0.42 * beat, bright_hz=1150.0, rng=rng), tb + bo * beat, vel, -0.10)
+
+            # Relentless anvil-percussion pulse + deep quarry war-timpani!
+            mix_at(buf, synth_war_timpani(note_freq(bass), 0.56, accent=0.95, rng=rng), tb, 0.38, 0.0)
+            mix_at(buf, drum_hi, tb, 0.24, -0.05)
+            mix_at(buf, anvil_1, tb + 1.0 * beat, 0.22, -0.34)
+            mix_at(buf, synth_war_timpani(note_freq(bass), 0.46, accent=0.80, rng=rng), tb + 2.0 * beat, 0.30, 0.08)
+            mix_at(buf, anvil_2, tb + 3.0 * beat, 0.24,  0.34)
+            if bi % 2 == 1:
+                mix_at(buf, anvil_2, tb + 3.5 * beat, 0.16, -0.22)
+
+            # UNSTOPPABLE TICKING CLOCKWORK CLICKS on offbeats (0.5, 1.5, 2.5, 3.5)!
+            for k, off in enumerate((0.5, 1.5, 2.5, 3.5)):
+                tk = tick_hi if k % 2 == 0 else tick_lo
+                pan_tk = 0.46 if k % 2 == 0 else -0.46
+                mix_at(buf, tk, tb + off * beat, 0.30, pan_tk)
+
+            # Resonant crystalline pyrite marimba 8th-note quarry arpeggios!
+            for si, mnn in enumerate(marimba_seq):
+                ts = tb + si * 0.5 * beat
+                pan = -0.48 + 0.96 * (si / 7.0)
+                mix_at(buf, synth_crystal_marimba(note_freq(mnn), 0.52, rng=rng, metallic=0.48), ts, 0.24 if si in (0, 3, 6) else 0.17, pan)
+
+        # Brooding menacing low brass statements
+        for sb, db, n1, n2 in low_brass:
+            t_n = base_t + sb * beat
+            mix_at(buf, synth_brass_horn(note_freq(n1), db * beat * 0.94, brightness=0.88, scoop_cents=-24.0, section=True), t_n, 0.38, -0.06)
+            mix_at(buf, synth_brass_horn(note_freq(n2), db * beat * 0.92, brightness=0.72, scoop_cents=-16.0, section=False), t_n, 0.24, 0.16)
+
+        # Crystalline pyrite bell / celesta lead accents
+        for sb, nn in bell_motifs:
+            t_n = base_t + sb * beat
+            pan = -0.28 if int(sb) % 2 == 0 else 0.28
+            mix_at(buf, synth_celesta(note_freq(nn), 0.85, shimmer=0.32), t_n, 0.22, pan)
+            mix_at(buf, synth_crystal_marimba(note_freq(nn) * 0.5, 0.65, rng=rng, metallic=0.52), t_n, 0.18, -pan * 0.6)
+
+    loop = render_seamless_loop(loop_dur, fill, wet=0.32, decay=0.56, lp_hz=3800.0, seed=8088)
+    save_ogg("bgm_boss_kragmora", loop, peak_db=-3.0)
+
+
+def build_bgm_boss_sovereign() -> None:
+    """bgm_boss_sovereign.ogg — Floor 12 Final Boss: The Hollow Sovereign
+    (138 BPM, C# Minor, 12 bars = 20.87s).
+    Monumental final-boss cathedral masterpiece: towering dark pipe-organ chords,
+    haunted spectral choir pad, driving frantic violin/strings arpeggios, crushing
+    war drums & cathedral bell tolls, unforgettable dark-fantasy climax!
+    """
+    bpm = 138.0
+    beat = 60.0 / bpm
+    # 12 bars in 4/4 = 48 beats -> 20.87s seamless loop!
+    bars_spec = [
+        # (bass, organ_chord, choir_chord, string_arp_8ths)
+        ("C#2", ["C#3", "G#3", "C#4", "E4"],  ["C#4", "E4", "G#4", "C#5"], ["C#4", "E4", "G#4", "C#5", "G#4", "E4", "G#4", "C#5"]),
+        ("A1",  ["A2", "E3", "A3", "C#4"],    ["A3", "C#4", "E4", "A4"],   ["A3", "C#4", "E4", "A4", "E4", "C#4", "E4", "A4"]),
+        ("F#1", ["F#2", "C#3", "F#3", "A3"],  ["F#3", "A3", "C#4", "F#4"], ["F#3", "A3", "C#4", "F#4", "C#4", "A3", "C#4", "F#4"]),
+        ("G#1", ["G#2", "D#3", "G#3", "C4"],  ["G#3", "C4", "D#4", "G#4"], ["G#3", "C4", "D#4", "G#4", "D#4", "C4", "D#4", "G#4"]),
+        ("C#2", ["C#3", "E3", "G#3", "C#4"],  ["C#4", "E4", "G#4", "B4"],  ["C#4", "G#4", "E4", "C#5", "B4", "G#4", "E4", "G#4"]),
+        ("B1",  ["B2", "F#3", "B3", "D#4"],   ["B3", "D#4", "F#4", "B4"],  ["B3", "D#4", "F#4", "B4", "F#4", "D#4", "F#4", "B4"]),
+        ("A1",  ["A2", "E3", "A3", "C#4"],    ["A3", "C#4", "E4", "B4"],   ["A3", "E4", "C#4", "A4", "G#4", "E4", "C#4", "E4"]),
+        ("G#1", ["G#2", "D#3", "F#3", "C4"],  ["G#3", "C4", "F#4", "G#4"], ["G#3", "D#4", "C4", "G#4", "F#4", "D#4", "C4", "D#4"]),
+        # Section B — monumental tragic dark-fantasy cathedral climax!
+        ("E2",  ["E3", "B3", "E4", "G#4"],    ["E4", "G#4", "B4", "E5"],   ["E4", "G#4", "B4", "E5", "B4", "G#4", "B4", "E5"]),
+        ("B1",  ["B2", "D#3", "F#3", "B3"],   ["B3", "D#4", "F#4", "B4"],  ["D#4", "F#4", "B4", "D#5", "B4", "F#4", "B4", "D#5"]),
+        ("A1",  ["A2", "C#3", "E3", "A3"],    ["A3", "C#4", "E4", "A4"],   ["C#4", "E4", "A4", "C#5", "A4", "E4", "A4", "C#5"]),
+        ("G#1", ["G#2", "D#3", "G#3", "C4"],  ["G#3", "C4", "D#4", "G#4"], ["G#3", "C4", "D#4", "G#4", "C5", "G#4", "D#4", "C4"]),
+    ]
+
+    # Unforgettable tragic dark-fantasy cathedral melody (brass + soaring legato violin!)
+    melody = [
+        # Bars 1-4
+        (0.0, 1.5, "G#4", "E4"), (1.5, 0.5, "A4", "E4"), (2.0, 1.0, "G#4", "E4"), (3.0, 1.0, "E4", "C#4"),
+        (4.0, 1.5, "F#4", "C#4"), (5.5, 0.5, "G#4", "E4"), (6.0, 2.0, "E4", "C#4"),
+        (8.0, 1.5, "D#4", "A3"), (9.5, 0.5, "E4", "C#4"), (10.0, 1.0, "F#4", "C#4"), (11.0, 1.0, "A4", "F#4"),
+        (12.0, 3.0, "G#4", "D#4"), (15.0, 1.0, "C5", "G#4"),
+        # Bars 5-8
+        (16.0, 1.5, "C#5", "G#4"), (17.5, 0.5, "B4", "G#4"), (18.0, 1.0, "G#4", "E4"), (19.0, 1.0, "E4", "C#4"),
+        (20.0, 1.5, "D#5", "B4"), (21.5, 0.5, "C#5", "F#4"), (22.0, 2.0, "B4", "F#4"),
+        (24.0, 1.5, "A4", "E4"), (25.5, 0.5, "B4", "E4"), (26.0, 1.0, "C#5", "A4"), (27.0, 1.0, "E5", "C#5"),
+        (28.0, 3.0, "D#5", "C5"), (31.0, 1.0, "C5", "G#4"),
+        # Bars 9-12: Towering cathedral climax!
+        (32.0, 1.5, "E5", "B4"), (33.5, 0.5, "F#5", "B4"), (34.0, 1.0, "G#5", "E5"), (35.0, 1.0, "E5", "B4"),
+        (36.0, 1.5, "D#5", "B4"), (37.5, 0.5, "E5", "B4"), (38.0, 1.0, "F#5", "D#5"), (39.0, 1.0, "D#5", "B4"),
+        (40.0, 1.5, "C#5", "A4"), (41.5, 0.5, "D#5", "A4"), (42.0, 1.0, "E5", "C#5"), (43.0, 1.0, "C#5", "A4"),
+        (44.0, 2.5, "C5", "G#4"), (46.5, 1.2, "D#5", "C5"),
+    ]
+
+    loop_dur = len(bars_spec) * 4.0 * beat
+    rng = np.random.default_rng(1212)
+    drum_hi = synth_deep_frame_drum(True)
+    drum_lo = synth_deep_frame_drum(False)
+
+    def fill(buf: np.ndarray, base_t: float) -> None:
+        for bi, (bass, organ_ch, choir_ch, str_arp) in enumerate(bars_spec):
+            tb = base_t + bi * 4.0 * beat
+            # 1. Towering dark cathedral pipe-organ chords!
+            mix_at(buf, synth_pipe_organ([note_freq(n) for n in organ_ch], 4.0 * beat + 0.25, bright_hz=2350.0, rng=rng), tb, 0.34, 0.0)
+
+            # 2. Haunted spectral choir cathedral swells
+            mix_at(buf, synth_choir_pad([note_freq(n) for n in choir_ch], 4.0 * beat + 0.35), tb, 0.30, 0.0)
+
+            # 3. Driving frantic violin/strings spiccato 8th-note arpeggios!
+            for si, snn in enumerate(str_arp):
+                ts = tb + si * 0.5 * beat
+                pan = -0.55 + 1.10 * (si / 7.0)
+                mix_at(buf, synth_spiccato_string(note_freq(snn), 0.46 * beat, bright_hz=2300.0, rng=rng), ts, 0.20 if si % 2 == 0 else 0.14, pan)
+            # Driving bass cello 8th ostinato for relentless final-boss momentum
+            for si in range(8):
+                ts = tb + si * 0.5 * beat
+                mix_at(buf, synth_spiccato_string(note_freq(bass) * 2.0, 0.42 * beat, bright_hz=1200.0, rng=rng), ts, 0.22 if si in (0, 3, 6) else 0.14, -0.14)
+
+            # 4. Crushing war-timpani & battle drums!
+            mix_at(buf, synth_war_timpani(note_freq(bass) * 2.0 if bass.endswith("1") else note_freq(bass), 0.60, accent=1.05, rng=rng), tb, 0.38, 0.0)
+            mix_at(buf, drum_hi, tb, 0.26, -0.06)
+            mix_at(buf, drum_lo, tb + 0.5 * beat, 0.16, 0.10)
+            mix_at(buf, drum_hi, tb + 1.5 * beat, 0.22, -0.10)
+            mix_at(buf, synth_war_timpani(note_freq(bass) * 2.0 if bass.endswith("1") else note_freq(bass), 0.48, accent=0.82, rng=rng), tb + 2.0 * beat, 0.30, 0.12)
+            mix_at(buf, drum_lo, tb + 2.5 * beat, 0.20, -0.10)
+            mix_at(buf, drum_hi, tb + 3.0 * beat, 0.24, 0.06)
+            mix_at(buf, drum_lo, tb + 3.5 * beat, 0.20, 0.0)
+            if bi in (3, 7, 11):
+                for k in range(4):
+                    mix_at(buf, synth_war_timpani(note_freq("G#2"), 0.28, accent=0.62 + 0.12 * k, rng=rng), tb + (3.0 + k * 0.25) * beat, 0.26, -0.16 + 0.11 * k)
+
+            # 5. Monumental bronze cathedral bell tolls on section downbeats!
+            if bi in (0, 4, 8):
+                mix_at(buf, synth_cathedral_bell(note_freq("C#4") if bi != 8 else note_freq("E4"), 2.4, rng), tb, 0.22, 0.32 if bi == 4 else -0.32)
+
+        # 6. Soaring tragic dark-fantasy brass + legato violin climax melody!
+        for i, (sb, db, lead, harm) in enumerate(melody):
+            t_n = base_t + sb * beat
+            mix_at(buf, synth_brass_horn(note_freq(lead), db * beat * 0.94, brightness=1.06, scoop_cents=-18.0, section=True), t_n, 0.36, -0.08)
+            mix_at(buf, synth_legato_violin(note_freq(lead), db * beat * 0.96, vibrato=0.009, bright_hz=2800.0, seed=i + 120), t_n, 0.30, 0.14)
+            mix_at(buf, synth_brass_horn(note_freq(harm), db * beat * 0.90, brightness=0.78, scoop_cents=-10.0, section=False), t_n, 0.18, -0.24)
+
+    loop = render_seamless_loop(loop_dur, fill, wet=0.40, decay=0.70, lp_hz=3500.0, seed=1212)
+    loop = peak_soft_limit(loop, 1.32)
+    save_ogg("bgm_boss_sovereign", loop, peak_db=-3.0)
+
+
+def build_bgm_ending() -> None:
+    """bgm_ending.ogg — Game Outro / Ending Theme (88 BPM, D Major, 8 bars = 21.82s).
+    Emotional, triumphant, bittersweet anime ending credits theme: lush warm Celtic harp,
+    soaring legato cello & violin resolution, gentle warm French horn swells, sunlit shimmer!
+    """
+    bpm = 88.0
+    beat = 60.0 / bpm
+    # 8 bars in 4/4 = 32 beats -> 21.82s seamless emotional credits loop!
+    chords = [
+        # (bass, horn_swell, harp_arp_8ths, shimmer_note)
+        ("D2",  "A3",  ["D3", "A3", "E4", "F#4", "A4", "F#4", "E4", "A3"],  "F#5"),  # Dmaj9
+        ("C#2", "A3",  ["C#3", "A3", "E4", "A4", "C#5", "A4", "E4", "A3"],  "E5"),   # A/C#
+        ("B1",  "F#3", ["B2", "F#3", "A3", "D4", "F#4", "D4", "A3", "F#3"], "D5"),   # Bm7
+        ("F#1", "C#3", ["F#2", "C#3", "A3", "C#4", "F#4", "C#4", "A3", "C#3"], "C#5"),  # F#m7
+        ("G2",  "D3",  ["G3", "D4", "F#4", "B4", "D5", "B4", "F#4", "D4"],  "B5"),   # Gmaj7
+        ("F#2", "D3",  ["F#3", "A3", "D4", "F#4", "A4", "F#4", "D4", "A3"], "A5"),   # D/F#
+        ("E2",  "B2",  ["E3", "B3", "D4", "G4", "B4", "G4", "D4", "B3"],    "G5"),   # Em7
+        ("A1",  "E3",  ["A2", "E3", "A3", "D4", "E4", "C#4", "A3", "E3"],   "A5"),   # A7sus4 -> A
+    ]
+
+    # Heartfelt soaring legato violin & cello anime-ending melody
+    melody = [
+        # Bars 1-2: Dawn sunlight breaking over the surface
+        (0.0, 1.5, "F#4"), (1.5, 0.5, "G4"), (2.0, 1.0, "A4"), (3.0, 1.0, "D5"),
+        (4.0, 2.0, "C#5"), (6.0, 1.5, "A4"), (7.5, 0.5, "B4"),
+        # Bars 3-4: Bittersweet memory of the delve
+        (8.0, 1.5, "D5"), (9.5, 0.5, "C#5"), (10.0, 1.0, "B4"), (11.0, 1.0, "A4"),
+        (12.0, 3.0, "A4"), (15.0, 1.0, "F#4"),
+        # Bars 5-6: Emotional soaring lift!
+        (16.0, 1.5, "B4"), (17.5, 0.5, "C#5"), (18.0, 1.0, "D5"), (19.0, 1.0, "F#5"),
+        (20.0, 2.0, "E5"), (22.0, 1.5, "D5"), (23.5, 0.5, "A4"),
+        # Bars 7-8: Warm triumphant resolution home
+        (24.0, 1.5, "B4"), (25.5, 0.5, "D5"), (26.0, 1.0, "G5"), (27.0, 1.0, "F#5"),
+        (28.0, 2.0, "E5"), (30.0, 1.75, "C#5"),
+    ]
+
+    # Warm cello counter-voice on bars 5-8
+    cello_counter = [
+        (16.0, 3.6, "G3"), (20.0, 3.6, "F#3"), (24.0, 3.6, "G3"), (28.0, 3.6, "E3"),
+    ]
+
+    loop_dur = len(chords) * 4.0 * beat
+    rng = np.random.default_rng(1313)
+
+    def fill(buf: np.ndarray, base_t: float) -> None:
+        for bi, (bass, horn_n, arp, shim_n) in enumerate(chords):
+            tb = base_t + bi * 4.0 * beat
+            # Lush warm bowed cello/strings ensemble cradle
+            mix_at(buf, synth_warm_strings(note_freq(bass) * (2.0 if bass.endswith("1") else 1.0), 4.0 * beat + 0.45, bright_hz=1450.0), tb, 0.28, 0.0)
+
+            # Gentle warm French horn swells cradling the harmonies
+            mix_at(buf, synth_brass_horn(note_freq(horn_n), 3.6 * beat, brightness=0.58, scoop_cents=-10.0, section=True), tb + 0.25 * beat, 0.22, -0.24 if bi % 2 == 0 else 0.24)
+
+            # Lush warm Celtic harp rolling arpeggios
+            for si, nn in enumerate(arp):
+                ts = tb + si * 0.5 * beat
+                pan = -0.48 + 0.96 * (si / 7.0)
+                vel = 0.27 if si in (0, 4) else 0.20
+                mix_at(buf, synth_nylon_harp(note_freq(nn), 1.85, warmth=0.45, rng=rng), ts, vel, pan)
+
+            # Sunlit celesta shimmer sparkles
+            mix_at(buf, synth_celesta(note_freq(shim_n) * 2.0 if note_freq(shim_n) < 700.0 else note_freq(shim_n), 1.8, shimmer=0.30), tb, 0.12, 0.36 if bi % 2 == 0 else -0.36)
+            mix_at(buf, synth_celesta(note_freq(arp[4]), 1.3, shimmer=0.22), tb + 2.0 * beat, 0.09, -0.28 if bi % 2 == 0 else 0.28)
+
+        # Soaring emotional legato violin & warm cello lead!
+        for i, (sb, db, nn) in enumerate(melody):
+            t_n = base_t + sb * beat
+            mix_at(buf, synth_legato_violin(note_freq(nn), db * beat * 0.98, vibrato=0.009, bright_hz=2850.0, seed=i + 130), t_n, 0.38, 0.06)
+            # Subtle warm ocarina halo on bars 5-8 for sunlit anime nostalgia
+            if sb >= 16.0:
+                mix_at(buf, synth_warm_ocarina(note_freq(nn), db * beat * 0.94, vibrato=0.008, seed=i + 230), t_n, 0.14, -0.14)
+
+        for i, (sb, db, nn) in enumerate(cello_counter):
+            mix_at(buf, synth_legato_violin(note_freq(nn), db * beat, vibrato=0.006, bright_hz=1400.0, seed=i + 330), base_t + sb * beat, 0.22, -0.20)
+
+    loop = render_seamless_loop(loop_dur, fill, wet=0.42, decay=0.72, lp_hz=3700.0, seed=1313)
+    save_ogg("bgm_ending", loop, peak_db=-3.0)
+
+
+# =============================================================================
+# NEW CLEARED-TILE FLAG, BOSS, & M.E.G.A. SFX (8 Tracks)
+# =============================================================================
+
+def build_sfx_flag_cleared_place() -> None:
+    """sfx_flag_cleared_place.wav (~0.16s) — Placing a marker flag on an ALREADY-CLEARED tile.
+    Clearly distinct from sfx_flag_place.wav: crisp glassy slate-pin chime / silver tack tap
+    on bare stone (clean resonant stone click + airy high fifth ping E5-B5)!
+    """
+    rng = np.random.default_rng(2101)
+    dur = 0.16
+    n = int(SR * dur)
+    t = np.arange(n) / SR
+    buf = np.zeros((n, 2), dtype=np.float64)
+
+    # 1. Clean resonant bare-stone silver-tack tap (0.000s, crisp & glassy)
+    tap_l = fft_filter(rng.standard_normal(n), lo_hz=2600.0, hi_hz=8800.0, order=4) * np.exp(-t / 0.0045) * 0.72
+    tap_r = fft_filter(rng.standard_normal(n), lo_hz=2600.0, hi_hz=8800.0, order=4) * np.exp(-t / 0.0045) * 0.72
+    slate_click = np.sin(2.0 * np.pi * 1760.0 * t) * np.exp(-t / 0.009) * 0.42
+    buf[:, 0] += tap_l + slate_click
+    buf[:, 1] += tap_r + slate_click
+
+    # 2. Airy glassy silver-pin fifth ping: E5 (659.25Hz) -> B5 (987.77Hz)
+    f_e5 = note_freq("E5")
+    f_b5 = note_freq("B5")
+    ping1 = (
+        0.75 * np.sin(2.0 * np.pi * f_e5 * t) * np.exp(-t / 0.045)
+        + 0.48 * np.sin(2.0 * np.pi * f_e5 * 2.0 * t) * np.exp(-t / 0.032)
+        + 0.22 * np.sin(2.0 * np.pi * f_e5 * 3.0 * t) * np.exp(-t / 0.018)
+    ) * np.clip(t / 0.0012, 0.0, 1.0)
+    mix_at(buf, ping1, 0.0, 0.78, -0.18)
+
+    t2 = np.arange(int(SR * 0.13)) / SR
+    ping2 = (
+        0.82 * np.sin(2.0 * np.pi * f_b5 * t2) * np.exp(-t2 / 0.055)
+        + 0.44 * np.sin(2.0 * np.pi * f_b5 * 2.0 * t2) * np.exp(-t2 / 0.035)
+        + 0.20 * np.sin(2.0 * np.pi * f_b5 * 3.0 * t2) * np.exp(-t2 / 0.020)
+    ) * np.clip(t2 / 0.0015, 0.0, 1.0)
+    mix_at(buf, ping2, 0.028, 0.85, 0.20)
+
+    out = stereo_reverb_custom(buf, wet=0.18, decay=0.28, ir_sec=0.55, lp_hz=7200.0, hp_hz=350.0, seed=2102)
+    out = fade_edges(peak_soft_limit(out, 1.15), 0.0006, 0.022)
+    save_wav("sfx_flag_cleared_place.wav", out, peak_db=-1.6)
+
+
+def build_sfx_flag_cleared_remove() -> None:
+    """sfx_flag_cleared_remove.wav (~0.14s) — Removing a marker flag from an ALREADY-CLEARED tile.
+    Light metallic pin-lift sparkle (short descending delicate clink B5-E5 off bare tile).
+    """
+    rng = np.random.default_rng(2201)
+    dur = 0.14
+    n = int(SR * dur)
+    t = np.arange(n) / SR
+    buf = np.zeros((n, 2), dtype=np.float64)
+
+    # 1. Delicate metallic pin-lift off bare stone
+    lift_l = fft_filter(rng.standard_normal(n), lo_hz=3200.0, hi_hz=9600.0, order=4) * np.exp(-t / 0.0038) * 0.52
+    lift_r = fft_filter(rng.standard_normal(n), lo_hz=3200.0, hi_hz=9600.0, order=4) * np.exp(-t / 0.0038) * 0.52
+    buf[:, 0] += lift_l
+    buf[:, 1] += lift_r
+
+    # 2. Descending delicate sparkle clink: B5 (987.77Hz) -> E5 (659.25Hz)
+    f_b5 = note_freq("B5")
+    f_e5 = note_freq("E5")
+    clink1 = (
+        0.78 * np.sin(2.0 * np.pi * f_b5 * t) * np.exp(-t / 0.036)
+        + 0.42 * np.sin(2.0 * np.pi * f_b5 * 2.0 * t) * np.exp(-t / 0.024)
+        + 0.18 * np.sin(2.0 * np.pi * f_b5 * 3.02 * t) * np.exp(-t / 0.014)
+    ) * np.clip(t / 0.001, 0.0, 1.0)
+    mix_at(buf, clink1, 0.0, 0.78, 0.20)
+
+    t2 = np.arange(int(SR * 0.11)) / SR
+    clink2 = (
+        0.80 * np.sin(2.0 * np.pi * f_e5 * t2) * np.exp(-t2 / 0.044)
+        + 0.36 * np.sin(2.0 * np.pi * f_e5 * 2.0 * t2) * np.exp(-t2 / 0.026)
+        + 0.16 * np.sin(2.0 * np.pi * f_e5 * 3.0 * t2) * np.exp(-t2 / 0.015)
+    ) * np.clip(t2 / 0.0012, 0.0, 1.0)
+    mix_at(buf, clink2, 0.026, 0.76, -0.20)
+
+    out = stereo_reverb_custom(buf, wet=0.16, decay=0.26, ir_sec=0.50, lp_hz=7200.0, hp_hz=380.0, seed=2202)
+    out = fade_edges(peak_soft_limit(out, 1.15), 0.0006, 0.020)
+    save_wav("sfx_flag_cleared_remove.wav", out, peak_db=-2.0)
+
+
+def build_sfx_boss_alert() -> None:
+    """sfx_boss_alert.wav (~1.45s) — Dramatic Boss Floor entry horn & warning bell:
+    deep ominous cathedral brass horn blast + resonant iron war-bell toll +
+    trembling sub-bass swell announcing a Boss Floor!
+    """
+    rng = np.random.default_rng(2301)
+    dur = 1.45
+    n = int(SR * dur)
+    t = np.arange(n) / SR
+    buf = np.zeros((n, 2), dtype=np.float64)
+
+    # 1. Trembling sub-bass ominous swell (55Hz -> 38Hz with dread pulse)
+    f_sub = 38.0 + 17.0 * np.exp(-t / 0.25)
+    ph_sub = 2.0 * np.pi * np.cumsum(f_sub) / SR
+    trem = 1.0 + 0.16 * np.sin(2.0 * np.pi * 6.5 * t)
+    sub = np.sin(ph_sub) * trem * np.clip(t / 0.04, 0.0, 1.0) * np.exp(-t / 0.72)
+    mix_at(buf, peak_soft_limit(sub, 1.4), 0.0, 0.88, 0.0)
+
+    # 2. Deep ominous cathedral brass horn blast (D2 + A2 + Eb3 dark Phrygian boss warning!)
+    mix_at(buf, synth_brass_horn(note_freq("D2") * 2.0, 1.25, brightness=1.12, scoop_cents=-45.0, section=True), 0.02, 0.85, -0.18)
+    mix_at(buf, synth_brass_horn(note_freq("A2") * 2.0, 1.22, brightness=1.05, scoop_cents=-30.0, section=True), 0.03, 0.65,  0.18)
+    mix_at(buf, synth_brass_horn(note_freq("Eb3") * 2.0, 1.15, brightness=1.18, scoop_cents=-20.0, section=True), 0.08, 0.50,  0.00)
+
+    # 3. Resonant iron war-bell toll + heavy metallic strike (t=0.00s & menacing echo toll t=0.44s)
+    mix_at(buf, synth_cathedral_bell(note_freq("D3"), 1.42, rng), 0.00, 0.76, -0.12)
+    mix_at(buf, synth_anvil_strike(0.55, rng, pitch_scale=0.68, velocity=0.72), 0.00, 0.45, 0.10)
+    mix_at(buf, synth_cathedral_bell(note_freq("Eb3"), 1.00, rng), 0.44, 0.42,  0.22)
+
+    # 4. Dark cavern rumble breath
+    for ch in range(2):
+        rumble = fft_filter(rng.standard_normal(n), lo_hz=35.0, hi_hz=280.0, order=4) * np.clip(t / 0.06, 0.0, 1.0) * np.exp(-t / 0.58) * 0.48
+        buf[:, ch] += rumble
+
+    out = stereo_reverb_custom(buf, wet=0.36, decay=0.68, ir_sec=1.65, lp_hz=3600.0, seed=2302)
+    out = fade_edges(peak_soft_limit(out, 1.25), 0.002, 0.12)
+    save_wav("sfx_boss_alert.wav", out, peak_db=-0.7)
+
+
+def build_sfx_boss_spell() -> None:
+    """sfx_boss_spell.wav (~0.78s) — Menacing dark spell cast chime for Shroud / Mirror / Tithe:
+    reverse-whoosh crystal warp + dark arcane harmonic chime + menacing sub-pulse!
+    """
+    rng = np.random.default_rng(2401)
+    dur = 0.78
+    n = int(SR * dur)
+    t = np.arange(n) / SR
+    buf = np.zeros((n, 2), dtype=np.float64)
+
+    # 1. Reverse-whoosh crystal warp suction (0.00..0.24s)
+    n_w = int(SR * 0.24)
+    tw = np.arange(n_w) / SR
+    uw = tw / 0.24
+    w_env = (uw ** 2.3) * np.clip((0.24 - tw) / 0.010, 0.0, 1.0)
+    w_cut = 320.0 + 3800.0 * (uw ** 2.1)
+    wl = svf_filter_sweep(rng.standard_normal(n_w), w_cut, q=3.6, mode="bp") * w_env
+    wr = svf_filter_sweep(rng.standard_normal(n_w), w_cut * 1.08, q=3.6, mode="bp") * w_env
+    w_tone = np.sin(2.0 * np.pi * np.cumsum(380.0 + 960.0 * (uw ** 2.4)) / SR) * w_env * 0.42
+    mix_at(buf, np.stack([wl, wr], axis=-1) * 0.85 + pan_stereo(w_tone, 0.0), 0.0, 0.88, 0.0)
+
+    # 2. Menacing dark sub-pulse drop at spell release (t=0.21s: 105Hz -> 38Hz)
+    ts = np.arange(int(SR * 0.52)) / SR
+    f_sub = 38.0 + 67.0 * np.exp(-ts / 0.085)
+    sub = np.sin(2.0 * np.pi * np.cumsum(f_sub) / SR) * np.exp(-ts / 0.22) * np.clip(ts / 0.004, 0.0, 1.0)
+    mix_at(buf, peak_soft_limit(sub, 1.4), 0.21, 0.92, 0.0)
+
+    # 3. Dark arcane harmonic chime (crystalline tritone/diminished cluster: F#5, C6, G#6, D#6)
+    arcane_notes = [
+        (0.21, "F#5", 0.62, -0.38),
+        (0.23, "C6",  0.66,  0.38),
+        (0.26, "D#6", 0.50, -0.22),
+        (0.30, "G#6", 0.34,  0.26),
+    ]
+    for st, nn, g, pan in arcane_notes:
+        mix_at(buf, synth_celesta(note_freq(nn), 0.48, shimmer=0.45), st, g, pan)
+        # Subtle eerie detuned spectral ring
+        tc = np.arange(int(SR * 0.42)) / SR
+        f0 = note_freq(nn) * 1.008
+        sh = np.sin(2.0 * np.pi * f0 * tc) * np.exp(-tc / 0.16) * (0.6 + 0.4 * np.cos(2.0 * np.pi * 11.0 * tc))
+        mix_at(buf, sh, st, g * 0.32, -pan)
+
+    out = stereo_reverb_custom(buf, wet=0.34, decay=0.60, ir_sec=1.30, lp_hz=4800.0, seed=2402)
+    out = fade_edges(peak_soft_limit(out, 1.20), 0.002, 0.08)
+    save_wav("sfx_boss_spell.wav", out, peak_db=-0.9)
+
+
+def build_sfx_boss_defeat() -> None:
+    """sfx_boss_defeat.wav (~2.80s) — Research-backed super-satisfying Boss-Slain celebration!
+    Combines:
+      1. Deep Elden Ring / Dark Souls resonant bass shockwave + shattering dark crystal burst (0.0-0.55s)
+      2. Ethereal Hollow Knight ascending crystalline soul-release shimmer (0.35-1.25s)
+      3. Triumphant Zelda soaring golden brass & lush harp major-9th resolution chord (0.65-2.80s)!
+    """
+    rng = np.random.default_rng(2501)
+    dur = 2.80
+    n = int(SR * dur)
+    t = np.arange(n) / SR
+    buf = np.zeros((n, 2), dtype=np.float64)
+
+    # --- LAYER 1 (0.00..0.60s): Elden Ring "Demigod Felled" deep resonant shockwave + dark crystal burst ---
+    t_imp = np.arange(int(SR * 1.15)) / SR
+    f_boom = 28.0 + 64.0 * np.exp(-t_imp / 0.14)
+    ph_boom = 2.0 * np.pi * np.cumsum(f_boom) / SR
+    boom = (
+        1.15 * np.sin(ph_boom) * np.exp(-t_imp / 0.46)
+        + 0.48 * np.sin(2.0 * ph_boom) * np.exp(-t_imp / 0.28)
+        + 0.24 * np.sin(3.0 * ph_boom) * np.exp(-t_imp / 0.16)
+    ) * np.clip(t_imp / 0.004, 0.0, 1.0)
+    mix_at(buf, peak_soft_limit(boom, 1.45), 0.0, 1.05, 0.0)
+    # Monumental bronze cathedral bell strike anchoring the "Demigod Felled" gravitas
+    mix_at(buf, synth_cathedral_bell(note_freq("D3"), 1.65, rng), 0.0, 0.56, 0.0)
+
+    # Shattering dark obsidian/eclipse crystal burst scattering across stereo (0.02..0.48s)
+    shard_freqs = [1840.0, 2460.0, 3120.0, 3890.0, 2750.0, 4420.0, 5180.0, 2190.0, 3480.0, 4860.0]
+    for i, f_sh in enumerate(shard_freqs):
+        st = 0.015 + i * 0.026 + rng.uniform(0.0, 0.012)
+        pan = -0.68 + 1.36 * ((i * 7) % 10) / 9.0
+        mix_at(buf, synth_coin_hit(f_sh, 0.20, rng, brightness=1.15), st, 0.28, pan)
+    crack_l = fft_filter(rng.standard_normal(int(SR * 0.25)), lo_hz=1400.0, hi_hz=8200.0, order=4) * np.exp(-np.arange(int(SR * 0.25)) / (SR * 0.048))
+    crack_r = fft_filter(rng.standard_normal(int(SR * 0.25)), lo_hz=1400.0, hi_hz=8200.0, order=4) * np.exp(-np.arange(int(SR * 0.25)) / (SR * 0.048))
+    mix_at(buf, np.stack([crack_l, crack_r], axis=-1), 0.008, 0.42, 0.0)
+
+    # --- LAYER 2 (0.35..1.25s): Hollow Knight ascending crystalline soul-release shimmer ---
+    soul_arp = ["D5", "E5", "F#5", "A5", "B5", "D6", "E6", "F#6"]
+    for i, nn in enumerate(soul_arp):
+        st = 0.35 + i * 0.072
+        pan = -0.58 + 1.16 * (i / (len(soul_arp) - 1))
+        mix_at(buf, synth_celesta(note_freq(nn), 0.85, shimmer=0.38), st, 0.34 - i * 0.015, pan)
+        mix_at(buf, synth_nylon_harp(note_freq(nn) * 0.5, 1.10, warmth=0.45, rng=rng), st, 0.28, -pan * 0.55)
+    # Ethereal ascending soul-mist choir bloom
+    soul_choir = synth_choir_pad([note_freq("D4"), note_freq("F#4"), note_freq("A4"), note_freq("E5")], 2.15)
+    mix_at(buf, soul_choir, 0.45, 0.62, 0.0)
+
+    # --- LAYER 3 (0.65..2.80s): Zelda Boss Clear soaring golden brass & lush harp Dmaj9 triumph! ---
+    # Triumphant brass pickup A4 -> soaring D5 + full majestic Dmaj9 resolution!
+    mix_at(buf, synth_brass_horn(note_freq("A4"), 0.26, brightness=1.12, scoop_cents=-22.0, section=True), 0.64, 0.55, -0.08)
+    mix_at(buf, synth_brass_horn(note_freq("B4"), 0.22, brightness=1.14, scoop_cents=-16.0, section=True), 0.86, 0.58,  0.08)
+    brass_chord = [
+        ("D3", 0.54, -0.40), ("A3", 0.48,  0.38), ("F#4", 0.52, -0.24),
+        ("A4", 0.50,  0.24), ("D5", 0.64,  0.00), ("E5", 0.40,  0.16), ("F#5", 0.36, -0.16),
+    ]
+    for nn, g, pan in brass_chord:
+        mix_at(buf, synth_brass_horn(note_freq(nn), 1.62, brightness=1.18, scoop_cents=-14.0, section=True), 1.04, g, pan)
+    # Deep orchestral timpani & warm cello triumph foundation at t=1.04s
+    mix_at(buf, synth_war_timpani(note_freq("D2"), 0.90, accent=0.95, rng=rng), 1.04, 0.58, 0.0)
+    mix_at(buf, synth_warm_strings(note_freq("D2"), 1.68, bright_hz=1150.0), 1.02, 0.52, 0.0)
+
+    # Lush cascading golden harp glissando crowning the Dmaj9 resolution (1.06..1.85s)
+    gliss = ["D4", "E4", "F#4", "A4", "B4", "D5", "E5", "F#5", "A5", "D6", "F#6"]
+    for i, nn in enumerate(gliss):
+        st = 1.06 + i * 0.052
+        pan = -0.62 + 1.24 * (i / (len(gliss) - 1))
+        mix_at(buf, synth_nylon_harp(note_freq(nn), 1.15, warmth=0.46, rng=rng), st, 0.38, pan)
+        if i >= 5:
+            mix_at(buf, synth_celesta(note_freq(nn), 0.92, shimmer=0.30), st, 0.22, -pan * 0.4)
+
+    out = stereo_reverb_custom(buf, wet=0.40, decay=0.74, ir_sec=2.10, lp_hz=4800.0, seed=2502)
+    out = fade_edges(peak_soft_limit(out, 1.20), 0.002, 0.16)
+    save_wav("sfx_boss_defeat.wav", out, peak_db=-0.6)
+
+
+def build_sfx_boss_execute() -> None:
+    """sfx_boss_execute.wav (~2.40s) — Sekiro / DOOM Eternal Execution Finisher!
+      1. Metallic katana/greatsword razor draw & focus chime (0.00..0.22s)
+      2. Sudden 120ms DRAMATIC HITSTOP SILENCE (0.22..0.34s)!
+      3. Colossal crimson blade-cleave impact + sub-bass drop + exploding shattered
+         glass/eclipse crown resonance + ringing cold-steel blade finish (0.34..2.40s)!
+    """
+    rng = np.random.default_rng(2601)
+    dur = 2.40
+    n = int(SR * dur)
+    buf_pre = np.zeros((n, 2), dtype=np.float64)
+    buf_post = np.zeros((n, 2), dtype=np.float64)
+
+    # --- PHASE 1 (0.00..0.22s): Metallic katana/greatsword razor draw & Sekiro focus chime ---
+    n_draw = int(SR * 0.215)
+    td = np.arange(n_draw) / SR
+    ud = td / 0.215
+    draw_env = np.clip(td / 0.015, 0.0, 1.0) * np.clip((0.212 - td) / 0.014, 0.0, 1.0)
+    # Rising razor-steel scabbard scrape (2200Hz -> 6900Hz)
+    scrape_cut = 2200.0 + 4700.0 * (ud ** 1.5)
+    sc_l = svf_filter_sweep(rng.standard_normal(n_draw), scrape_cut, q=4.2, mode="bp") * draw_env
+    sc_r = svf_filter_sweep(rng.standard_normal(n_draw), scrape_cut * 1.06, q=4.2, mode="bp") * draw_env
+    ring_f = 1850.0 + 1650.0 * (ud ** 1.8)
+    steel_ring = np.sin(2.0 * np.pi * np.cumsum(ring_f) / SR) * draw_env * 0.42
+    mix_at(buf_pre, np.stack([sc_l, sc_r], axis=-1) * 0.90 + pan_stereo(steel_ring, -0.15), 0.0, 0.86, 0.0)
+    # Crisp Sekiro red-dot focus lock-on glint chime at t=0.095s (decays cleanly before 0.22s!)
+    tf = np.arange(int(SR * 0.12)) / SR
+    focus = (
+        0.75 * np.sin(2.0 * np.pi * note_freq("A5") * tf) * np.exp(-tf / 0.032)
+        + 0.55 * np.sin(2.0 * np.pi * note_freq("E6") * tf) * np.exp(-tf / 0.025)
+    ) * np.clip(tf / 0.001, 0.0, 1.0) * np.clip((0.12 - tf) / 0.015, 0.0, 1.0)
+    mix_at(buf_pre, focus, 0.095, 0.72, 0.20)
+
+    # --- PHASE 2 (0.22..0.34s): SUDDEN 120ms DRAMATIC HITSTOP SILENCE! ---
+    # We keep buf_pre completely dry/gated before 0.225s so 0.225..0.340s is razor-sharp silence!
+    gate_end = int(0.225 * SR)
+    fade_g = int(0.012 * SR)
+    buf_pre[gate_end - fade_g : gate_end] *= np.linspace(1.0, 0.0, fade_g)[:, None]
+    buf_pre[gate_end:] = 0.0
+
+    # --- PHASE 3 (0.34..2.40s): COLOSSAL CRIMSON BLADE-CLEAVE + SUB-BASS DROP + ECLIPSE CROWN SHATTER! ---
+    t_cleave = 0.340
+
+    # 3a. Razor-sharp supersonic crimson steel cleave transient (0.340s)
+    tsl = np.arange(int(SR * 0.35)) / SR
+    cleave_whip = (
+        fft_filter(rng.standard_normal(len(tsl)), lo_hz=1800.0, hi_hz=11800.0, order=4) * np.exp(-tsl / 0.026) * 1.15
+        + np.sin(2.0 * np.pi * np.cumsum(5400.0 * np.exp(-tsl / 0.022) + 1280.0) / SR) * np.exp(-tsl / 0.048) * 0.65
+        + np.sin(2.0 * np.pi * np.cumsum(1420.0 * np.exp(-tsl / 0.030) + 280.0) / SR) * np.exp(-tsl / 0.065) * 0.52
+    ) * np.clip(tsl / 0.0008, 0.0, 1.0)
+    mix_at(buf_post, peak_soft_limit(cleave_whip, 1.50), t_cleave, 1.10, 0.0)
+
+    # 3b. DOOM Eternal / Sekiro colossal sub-bass drop (118Hz -> 24Hz saturated tectonic impact!)
+    tb = np.arange(int(SR * 1.55)) / SR
+    f_sub = 24.0 + 94.0 * np.exp(-tb / 0.095)
+    ph_sub = 2.0 * np.pi * np.cumsum(f_sub) / SR
+    sub_drop = (
+        1.25 * np.sin(ph_sub) * np.exp(-tb / 0.52)
+        + 0.65 * np.sin(2.0 * ph_sub) * np.exp(-tb / 0.34)
+        + 0.38 * np.sin(3.0 * ph_sub) * np.exp(-tb / 0.22)
+    ) * np.clip(tb / 0.003, 0.0, 1.0)
+    mix_at(buf_post, asym_saturate(sub_drop, drive=2.1), t_cleave + 0.004, 1.25, 0.0)
+
+    # Tectonic blast mid-low punch & rumble
+    for ch in range(2):
+        roar = fft_filter(rng.standard_normal(len(tb)), lo_hz=30.0, hi_hz=360.0, order=4) * np.clip(tb / 0.01, 0.0, 1.0) * np.exp(-tb / 0.42) * 0.85
+        mix_at(buf_post, pan_stereo(roar, -0.5 if ch == 0 else 0.5), t_cleave + 0.006, 0.65, 0.0)
+
+    # 3c. Exploding shattered glass / eclipse crown resonance (wide stereo burst 0.36..1.25s!)
+    crown_shards = [
+        (0.355, 2280.0, 0.65, -0.65), (0.372, 3140.0, 0.70,  0.62), (0.390, 4180.0, 0.62, -0.42),
+        (0.412, 2690.0, 0.68,  0.48), (0.438, 4920.0, 0.58, -0.72), (0.468, 3580.0, 0.60,  0.34),
+        (0.505, 5420.0, 0.52, -0.26), (0.548, 2940.0, 0.50,  0.68), (0.598, 4460.0, 0.44, -0.54),
+        (0.655, 3780.0, 0.40,  0.40), (0.720, 5120.0, 0.34, -0.32), (0.795, 3260.0, 0.28,  0.24),
+    ]
+    for st, f_s, g, pan in crown_shards:
+        mix_at(buf_post, synth_coin_hit(f_s, 0.26, rng, brightness=1.22), st, g, pan)
+    # Dark eclipse crown fracture bronze bell clang
+    mix_at(buf_post, synth_cathedral_bell(note_freq("C#3"), 1.75, rng), t_cleave + 0.012, 0.62, 0.0)
+    mix_at(buf_post, synth_anvil_strike(0.70, rng, pitch_scale=1.18, velocity=0.95), t_cleave + 0.008, 0.58, -0.15)
+
+    # 3d. Noble ringing cold-steel blade resonance finish (0.38..2.30s)
+    tr = np.arange(int(SR * 1.92)) / SR
+    steel_fin = (
+        0.52 * np.sin(2.0 * np.pi * 1680.0 * tr) * np.exp(-tr / 0.68) * (1.0 + 0.14 * np.cos(2.0 * np.pi * 4.5 * tr))
+        + 0.30 * np.sin(2.0 * np.pi * 3365.0 * tr) * np.exp(-tr / 0.42)
+        + 0.16 * np.sin(2.0 * np.pi * 5042.0 * tr) * np.exp(-tr / 0.24)
+    ) * np.clip(tr / 0.012, 0.0, 1.0)
+    mix_at(buf_post, steel_fin, t_cleave + 0.030, 0.38, 0.18)
+
+    # Apply lush cavern reverb ONLY to Phase 3 so Phase 2 stays a razor-clean 120ms hitstop silence!
+    post_wet = stereo_reverb_custom(buf_post, wet=0.34, decay=0.66, ir_sec=1.80, lp_hz=5600.0, seed=2602)
+    # Zero out any pre-cleave bleed just in case
+    post_wet[: int(t_cleave * SR)] = 0.0
+    out = buf_pre + post_wet
+    out = fade_edges(peak_soft_limit(out, 1.28), 0.001, 0.14)
+    save_wav("sfx_boss_execute.wav", out, peak_db=-0.5)
+
+
+def build_sfx_mega_adapt() -> None:
+    """sfx_mega_adapt.wav (~0.85s) — Terrifying metallic P.E.K.K.A.-inspired armored surge +
+    warning harmonic when M.E.G.A. blocks a one-shot and adapts!
+    """
+    rng = np.random.default_rng(2701)
+    dur = 0.85
+    n = int(SR * dur)
+    t = np.arange(n) / SR
+    buf = np.zeros((n, 2), dtype=np.float64)
+
+    # 1. Heavy armored iron plate lock-slam (t=0.00s)
+    mix_at(buf, synth_anvil_strike(0.45, rng, pitch_scale=0.72, velocity=1.08), 0.0, 0.92, 0.0)
+    ts = np.arange(int(SR * 0.22)) / SR
+    thud = np.sin(2.0 * np.pi * np.cumsum(165.0 * np.exp(-ts / 0.03) + 46.0) / SR) * np.exp(-ts / 0.09)
+    mix_at(buf, peak_soft_limit(thud, 1.5), 0.0, 0.95, 0.0)
+
+    # 2. Rising menacing metallic P.E.K.K.A. power-up surge (0.06..0.76s: 110Hz -> 330Hz)
+    tp = np.arange(int(SR * 0.72)) / SR
+    up = tp / 0.72
+    f_hum = 110.0 * (2.0 ** (1.58 * (up ** 1.35)))  # 110Hz -> ~330Hz
+    ph_hum = 2.0 * np.pi * np.cumsum(f_hum) / SR
+    # Robotic armored metallic harmonic stack + subtle ring-mod growl
+    hum = (
+        0.95 * np.sin(ph_hum)
+        + 0.62 * np.sin(2.0 * ph_hum)
+        + 0.44 * np.sin(3.0 * ph_hum)
+        + 0.30 * np.sin(4.0 * ph_hum)
+        + 0.20 * np.sin(5.0 * ph_hum)
+    )
+    hum *= 0.85 + 0.15 * np.sin(2.0 * np.pi * 28.0 * tp)
+    hum = asym_saturate(hum * 0.55, drive=1.9)
+    # Metallic helmet cavity formants
+    hum = fft_formant_bank(hum, [(420.0, 4.5, 1.0), (1180.0, 6.0, 0.85), (2450.0, 7.5, 0.55)])
+    hum_env = np.clip(tp / 0.06, 0.0, 1.0) * (0.45 + 0.55 * up) * np.clip((0.72 - tp) / 0.12, 0.0, 1.0)
+    mix_at(buf, hum * hum_env, 0.06, 0.85, 0.0)
+
+    # 3. Sharp warning brass-steel harmonic surge at adaptation lock-in (t=0.28s: C#4 + G4 + D5!)
+    mix_at(buf, synth_brass_horn(note_freq("C#4"), 0.50, brightness=1.35, scoop_cents=-25.0, section=True), 0.26, 0.62, -0.25)
+    mix_at(buf, synth_brass_horn(note_freq("G4"),  0.50, brightness=1.38, scoop_cents= 20.0, section=True), 0.26, 0.66,  0.25)
+    mix_at(buf, synth_brass_horn(note_freq("D5"),  0.46, brightness=1.30, scoop_cents=-10.0, section=False), 0.30, 0.42, 0.0)
+
+    # Crisp visor-lock glint ping at t=0.46s
+    mix_at(buf, synth_celesta(note_freq("G6") * 0.5, 0.32, shimmer=0.45), 0.46, 0.34, 0.0)
+
+    out = stereo_reverb_custom(buf, wet=0.26, decay=0.46, ir_sec=1.10, lp_hz=4800.0, seed=2702)
+    out = fade_edges(peak_soft_limit(out, 1.28), 0.001, 0.06)
+    save_wav("sfx_mega_adapt.wav", out, peak_db=-0.6)
+
+
+def build_sfx_mega_leap() -> None:
+    """sfx_mega_leap.wav (~0.72s) — Colossal armored jump whoosh + earth-shattering
+    heavy iron landing slam!
+    """
+    rng = np.random.default_rng(2801)
+    dur = 0.72
+    n = int(SR * dur)
+    t = np.arange(n) / SR
+    buf = np.zeros((n, 2), dtype=np.float64)
+
+    # --- PHASE 1 (0.00..0.30s): Heavy hydraulic/armored leap whoosh ---
+    # Pneumatic steel spring-launch click at t=0.00s
+    tc = np.arange(int(SR * 0.08)) / SR
+    launch = (
+        fft_filter(rng.standard_normal(len(tc)), lo_hz=900.0, hi_hz=5200.0, order=4) * np.exp(-tc / 0.012) * 0.75
+        + np.sin(2.0 * np.pi * np.cumsum(260.0 + 380.0 * (tc / 0.08)) / SR) * np.exp(-tc / 0.032) * 0.58
+    )
+    mix_at(buf, launch, 0.0, 0.82, -0.10)
+
+    # Heavy airborne armored whoosh arc (rising then plunging into the slam!)
+    nw = int(SR * 0.30)
+    tw = np.arange(nw) / SR
+    uw = tw / 0.30
+    w_env = np.sin(np.pi * uw) ** 0.75
+    w_cut = 240.0 + 1350.0 * np.sin(np.pi * uw) + 320.0 * uw
+    wl = svf_filter_sweep(rng.standard_normal(nw), w_cut, q=2.2, mode="bp") * w_env
+    wr = svf_filter_sweep(rng.standard_normal(nw), w_cut * 1.07, q=2.2, mode="bp") * w_env
+    # Heavy armor plate rattle mid-air
+    mix_at(buf, np.stack([wl, wr], axis=-1), 0.01, 0.88, 0.0)
+    mix_at(buf, synth_chain_clank(rng), 0.06, 0.32, 0.25)
+
+    # --- PHASE 2 (0.30..0.72s): Earth-shattering heavy iron landing SLAM! ---
+    t_land = 0.295
+    tl = np.arange(int(SR * 0.42)) / SR
+    # Massive chest-thumping seismic sub-bass slam (135Hz -> 28Hz)
+    f_slam = 28.0 + 107.0 * np.exp(-tl / 0.048)
+    ph_slam = 2.0 * np.pi * np.cumsum(f_slam) / SR
+    slam_sub = (
+        1.25 * np.sin(ph_slam) * np.exp(-tl / 0.17)
+        + 0.52 * np.sin(2.0 * ph_slam) * np.exp(-tl / 0.095)
+    ) * np.clip(tl / 0.002, 0.0, 1.0)
+    mix_at(buf, asym_saturate(slam_sub, drive=2.0), t_land, 1.25, 0.0)
+
+    # Heavy iron armor impact ring + stone-cracking seismic crunch!
+    mix_at(buf, synth_anvil_strike(0.36, rng, pitch_scale=0.64, velocity=1.05), t_land, 0.72, 0.0)
+    for ch in range(2):
+        crack = fft_filter(rng.standard_normal(len(tl)), lo_hz=80.0, hi_hz=3600.0, order=4) * np.clip(tl / 0.003, 0.0, 1.0) * np.exp(-tl / 0.085)
+        rumble = fft_filter(rng.standard_normal(len(tl)), lo_hz=30.0, hi_hz=260.0, order=4) * np.clip(tl / 0.012, 0.0, 1.0) * np.exp(-tl / 0.21)
+        mix_at(buf, pan_stereo(crack * 0.78 + rumble * 0.85, -0.45 if ch == 0 else 0.45), t_land, 0.82, 0.0)
+
+    # Scattered cracked stone gravel debris pings
+    for st_d, fd, pd in [(0.325, 1180.0, -0.52), (0.355, 1620.0, 0.55), (0.395, 940.0, -0.34), (0.440, 1410.0, 0.40)]:
+        td2 = np.arange(int(SR * 0.055)) / SR
+        grav = (
+            fft_filter(rng.standard_normal(len(td2)), lo_hz=900.0, hi_hz=4400.0, order=4) * np.exp(-td2 / 0.010) * 0.65
+            + np.sin(2.0 * np.pi * fd * td2) * np.exp(-td2 / 0.012) * 0.35
+        )
+        mix_at(buf, grav, st_d, 0.35, pd)
+
+    out = stereo_reverb_custom(buf, wet=0.26, decay=0.48, ir_sec=1.05, lp_hz=3400.0, seed=2802)
+    out = fade_edges(peak_soft_limit(out, 1.30), 0.001, 0.055)
+    save_wav("sfx_mega_leap.wav", out, peak_db=-0.5)
+
+
+# =============================================================================
 # Registry & QA Verification
 # =============================================================================
 
 OVERHAUL_TARGETS: dict[str, Callable[[], None]] = {
-    # BGM (2 tracks)
+    # BGM (2 overhaul + 7 new Boss/Floor/Ending tracks)
     "bgm_floor_1.ogg": build_bgm_floor_1,
     "bgm_floor_3.ogg": build_bgm_floor_3,
-    # SFX (17 tracks)
+    "bgm_floor_9.ogg": build_bgm_floor_9,
+    "bgm_floor_10.ogg": build_bgm_floor_10,
+    "bgm_floor_11.ogg": build_bgm_floor_11,
+    "bgm_boss_vaelkor.ogg": build_bgm_boss_vaelkor,
+    "bgm_boss_kragmora.ogg": build_bgm_boss_kragmora,
+    "bgm_boss_sovereign.ogg": build_bgm_boss_sovereign,
+    "bgm_ending.ogg": build_bgm_ending,
+    # SFX (17 overhaul + 8 new Boss/Flag/MEGA tracks)
     "sfx_mine_boom.wav": build_sfx_mine_boom,
     "sfx_slime_hit.wav": build_sfx_slime_hit,
     "sfx_shield_block.wav": build_sfx_shield_block,
@@ -1613,7 +2963,37 @@ OVERHAUL_TARGETS: dict[str, Callable[[], None]] = {
     "sfx_cutscene_ambush.wav": build_sfx_cutscene_ambush,
     "sfx_victory.wav": build_sfx_victory,
     "sfx_gameover.wav": build_sfx_gameover,
+    "sfx_flag_cleared_place.wav": build_sfx_flag_cleared_place,
+    "sfx_flag_cleared_remove.wav": build_sfx_flag_cleared_remove,
+    "sfx_boss_alert.wav": build_sfx_boss_alert,
+    "sfx_boss_spell.wav": build_sfx_boss_spell,
+    "sfx_boss_defeat.wav": build_sfx_boss_defeat,
+    "sfx_boss_execute.wav": build_sfx_boss_execute,
+    "sfx_mega_adapt.wav": build_sfx_mega_adapt,
+    "sfx_mega_leap.wav": build_sfx_mega_leap,
 }
+
+BOSS_UPDATE_TARGETS: list[str] = [
+    # Tweaked existing track (1)
+    "sfx_goblin_die.wav",
+    # New BGMs (7)
+    "bgm_floor_9.ogg",
+    "bgm_floor_10.ogg",
+    "bgm_floor_11.ogg",
+    "bgm_boss_vaelkor.ogg",
+    "bgm_boss_kragmora.ogg",
+    "bgm_boss_sovereign.ogg",
+    "bgm_ending.ogg",
+    # New SFX (8)
+    "sfx_flag_cleared_place.wav",
+    "sfx_flag_cleared_remove.wav",
+    "sfx_boss_alert.wav",
+    "sfx_boss_spell.wav",
+    "sfx_boss_defeat.wav",
+    "sfx_boss_execute.wav",
+    "sfx_mega_adapt.wav",
+    "sfx_mega_leap.wav",
+]
 
 
 def load_audio_file(path: str) -> tuple[np.ndarray, int, int]:
@@ -1667,22 +3047,28 @@ def verify_targets(names: list[str]) -> bool:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Selective audio overhaul synthesizer for Delvesweeper.")
+    parser = argparse.ArgumentParser(description="Selective audio synthesizer for Delvesweeper.")
     parser.add_argument("--only", nargs="+", help="Regenerate only specific track filenames.")
+    parser.add_argument("--boss-update", action="store_true", help="Generate/verify only the 16 Boss OST & SFX update tracks.")
     parser.add_argument("--verify", action="store_true", help="Only run QA verification without regenerating.")
     args = parser.parse_args()
 
-    selected = args.only if args.only else list(OVERHAUL_TARGETS.keys())
+    if args.only:
+        selected = args.only
+    elif args.boss_update:
+        selected = list(BOSS_UPDATE_TARGETS)
+    else:
+        selected = list(OVERHAUL_TARGETS.keys())
     unknown = [t for t in selected if t not in OVERHAUL_TARGETS]
     if unknown:
-        print(f"ERROR: Refusing to touch non-overhaul tracks: {unknown}", file=sys.stderr)
+        print(f"ERROR: Refusing to touch non-registered tracks: {unknown}", file=sys.stderr)
         sys.exit(1)
 
     if not args.verify:
         for name in selected:
             print(f"Synthesizing {name}...")
             OVERHAUL_TARGETS[name]()
-        print(f"\nGenerated {len(selected)} overhauled tracks.")
+        print(f"\nGenerated {len(selected)} tracks.")
 
     ok = verify_targets(selected)
     if not ok:
@@ -1693,3 +3079,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

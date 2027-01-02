@@ -113,6 +113,7 @@ var _full_text := ""
 var _shown_chars := 0.0
 var _hb1_done := false
 var _hb2_done := false
+var _input_audio_checked := false
 
 var _particles: Array = []
 var _bolts: Array = []
@@ -138,9 +139,10 @@ func _load_frames() -> void:
 func play(audio_mgr: AudioManager) -> void:
 	audio = audio_mgr
 	_active = true
+	_input_audio_checked = false
 	visible = true
 	if audio != null:
-		audio.play_bgm("cutscene")
+		audio.play_cutscene_music(true)
 	_start_shot(0)
 
 
@@ -522,10 +524,17 @@ func _advance() -> void:
 		stop_and_finish()
 
 
+func _ensure_bgm_unlocked() -> void:
+	if not _input_audio_checked and audio != null:
+		_input_audio_checked = true
+		audio.play_cutscene_music(false)
+
+
 func _gui_input(event: InputEvent) -> void:
 	if not _active:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_ensure_bgm_unlocked()
 		if _shown_chars < float(_full_text.length()) - 1.0:
 			_shown_chars = float(_full_text.length())
 			_body_lbl.text = _full_text
@@ -538,6 +547,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not _active:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		_ensure_bgm_unlocked()
 		if event.keycode == KEY_ESCAPE:
 			stop_and_finish()
 			get_viewport().set_input_as_handled()

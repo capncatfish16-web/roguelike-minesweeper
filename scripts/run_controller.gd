@@ -1,10 +1,10 @@
 class_name RunController
 extends RefCounted
-## Owns one run: HP, 8 floors, 6 Slime variants, 5 Goblin archetypes (incl.
-## Burrow Slink B2 & Gilded Herald B3), Escalating Flat+% Goblin Heists &
-## Relic Pilfering (B1+B4), Flag Quiver Cap (A1), 25 Relics (22 Standard + 3
-## Black Market Legendaries C3), Merchant's Anvil +1 Forging (C2), tapered
-## Floor 5-8 gold economy (C1), randomized Lore Traces, and Bestiary tracking.
+## Owns one run: HP, 12-Floor campaign with 3 Boss Arenas (Vaelkor Floor 4,
+## Kragmora Floor 8, The Hollow Sovereign Floor 12), 6 Slime variants, 5 Goblin
+## archetypes, Escalating Flat+% Goblin Heists & Relic Pilfering, Flag Quiver Cap
+## + Cleared-Tile Marker Flags + Flagged-Tile Instant Reveal, 25 Relics,
+## Merchant's Anvil +1 Forging, Black Market Legendaries, Lore Traces, and Bestiary.
 
 signal changed
 signal notified(text: String, pos: Vector2i, color: Color)
@@ -15,8 +15,17 @@ signal relic_triggered(id: String)
 signal trace_discovered(trace_id: String, pos: Vector2i)
 signal bestiary_event(entry_id: String, kind: String, amount: int)
 
+# --- Boss & Outro Signals (Wave 2 UI / Audio hooks) --------------------------
+signal boss_floor_entered(boss_id: String, boss_name: String, subtitle: String)
+signal boss_spell_cast(spell_name: String, subtitle: String, accent: Color)
+signal boss_defeated_event(boss_id: String, boss_name: String)
+signal boss_execution_triggered(boss_name: String)
+signal boss_sfx_requested(sfx_name: String)
+signal game_outro_requested()
+
 enum State { TITLE, PICK_START, PLAYING, REWARD, SHOP, GAME_OVER, VICTORY }
 
+const MAX_FLOOR := 12
 const NO_POS := Vector2i(-1, -1)
 const C_BAD := Color("fe5f55")
 const C_GOOD := Color("50d890")
@@ -33,29 +42,40 @@ const REROLL_STEP := 5
 const ENEMY_PERIOD := 10
 const GOBLIN_PERIOD := 9
 const ALARM_TURNS := 4
-## C1: Tapered floor-clear gold payouts so Floors 5-8 stay tight & tactical!
-const FLOOR_CLEAR_GOLD := [10, 14, 18, 22, 24, 26, 28, 30]
+## Tapered 12-floor clear gold payouts (with major Boss payouts on Floors 4, 8, 12).
+const FLOOR_CLEAR_GOLD := [10, 14, 18, 32, 22, 24, 26, 40, 28, 30, 32, 50]
 
 const FLOOR_NAMES := [
 	"Amethyst Crypt",
 	"Mossy Catacomb",
 	"Flooded Vaults",
+	"Shattered Vault of Chains",
 	"Fungal Warren",
 	"Cinder Forge",
 	"Sunken Ossuary",
+	"The Harmonic Quarry",
 	"Eclipse Gallery",
-	"Hollow Sanctum",
+	"Shattered Bastion",
+	"Threshold of the Hollow",
+	"The Hollow Sanctum",
 ]
 
 const FLOORS := [
-	{"w": 9, "h": 9, "mines": 10, "traps": 0, "treasure": 2, "slimes": ["emerald"], "goblins": 0, "exile": false, "sym": 0, "sym_slimes": [], "special_goblins": [], "locked": 0, "enemy_hp": 2},
-	{"w": 10, "h": 10, "mines": 14, "traps": 1, "treasure": 2, "slimes": ["emerald"], "goblins": 0, "exile": true, "sym": 0, "sym_slimes": [], "special_goblins": [], "locked": 1, "enemy_hp": 2},
-	{"w": 11, "h": 11, "mines": 18, "traps": 2, "treasure": 2, "slimes": ["frost"], "goblins": 2, "exile": false, "sym": 0, "sym_slimes": [], "special_goblins": [], "locked": 1, "enemy_hp": 2},
-	{"w": 12, "h": 11, "mines": 22, "traps": 2, "treasure": 2, "slimes": ["venom"], "goblins": 0, "exile": false, "sym": 1, "sym_slimes": ["emerald"], "special_goblins": ["burrower"], "locked": 1, "enemy_hp": 2},
-	{"w": 13, "h": 12, "mines": 27, "traps": 3, "treasure": 3, "slimes": ["cinder", "gilded"], "goblins": 2, "exile": false, "sym": 0, "sym_slimes": [], "special_goblins": ["briber"], "locked": 2, "enemy_hp": 3},
-	{"w": 14, "h": 12, "mines": 32, "traps": 3, "treasure": 3, "slimes": ["bone", "frost"], "goblins": 1, "exile": false, "sym": 1, "sym_slimes": ["venom"], "special_goblins": ["burrower"], "locked": 2, "enemy_hp": 3},
-	{"w": 15, "h": 13, "mines": 38, "traps": 4, "treasure": 3, "slimes": ["cinder", "venom", "gilded"], "goblins": 2, "exile": false, "sym": 0, "sym_slimes": [], "special_goblins": ["briber", "burrower"], "locked": 2, "enemy_hp": 3},
-	{"w": 16, "h": 14, "mines": 44, "traps": 5, "treasure": 4, "slimes": ["bone", "cinder", "frost"], "goblins": 0, "exile": false, "sym": 2, "sym_slimes": ["venom", "cinder"], "special_goblins": ["briber", "burrower"], "locked": 2, "enemy_hp": 3},
+	# Wing 1: Floors 1-4 (Vaelkor)
+	{"w": 9, "h": 9, "mines": 10, "traps": 0, "treasure": 2, "slimes": ["emerald"], "goblins": 0, "exile": false, "sym": 0, "sym_slimes": [], "special_goblins": [], "locked": 0, "enemy_hp": 2, "boss": ""},
+	{"w": 10, "h": 10, "mines": 14, "traps": 1, "treasure": 2, "slimes": ["emerald"], "goblins": 0, "exile": true, "sym": 0, "sym_slimes": [], "special_goblins": [], "locked": 1, "enemy_hp": 2, "boss": ""},
+	{"w": 11, "h": 11, "mines": 18, "traps": 2, "treasure": 2, "slimes": ["frost"], "goblins": 2, "exile": false, "sym": 0, "sym_slimes": [], "special_goblins": [], "locked": 1, "enemy_hp": 2, "boss": ""},
+	{"w": 13, "h": 13, "mines": 22, "traps": 2, "treasure": 2, "slimes": [], "goblins": 0, "exile": false, "sym": 0, "sym_slimes": [], "special_goblins": [], "locked": 0, "enemy_hp": 2, "boss": "vaelkor"},
+	# Wing 2: Floors 5-8 (Kragmora)
+	{"w": 11, "h": 11, "mines": 20, "traps": 2, "treasure": 2, "slimes": ["venom"], "goblins": 0, "exile": false, "sym": 1, "sym_slimes": ["emerald"], "special_goblins": ["burrower"], "locked": 1, "enemy_hp": 2, "boss": ""},
+	{"w": 12, "h": 12, "mines": 24, "traps": 3, "treasure": 3, "slimes": ["cinder", "gilded"], "goblins": 2, "exile": false, "sym": 0, "sym_slimes": [], "special_goblins": ["briber"], "locked": 2, "enemy_hp": 3, "boss": ""},
+	{"w": 13, "h": 13, "mines": 28, "traps": 3, "treasure": 3, "slimes": ["bone", "frost"], "goblins": 1, "exile": false, "sym": 1, "sym_slimes": ["venom"], "special_goblins": ["burrower"], "locked": 2, "enemy_hp": 3, "boss": ""},
+	{"w": 14, "h": 14, "mines": 28, "traps": 3, "treasure": 2, "slimes": [], "goblins": 0, "exile": false, "sym": 0, "sym_slimes": [], "special_goblins": [], "locked": 0, "enemy_hp": 3, "boss": "kragmora"},
+	# Wing 3: Floors 9-12 (The Hollow Sovereign)
+	{"w": 13, "h": 13, "mines": 28, "traps": 3, "treasure": 3, "slimes": ["cinder", "venom", "gilded"], "goblins": 2, "exile": false, "sym": 0, "sym_slimes": [], "special_goblins": ["briber"], "locked": 2, "enemy_hp": 3, "boss": ""},
+	{"w": 14, "h": 14, "mines": 32, "traps": 4, "treasure": 3, "slimes": ["bone", "cinder", "frost"], "goblins": 0, "exile": false, "sym": 1, "sym_slimes": ["venom"], "special_goblins": ["burrower", "briber"], "locked": 2, "enemy_hp": 3, "boss": ""},
+	{"w": 14, "h": 14, "mines": 35, "traps": 4, "treasure": 4, "slimes": ["bone", "cinder", "venom"], "goblins": 0, "exile": false, "sym": 2, "sym_slimes": ["frost", "cinder"], "special_goblins": ["briber", "burrower"], "locked": 2, "enemy_hp": 3, "boss": ""},
+	{"w": 15, "h": 15, "mines": 34, "traps": 4, "treasure": 3, "slimes": [], "goblins": 0, "exile": false, "sym": 0, "sym_slimes": [], "special_goblins": [], "locked": 0, "enemy_hp": 3, "boss": "sovereign"},
 ]
 
 var rng := RandomNumberGenerator.new()
@@ -75,6 +95,7 @@ var board: Board
 var bomb_suit_ready := false
 var bomb_suit_blocks := 0
 var aegis_barrier := false
+var aegis_barrier_stacks := 0
 var stats: Dictionary = {}
 ## Lore traces discovered on THIS run (resets on new run; randomized every run!).
 var discovered_traces: Array[String] = []
@@ -83,7 +104,7 @@ var floor_damage_taken := 0
 var last_cashout: Dictionary = {}
 var shop_relics: Array[Dictionary] = []
 var shop_supplies: Array[Dictionary] = []
-## C3: Black Market Legendary Pedestal (Floors 5-8 Shops only!).
+## Black Market Legendary Pedestal (Floors 5-12 Shops!).
 var shop_legendary: Dictionary = {}
 var shop_rerolls := 0
 var next_floor_scout_mines := 0
@@ -91,6 +112,15 @@ var next_floor_bonus_dmg := 0
 var next_floor_bonus_charges := 0
 var active_scout_mines := 0
 var active_bonus_dmg := 0
+
+# --- Boss / Floor 12 Duel Run Modifiers --------------------------------------
+## Permanent curses inflicted if the player melee-kills Corrupted Vanguard Echoes:
+## "guilt_bren" (-1 Max Flag), "guilt_mira" (-1 Melee DMG, floor 1), "guilt_veyra" (+1 Boss DMG taken).
+var sovereign_curses: Array[String] = []
+var sovereign_flag_penalty := 0
+var sovereign_bonus_flags := 0
+var sovereign_sword_bonus := 0
+var bosses_defeated_this_run: Array[String] = []
 
 
 # --- Run flow ----------------------------------------------------------------
@@ -115,6 +145,7 @@ func start_run(seed_value: int = -1) -> void:
 	bomb_suit_ready = false
 	bomb_suit_blocks = 0
 	aegis_barrier = false
+	aegis_barrier_stacks = 0
 	floor_damage_taken = 0
 	last_cashout.clear()
 	shop_relics.clear()
@@ -126,13 +157,18 @@ func start_run(seed_value: int = -1) -> void:
 	next_floor_bonus_charges = 0
 	active_scout_mines = 0
 	active_bonus_dmg = 0
+	sovereign_curses.clear()
+	sovereign_flag_penalty = 0
+	sovereign_bonus_flags = 0
+	sovereign_sword_bonus = 0
+	bosses_defeated_this_run.clear()
 	stats = {
 		"mines_hit": 0, "traps_hit": 0, "enemies_slain": 0, "goblins_slain": 0,
 		"vaults_opened": 0, "damage_taken": 0, "enemy_damage": 0,
 		"gold_earned": START_GOLD, "gold_spent": 0, "gold_stolen": 0,
 		"interest_earned": 0, "items_bought": 0, "relics_sold": 0,
 		"relics_forged": 0, "relics_pilfered": 0, "goblins_escaped": 0,
-		"traces_found": 0,
+		"traces_found": 0, "bosses_slain": 0,
 	}
 	reward_options = _roll_rewards(3, false)
 	_set_state(State.PICK_START)
@@ -163,32 +199,50 @@ func skip_reward() -> void:
 func start_floor() -> void:
 	var f: Dictionary = FLOORS[floor_index]
 	board = Board.new(f["w"], f["h"], rng)
-	var pbonus := (8 if is_upgraded("thick_skin") else 5) if has_relic("thick_skin") else 0
-	var gbonus := (6 if is_upgraded("thick_skin") else 4) if has_relic("thick_skin") else 0
-	if has_relic("eclipse_crown"):
-		var ec_slow := 6 if is_upgraded("eclipse_crown") else 4
-		pbonus += ec_slow
-		gbonus += ec_slow
-	var period := ENEMY_PERIOD + pbonus
-	var gperiod := GOBLIN_PERIOD + gbonus
-	var traces := Lore.pick_random_for_floor(discovered_traces, rng)
-	var slimes_arr: Array = f.get("slimes", ["emerald"])
-	var sym_slimes_arr: Array = f.get("sym_slimes", [])
-	var special_gobs: Array = f.get("special_goblins", [])
-	board.setup(
-		f["mines"], f["traps"], f["treasure"], slimes_arr.size(), f["locked"],
-		f["enemy_hp"], period,
-		int(f.get("goblins", 0)), bool(f.get("exile", false)), int(f.get("sym", 0)),
-		traces, gperiod, slimes_arr, sym_slimes_arr, pbonus, special_gobs
-	)
-	# Frostbite Charm slows Frost Slimes (+3t, or ALL slimes when +1 Masterwork!)
-	if has_relic("frostbite_charm"):
-		var all_slimes := is_upgraded("frostbite_charm")
-		for p in board.living_enemies():
-			var ec := board.get_cell(p)
-			if ec.is_slime() and (all_slimes or ec.slime_type == "frost"):
-				ec.enemy_period += 3
-				ec.enemy_timer += 3
+	sovereign_flag_penalty = 0
+	sovereign_bonus_flags = 0
+	sovereign_sword_bonus = 0
+
+	var traces := Lore.pick_random_for_floor(discovered_traces, rng, floor_index)
+	var boss_type := String(f.get("boss", ""))
+
+	if boss_type != "":
+		match boss_type:
+			"vaelkor":
+				board.setup_boss_vaelkor(f["mines"], f["traps"], f["treasure"], traces)
+				bestiary_event.emit("boss_vaelkor", "seen", 1)
+			"kragmora":
+				board.setup_boss_kragmora(f["mines"], f["traps"], f["treasure"], traces)
+				bestiary_event.emit("boss_kragmora", "seen", 1)
+			"sovereign":
+				board.setup_boss_sovereign(f["mines"], f["traps"], f["treasure"], traces)
+				bestiary_event.emit("boss_sovereign", "seen", 1)
+	else:
+		var pbonus := (8 if is_upgraded("thick_skin") else 5) if has_relic("thick_skin") else 0
+		var gbonus := (6 if is_upgraded("thick_skin") else 4) if has_relic("thick_skin") else 0
+		if has_relic("eclipse_crown"):
+			var ec_slow := 6 if is_upgraded("eclipse_crown") else 4
+			pbonus += ec_slow
+			gbonus += ec_slow
+		var period := ENEMY_PERIOD + pbonus
+		var gperiod := GOBLIN_PERIOD + gbonus
+		var slimes_arr: Array = f.get("slimes", ["emerald"])
+		var sym_slimes_arr: Array = f.get("sym_slimes", [])
+		var special_gobs: Array = f.get("special_goblins", [])
+		board.setup(
+			f["mines"], f["traps"], f["treasure"], slimes_arr.size(), f["locked"],
+			f["enemy_hp"], period,
+			int(f.get("goblins", 0)), bool(f.get("exile", false)), int(f.get("sym", 0)),
+			traces, gperiod, slimes_arr, sym_slimes_arr, pbonus, special_gobs
+		)
+		# Frostbite Charm slows Frost Slimes (+3t, or ALL slimes when +1 Masterwork!)
+		if has_relic("frostbite_charm"):
+			var all_slimes := is_upgraded("frostbite_charm")
+			for p in board.living_enemies():
+				var ec := board.get_cell(p)
+				if ec.is_slime() and (all_slimes or ec.slime_type == "frost"):
+					ec.enemy_period += 3
+					ec.enemy_timer += 3
 
 	# Record Bestiary sightings for visible creatures & vaults on this floor!
 	for p in board.all_positions():
@@ -203,6 +257,7 @@ func start_floor() -> void:
 	bomb_suit_blocks = (2 if is_upgraded("bomb_suit") else 1) if has_relic("bomb_suit") else 0
 	bomb_suit_ready = bomb_suit_blocks > 0
 	aegis_barrier = false
+	aegis_barrier_stacks = 0
 	floor_damage_taken = 0
 	active_scout_mines = next_floor_scout_mines
 	active_bonus_dmg = next_floor_bonus_dmg
@@ -216,20 +271,28 @@ func start_floor() -> void:
 			var up_ch := 1 if is_upgraded(id) else 0
 			charges[id] = base_ch + up_ch + bonus_charges
 	_set_state(State.PLAYING)
-	var msg := "Floor %d: %s — Flag Quiver: %d/%d. Hover enemies to inspect." % [
-		floor_index + 1, floor_name(), flags_remaining(), flag_cap()
+
+	var msg := "Floor %d/%d: %s — Flag Quiver: %d/%d." % [
+		floor_index + 1, MAX_FLOOR, floor_name(), flags_remaining(), flag_cap()
 	]
-	if floor_index == 1:
+	if boss_type == "vaelkor":
+		msg = "⚠ BOSS FLOOR — VAELKOR, THE CHAINED COLOSSUS awakens! Three violet chains thrum across the vault..."
+	elif boss_type == "kragmora":
+		msg = "⚠ BOSS FLOOR — KRAGMORA, THE PYRITE MAW stirs beneath its resonant crystal pit..."
+	elif boss_type == "sovereign":
+		msg = "⚠ FINAL BOSS — THE HOLLOW SOVEREIGN descends upon the Sanctum. The Eclipse seals the air..."
+	elif floor_index == 1:
 		msg = "Floor 2: Exiled Goblin! Raids escalate (Flat + %%) and pilfer a relic on Raid 3."
 	elif floor_index == 2:
 		msg = "Floor 3: Frost Slime & Goblin Pack! Guard your Flag Quiver (%d flags)." % flag_cap()
-	elif floor_index == 3:
-		msg = "Floor 4: Burrow Slink spotted! Slay it before Raid 3 or it escapes FOREVER!"
 	elif floor_index == 4:
-		msg = "Floor 5: Cinder Slime, Gilded Mimic & Gilded Herald (bribes Slimes -2t!)."
+		msg = "Floor 5: Fungal Warren — Symbiotic Tamer & Burrow Slink! Slay Slink before Raid 3!"
 	elif floor_index == 5:
-		msg = "Floor 6: Armored Bone Slime & Burrow Slink! Crack visors with 1 melee hit first."
-	_notify(msg, NO_POS, C_INFO)
+		msg = "Floor 6: Cinder Forge — Cinder Slime, Gilded Mimic & Gilded Herald!"
+	elif floor_index == 6:
+		msg = "Floor 7: Sunken Ossuary — Armored Bone Slime! Crack visors with 1 melee hit first."
+	_notify(msg, NO_POS, C_ARCANE if boss_type != "" else C_INFO)
+
 	if has_relic("healing_herb") and hp < max_hp:
 		relic_triggered.emit("healing_herb")
 		_heal(2 if is_upgraded("healing_herb") else 1, "Healing Herb")
@@ -238,6 +301,10 @@ func start_floor() -> void:
 		keys += k_add
 		relic_triggered.emit("skeleton_key")
 		_notify("Skeleton Key: +%d key%s" % [k_add, "s" if k_add > 1 else ""], NO_POS, C_GOLD)
+
+	if boss_type != "":
+		boss_floor_entered.emit(boss_type, board.boss_name, board.boss_subtitle)
+		boss_sfx_requested.emit("boss_alert")
 	changed.emit()
 
 
@@ -257,6 +324,40 @@ func floor_name() -> String:
 	return FLOOR_NAMES[clampi(floor_index, 0, FLOOR_NAMES.size() - 1)]
 
 
+func is_boss_floor() -> bool:
+	return board != null and board.is_boss_floor()
+
+
+## Returns structured HUD data for Wave 2 Boss Banners, HP bars, and telegraphs.
+func get_boss_hud_info() -> Dictionary:
+	if board == null or not board.is_boss_floor():
+		return {}
+	var clear_info := board.safe_clear_stats()
+	return {
+		"boss_id": board.boss_id,
+		"name": board.boss_name,
+		"subtitle": board.boss_subtitle,
+		"hp": board.boss_hp,
+		"max_hp": board.boss_max_hp,
+		"phase": board.boss_phase,
+		"shields": board.boss_shields,
+		"timer": board.boss_timer,
+		"max_timer": board.boss_max_timer,
+		"executable": board.boss_executable,
+		"breath_timer": board.breath_timer,
+		"breath_max_timer": board.breath_max_timer,
+		"breath_axis": board.breath_axis,
+		"breath_lanes": board.breath_lanes.duplicate(),
+		"harmonic_flags": board.harmonic_confirmed_flags().size(),
+		"clear_ratio": float(clear_info["ratio"]),
+		"clear_pct": int(round(float(clear_info["ratio"]) * 100.0)),
+		"curses": sovereign_curses.duplicate(),
+		"sealed_vaults": board.soul_vaults().size(),
+		"marshal_respawn_timer": board.marshal_respawn_timer,
+		"mega_remaining": board.mega_remaining,
+	}
+
+
 # --- A1: Flag Quiver Cap -----------------------------------------------------
 
 func flag_cap() -> int:
@@ -264,8 +365,11 @@ func flag_cap() -> int:
 	var base := maxi(3, int(floor(float(mines) * 0.75)))
 	var bonus := 0
 	if has_relic("flagsmith_belt"):
-		bonus = 6 if is_upgraded("flagsmith_belt") else 3
-	return base + bonus
+		bonus += 6 if is_upgraded("flagsmith_belt") else 3
+	if sovereign_curses.has("guilt_bren"):
+		bonus -= 1
+	bonus += sovereign_bonus_flags - sovereign_flag_penalty
+	return maxi(2, base + bonus)
 
 
 func flags_used() -> int:
@@ -278,12 +382,6 @@ func flags_remaining() -> int:
 
 # --- B1 + B4: Combined Escalating Flat + Percentage Goblin Steal Formula -----
 
-## Single source of truth for Goblin heist calculation (used in combat, hover UI & tests):
-##   Steal(r, G) = flat(r) + round(G * pct(r))
-## where r = completed raids by this goblin (0, 1, 2, ...):
-##   - exile / briber : flat = 4 + 3*r,  pct = 10% + 5%*r
-##   - raider / tamer : flat = 5 + 4*r,  pct = 12% + 6%*r
-##   - burrower (B2)  : flat = 6 + 5*r,  pct = 15% + 7%*r
 func goblin_steal_preview(role: String, raids_done: int, current_gold: int = -1) -> Dictionary:
 	var g := gold if current_gold < 0 else current_gold
 	var r := maxi(0, raids_done)
@@ -372,7 +470,6 @@ func forge_relic(id: String) -> bool:
 	upgraded_relics[id] = true
 	if has_relic("merchant_ledger"):
 		relic_triggered.emit("merchant_ledger")
-	# Immediate forge bonuses!
 	match id:
 		"heart_locket":
 			max_hp += 2
@@ -428,7 +525,7 @@ func _stock_shop() -> void:
 	for i in mini(2, pool.size()):
 		shop_relics.append({"id": pool[i], "cost": shop_price(pool[i]), "sold": false})
 
-	# C3: Black Market Legendary Pedestal unlocks entering Floors 5-8 (floor_index >= 3)!
+	# Black Market Legendary Pedestal unlocks after Floor 4 Boss (entering Floors 5-12)!
 	if floor_index >= 3 and not leg_pool.is_empty():
 		_shuffle(leg_pool)
 		var lid: String = leg_pool[0]
@@ -611,15 +708,33 @@ func primary_action(p: Vector2i) -> void:
 		return
 	var c := board.get_cell(p)
 	var events: Array = []
-	if c.flagged or (c.revealed and not board.generated):
+	board.last_revealed.clear()
+
+	# Boss & Anchor & Soul-Vault interactions
+	if c.is_boss():
+		_attack_boss(p, events)
+		return
+	if c.is_boss_anchor():
+		_notify("Dwarven Anchor! Surround its 4 cardinal sides (open safe + flag mines) to snap its chain!", p, C_ARCANE)
+		sfx_event.emit("shield_block", p, {})
+		return
+	if c.revealed and not board.generated:
 		return
 	if c.kind == Cell.Kind.LOCKED and keys <= 0:
 		_notify("Locked vault! Find or buy a key.", p, C_INFO)
 		sfx_event.emit("shop_nope", p, {})
 		return
-	board.last_revealed.clear()
+
+	# FLAG OVERHAUL: Left-clicking / tapping a flagged unrevealed tile removes the flag
+	# (refunding it to the Quiver) and IMMEDIATELY reveals / triggers the tile!
+	if not c.revealed and c.flagged:
+		c.flagged = false
+		sfx_event.emit("flag_remove", p, {"auto_unflag": true})
+
 	_ensure_generated(p, events)
-	if c.is_living_enemy():
+	if c.is_soul_vault():
+		_open_soul_vault_tile(p, events)
+	elif c.is_living_enemy():
 		_attack_enemy(p, events)
 	elif c.kind == Cell.Kind.LOCKED:
 		keys -= 1
@@ -638,32 +753,56 @@ func secondary_action(p: Vector2i) -> void:
 	if state != State.PLAYING or not board.in_bounds(p):
 		return
 	var c := board.get_cell(p)
-	if c.revealed or c.is_living_enemy() or c.kind == Cell.Kind.LOCKED:
+	if c.is_living_enemy() or c.kind == Cell.Kind.LOCKED or c.is_boss() or c.is_boss_anchor() or c.is_soul_vault():
 		return
-	# A1: Flag Quiver Cap! Unflagging always works; placing requires remaining quiver flags!
-	if not c.flagged and flags_remaining() <= 0:
+	if c.revealed and (not c.is_clearable() or c.exploded or c.defused):
+		return
+
+	var already_flagged := c.cleared_flagged if c.revealed else c.flagged
+	# Flag Quiver Cap: unflagging always works; placing (normal OR cleared-tile marker) costs 1 flag!
+	if not already_flagged and flags_remaining() <= 0:
 		_notify("Flag Quiver empty (%d/%d)! Reclaim a flag or use memory!" % [flags_used(), flag_cap()], p, C_BAD)
 		sfx_event.emit("flag_empty", p, {})
 		return
+
 	if board.toggle_flag(p):
-		var placed := board.get_cell(p).flagged
-		sfx_event.emit("flag_place" if placed else "flag_remove", p, {})
+		if c.revealed:
+			var placed := c.cleared_flagged
+			var ev := "flag_cleared_place" if placed else "flag_cleared_remove"
+			sfx_event.emit(ev, p, {"cleared": true})
+			boss_sfx_requested.emit(ev)
+		else:
+			var placed := c.flagged
+			sfx_event.emit("flag_place" if placed else "flag_remove", p, {})
+
+		# Immediate flag-driven boss mechanics (Shardling lock, Vaelkor anchors, Kragmora shatter, Mirror shatter)
+		_check_shardling_locks()
+		if board.boss_id == "vaelkor":
+			var anchor_ev: Array = []
+			_check_vaelkor_anchors(anchor_ev)
+			if not anchor_ev.is_empty():
+				_process_events(anchor_ev)
+		elif board.boss_id == "kragmora":
+			_check_kragmora_harmonic_shatter()
+		elif board.boss_id == "sovereign" and board.boss_phase == 2:
+			_check_sovereign_mirror_shatter()
 		changed.emit()
 
 
-## Instant self-cast active relic (Aegis Buckler & Legendary Sovereign's Hourglass!).
+## Instant self-cast active relic (Aegis Greatshield & Legendary Sovereign's Hourglass!).
 func activate_self_ability(id: String) -> bool:
 	if state != State.PLAYING or int(charges.get(id, 0)) <= 0:
 		return false
 	if id == "aegis_buckler":
-		if aegis_barrier:
+		if aegis_barrier and aegis_barrier_stacks > 0:
 			_notify("Aegis Barrier is already active!", NO_POS, C_INFO)
 			sfx_event.emit("shop_nope", NO_POS, {})
 			return false
 		charges[id] = int(charges[id]) - 1
+		aegis_barrier_stacks = maxi(1, aegis_barrier_stacks + 1)
 		aegis_barrier = true
 		relic_triggered.emit(id)
-		_notify("Aegis Barrier raised! Next damage blocked.", NO_POS, C_GOLD)
+		_notify("Aegis Greatshield raised! Next damage blocked.", NO_POS, C_GOLD)
 		sfx_event.emit("shield_block", NO_POS, {})
 		changed.emit()
 		return true
@@ -673,12 +812,16 @@ func activate_self_ability(id: String) -> bool:
 		var slowed := 0
 		for p in board.living_enemies():
 			var ec := board.get_cell(p)
-			if ec.enemy_awake:
+			if ec.enemy_awake and not ec.enemy_locked:
 				ec.enemy_timer += freeze_turns
 				slowed += 1
+		# Kragmora's unstoppable 9t Maw ignores all temporal effects!
 		relic_triggered.emit(id)
 		_heal(1, "Sovereign's Hourglass")
-		_notify("Hourglass! Froze %d enemies (+%dt) & +1 HP!" % [slowed, freeze_turns], NO_POS, C_INFO)
+		if board.boss_id == "kragmora":
+			_notify("Hourglass! Froze %d minions (+%dt) & +1 HP! (Kragmora ignores time!)" % [slowed, freeze_turns], NO_POS, C_INFO)
+		else:
+			_notify("Hourglass! Froze %d enemies (+%dt) & +1 HP!" % [slowed, freeze_turns], NO_POS, C_INFO)
 		sfx_event.emit("scan", NO_POS, {})
 		changed.emit()
 		return true
@@ -718,22 +861,49 @@ func _after_action(events: Array) -> void:
 	if state != State.PLAYING:
 		changed.emit()
 		return
+
+	# Check Shardling flag-locks first
+	_check_shardling_locks()
+
+	# Cornered enemies loop (handles M.E.G.A. corner damage + Kinetic Leap & Echo Freeing!)
 	for i in 16:
 		var cornered := board.cornered_enemies()
 		if cornered.is_empty():
 			break
 		var more: Array = []
 		for q in cornered:
-			_notify("Cornered!", q, C_GOOD)
-			_slay(q, more, false, true)
+			var ec := board.get_cell(q)
+			if not ec.is_living_enemy():
+				continue
+			if ec.enemy_kind == "mega":
+				_corner_damage_mega(q, more)
+			else:
+				_notify("Cornered!", q, C_GOOD)
+				_slay(q, more, false, true)
 		_process_events(more)
 		if state != State.PLAYING:
 			changed.emit()
 			return
-	if board.is_cleared():
-		_floor_cleared()
-		return
+
+	# Boss-specific post-action checks (Anchors, Perimeter DMG, Harmonic Shatter, Sovereign Phases!)
+	if board.is_boss_floor():
+		_post_action_boss_checks()
+		if state != State.PLAYING:
+			changed.emit()
+			return
+	else:
+		if board.is_cleared():
+			_floor_cleared()
+			return
+
 	_tick_enemies()
+	if state != State.PLAYING:
+		changed.emit()
+		return
+
+	if board.is_boss_floor():
+		_tick_boss()
+
 	changed.emit()
 
 
@@ -781,9 +951,12 @@ func _process_events(events: Array) -> void:
 
 
 func _tick_enemies() -> void:
+	# During Sovereign's Execution climax, pause remaining attacks so player gets the finisher!
+	if board.boss_id == "sovereign" and board.boss_executable:
+		return
 	for p in board.living_enemies():
 		var c := board.get_cell(p)
-		if not c.is_living_enemy():
+		if not c.is_living_enemy() or c.enemy_locked:
 			continue
 		if not c.enemy_awake:
 			if board.neighbors(p).any(func(q: Vector2i) -> bool: return board.get_cell(q).revealed):
@@ -810,12 +983,39 @@ func _tick_enemies() -> void:
 		c.enemy_timer -= 1
 		if c.enemy_timer <= 0:
 			c.enemy_timer = c.enemy_period
-			if c.is_goblin():
+			if c.is_special_enemy():
+				_special_enemy_turn_action(p)
+			elif c.is_goblin():
 				_goblin_raid(p)
 			else:
 				_slime_turn_action(p)
 			if state != State.PLAYING:
 				return
+
+
+func _special_enemy_turn_action(p: Vector2i) -> void:
+	var c := board.get_cell(p)
+	stats["enemy_damage"] += c.enemy_damage
+	match c.enemy_kind:
+		"shardling":
+			_notify("Shardling slices! -%d HP" % c.enemy_damage, p, C_BAD)
+			sfx_event.emit("slime_hit", p, {})
+			_damage(c.enemy_damage, p)
+		"eclipse_marshal":
+			_notify("Eclipse Marshal cleaves! -%d HP" % c.enemy_damage, p, C_BAD)
+			sfx_event.emit("cinder_burst", p, {})
+			_damage(c.enemy_damage, p)
+		"mega":
+			_notify("M.E.G.A. CANNON SALVO! -%d HP!" % c.enemy_damage, p, C_BAD)
+			boss_sfx_requested.emit("boss_attack")
+			sfx_event.emit("mine", p, {})
+			_damage(c.enemy_damage, p)
+		"echo_bren", "echo_mira", "echo_veyra":
+			_notify("%s strikes! Corner to FREE!" % _echo_name(c.enemy_kind), p, C_ARCANE)
+			sfx_event.emit("slime_hit", p, {})
+			_damage(c.enemy_damage, p)
+		_:
+			_damage(c.enemy_damage, p)
 
 
 func _slime_turn_action(p: Vector2i) -> void:
@@ -861,6 +1061,9 @@ func _wake_enemy(p: Vector2i) -> void:
 	if c.enemy_awake:
 		return
 	c.enemy_awake = true
+	if c.is_special_enemy():
+		sfx_event.emit("slime_wake", p, {})
+		return
 	if c.is_goblin():
 		sfx_event.emit("goblin_wake", p, {})
 		var mates := board.living_packmates(p)
@@ -924,7 +1127,6 @@ func _goblin_raid(p: Vector2i) -> void:
 		if state != State.PLAYING:
 			return
 
-	# B3: Gilded Herald ("briber") Greed Bribe — wakes 1 sleeper & slashes awake Slimes -2t!
 	if c.goblin_role == "briber":
 		var woke_any := false
 		var frenzied := 0
@@ -941,12 +1143,10 @@ func _goblin_raid(p: Vector2i) -> void:
 		_notify("GREED BRIBE! Slimes -2t frenzy (%d)!" % frenzied, p, C_ARCANE)
 		sfx_event.emit("goblin_bribe", p, {"frenzied": frenzied})
 
-	# B1: Relic Pilfering! Burrow Slink pilfers on Raid 2 (gives 1 cycle to rescue!); others on Raid 3!
 	var pilfer_raid := 2 if c.goblin_role == "burrower" else 3
 	if c.goblin_raids == pilfer_raid and c.stolen_relic == "" and not relics.is_empty():
 		_pilfer_relic(c, p)
 
-	# B2: Burrow Slink Permanent Tunnel Escape on Raid 3!
 	if c.goblin_role == "burrower":
 		if c.goblin_raids == 2:
 			_notify("BURROW WARNING! Escapes next raid!", p, C_BAD)
@@ -980,12 +1180,613 @@ func _pilfer_relic(c: Cell, p: Vector2i) -> void:
 	sfx_event.emit("relic_pilfer", p, {"relic": rid})
 
 
+# --- Boss Engine (Vaelkor, Kragmora, The Hollow Sovereign) -------------------
+
+func _post_action_boss_checks() -> void:
+	match board.boss_id:
+		"vaelkor":
+			var ev: Array = []
+			_check_vaelkor_anchors(ev)
+			if not ev.is_empty():
+				_process_events(ev)
+				if state != State.PLAYING:
+					return
+			# Once unchained, newly revealed perimeter tiles around Vaelkor deal 1 DMG!
+			if board.boss_shields == 0 and board.boss_hp > 0:
+				var hit_perimeter := false
+				for rp in board.last_revealed:
+					if board.is_adjacent_to_boss(rp):
+						hit_perimeter = true
+						break
+				if hit_perimeter:
+					board.boss_hp = maxi(0, board.boss_hp - 1)
+					boss_sfx_requested.emit("boss_hit")
+					_notify("Perimeter exposed! Vaelkor -1 HP (%d/%d)" % [board.boss_hp, board.boss_max_hp], board.boss_origin, C_GOOD)
+					if board.boss_hp <= 0:
+						_on_boss_defeated()
+						return
+				elif board.is_cleared():
+					board.boss_hp = 0
+					_on_boss_defeated()
+					return
+		"kragmora":
+			_check_kragmora_harmonic_shatter()
+		"sovereign":
+			_check_sovereign_post_action()
+
+
+func _tick_boss() -> void:
+	if not board.generated or state != State.PLAYING:
+		return
+	match board.boss_id:
+		"vaelkor":
+			_tick_vaelkor()
+		"kragmora":
+			_tick_kragmora()
+		"sovereign":
+			_tick_sovereign()
+
+
+func _attack_boss(p: Vector2i, events: Array) -> void:
+	if not board.generated:
+		_notify("Reveal your first safe tile before engaging the Boss!", p, C_INFO)
+		sfx_event.emit("shop_nope", p, {})
+		return
+
+	match board.boss_id:
+		"vaelkor":
+			if board.boss_shields > 0:
+				_notify("CHAINED SHIELD (%d Anchors left)! Corner the Dwarven Pylons first!" % board.boss_shields, p, C_BAD)
+				sfx_event.emit("shield_block", p, {})
+				boss_sfx_requested.emit("shield_block")
+				return
+			var dmg := _player_melee_damage()
+			board.boss_hp = maxi(0, board.boss_hp - dmg)
+			boss_sfx_requested.emit("boss_hit")
+			sfx_event.emit("slime_hit", p, {})
+			if board.boss_hp <= 0:
+				_notify("VAELKOR SLAIN!", p, C_GOLD)
+				_on_boss_defeated()
+				return
+			_notify("Struck Vaelkor for %d DMG (%d/%d)! Colossus slams back!" % [dmg, board.boss_hp, board.boss_max_hp], p, C_GOLD)
+			_damage(_boss_damage_amount(1), p)
+			_after_action(events)
+		"kragmora":
+			_notify("CLANG! Kragmora's Pyrite Hide is IMMUNE to melee! Flag 3 mines in the 5x5 Zone!", p, C_GOLD)
+			sfx_event.emit("shield_block", p, {})
+			boss_sfx_requested.emit("kragmora_clang")
+			return
+		"sovereign":
+			if board.boss_executable:
+				board.boss_hp = 0
+				board.boss_executable = false
+				boss_sfx_requested.emit("boss_execute")
+				sfx_event.emit("boss_execute", p, {})
+				boss_execution_triggered.emit(board.boss_name)
+				_notify("EXECUTION! THE HOLLOW SOVEREIGN FALLS!", p, C_GOLD)
+				_on_boss_defeated()
+				return
+			# Extreme Punishment for attacking Sovereign before Execution!
+			boss_spell_cast.emit("SOVEREIGN'S WRATH", "Melee punished! -2 HP, -2 Flags & Retaliatory Shroud!", C_BAD)
+			boss_sfx_requested.emit("sovereign_punish")
+			sfx_event.emit("mine", p, {})
+			var drain := 2
+			if flags_remaining() >= drain:
+				sovereign_flag_penalty += drain
+			else:
+				sovereign_flag_penalty += flags_remaining()
+				var gold_loss := mini(gold, 25)
+				if gold_loss > 0:
+					gold -= gold_loss
+					_notify("Sovereign's Wrath drained -%dg!" % gold_loss, p, C_BAD)
+			_cast_eclipse_shroud()
+			_damage(_boss_damage_amount(2), p)
+			changed.emit()
+
+
+# --- Boss 1: Vaelkor, the Chained Colossus -----------------------------------
+
+func _check_vaelkor_anchors(events: Array) -> void:
+	if board.boss_id != "vaelkor":
+		return
+	var anchors := board.boss_anchors()
+	for ap in anchors:
+		if board.is_anchor_cornered(ap):
+			board.break_anchor(ap, events)
+			board.boss_shields = maxi(0, board.boss_shields - 1)
+			boss_sfx_requested.emit("chain_break")
+			sfx_event.emit("chain_break", ap, {})
+
+			# Tighten breath cadence as chains break (6t -> 5t -> 4t)
+			board.breath_max_timer = clampi(6 - (3 - board.boss_shields), 4, 6)
+			board.breath_timer = clampi(board.breath_timer + 2, 4, 5)
+			_retarget_vaelkor_breath()
+
+			# Spawn 2 awake enemy reinforcements!
+			for r_i in 2:
+				var sp := board.pick_boss_spawn_spot()
+				if sp.x >= 0:
+					var st := "frost" if (r_i == 1 and rng.randf() < 0.5) else "emerald"
+					board.spawn_half_cornered_slime(st, 2, 9)
+
+			if board.boss_shields == 0:
+				boss_spell_cast.emit("COLOSSUS UNCHAINED!", "All 3 Chains broken! Strike Vaelkor or clear adjacent stone!", C_GOLD)
+				_notify("ALL CHAINS SNAPPED! Vaelkor is VULNERABLE!", board.boss_origin, C_GOLD)
+			else:
+				boss_spell_cast.emit("CHAIN SNAPPED — ENRAGED SHIFT!", "Vaelkor redirects 3-Lane Breath onto the next Anchor & summons 2 foes!", C_ARCANE)
+				_notify("Anchor shattered (%d left)! Breath aimed at next Anchor!" % board.boss_shields, ap, C_ARCANE)
+
+
+func _retarget_vaelkor_breath() -> void:
+	var anchors := board.boss_anchors()
+	var target := board.boss_origin
+	if not anchors.is_empty():
+		target = anchors[0]
+	board.breath_axis = "row" if rng.randi() % 2 == 0 else "col"
+	var center_lane := target.y if board.breath_axis == "row" else target.x
+	var max_coord := (board.height - 1) if board.breath_axis == "row" else (board.width - 1)
+	var mid := clampi(center_lane, 1, max_coord - 1)
+	board.breath_lanes = [mid - 1, mid, mid + 1]
+
+
+func _tick_vaelkor() -> void:
+	board.breath_timer -= 1
+	if board.breath_timer > 0:
+		return
+	boss_spell_cast.emit("AMETHYST BREATH", "3-lane crystal deluge — 2 DMG, tiles resealed & 2 slimes!", Color("c78cff"))
+	boss_sfx_requested.emit("boss_spell")
+	sfx_event.emit("boss_spell", board.boss_origin, {"boss": "vaelkor"})
+	_damage(_boss_damage_amount(2), board.boss_origin)
+	if state != State.PLAYING:
+		return
+
+	# Cover revealed safe tiles across the 3 breath lanes with fresh randomized tiles
+	var lane_cells: Array[Vector2i] = []
+	for p in board.all_positions():
+		if board.is_in_breath_lane(p):
+			var c := board.get_cell(p)
+			if c.revealed and c.is_clearable():
+				lane_cells.append(p)
+	if not lane_cells.is_empty():
+		board.reset_tiles_region(lane_cells, 0.16, mini(2, lane_cells.size() / 4))
+
+	# Spawn 2 awake, HALF-CORNERED Slimes around the map!
+	for i in 2:
+		var stype := "frost" if (i == 1 and board.boss_shields <= 1) else "emerald"
+		board.spawn_half_cornered_slime(stype, 2, 9)
+
+	board.breath_max_timer = clampi(6 - (3 - board.boss_shields), 4, 6)
+	board.breath_timer = board.breath_max_timer
+	_retarget_vaelkor_breath()
+
+
+# --- Boss 2: Kragmora, the Pyrite Maw ----------------------------------------
+
+func _check_kragmora_harmonic_shatter() -> void:
+	if board.boss_id != "kragmora" or board.boss_hp <= 0 or state != State.PLAYING:
+		return
+	var confirmed := board.harmonic_confirmed_flags()
+	if confirmed.size() < 3:
+		return
+
+	# Consume 3 confirmed mine flags & defuse them!
+	for i in 3:
+		var mp := confirmed[i]
+		var mc := board.get_cell(mp)
+		mc.flagged = false
+		mc.defused = true
+		mc.revealed = true
+
+	board.boss_hp = maxi(0, board.boss_hp - 2)
+	boss_spell_cast.emit("HARMONIC SHATTER!", "3 mines resonated — Kragmora takes 2 DMG (%d/%d)!" % [board.boss_hp, board.boss_max_hp], C_GOLD)
+	boss_sfx_requested.emit("harmonic_shatter")
+	sfx_event.emit("harmonic_shatter", board.boss_origin, {})
+
+	if board.boss_hp <= 0:
+		_on_boss_defeated()
+		return
+
+	# Reset Kragmora's 5x5 Harmonic Zone with brand-new covered tiles & >= 4 mines!
+	var hz_positions: Array[Vector2i] = []
+	for y in range(board.harmonic_zone.position.y, board.harmonic_zone.end.y):
+		for x in range(board.harmonic_zone.position.x, board.harmonic_zone.end.x):
+			hz_positions.append(Vector2i(x, y))
+	board.reset_tiles_region(hz_positions, 0.22, 4)
+
+	# Spawn 2 fast Melee-Only Shardlings outside the 5x5 zone!
+	for i in 2:
+		var sp := board.pick_boss_spawn_spot(board.harmonic_zone)
+		if sp.x >= 0:
+			board.spawn_special_enemy(sp, "shardling", 2, 4, 1, true, false)
+			bestiary_event.emit("boss_shardling", "seen", 1)
+	_notify("Kragmora's quarry fractures — two frantic Shardlings skitter across the stone!", board.boss_origin, C_GOLD)
+
+
+func _check_shardling_locks() -> void:
+	if board == null:
+		return
+	for p in board.living_enemies():
+		var c := board.get_cell(p)
+		if c.enemy_kind == "shardling" and not c.enemy_locked:
+			if board.is_shardling_flag_locked(p):
+				c.enemy_locked = true
+				bestiary_event.emit("boss_shardling", "cornered", 1)
+				_notify("SHARDLING LOCKED! Surrounded by flags — permanently neutralized!", p, C_GOOD)
+				sfx_event.emit("defuse", p, {})
+				boss_sfx_requested.emit("shardling_lock")
+
+
+func _tick_kragmora() -> void:
+	# Unstoppable 9t countdown — ignores ALL slowdowns, stuns, and hourglasses!
+	board.boss_timer -= 1
+	if board.boss_timer > 0:
+		return
+	board.boss_timer = board.boss_max_timer
+	boss_spell_cast.emit("PYRITE MAW CRUSH", "Unstoppable seismic bite — 2 DMG!", C_BAD)
+	boss_sfx_requested.emit("boss_attack")
+	sfx_event.emit("mine", board.boss_origin, {})
+	_damage(_boss_damage_amount(2), board.boss_origin)
+
+
+# --- Final Boss: The Hollow Sovereign (Phases 1, 2, 3 + Execution) -----------
+
+func _check_sovereign_post_action() -> void:
+	if board.boss_id != "sovereign" or board.boss_executable or state != State.PLAYING:
+		return
+
+	# Phase 1 & 2: Clearing >= 80% of safe tiles deals 2 DMG to the Sovereign!
+	if board.boss_phase == 1 or board.boss_phase == 2:
+		if board.last_revealed.size() >= 3:
+			board.sovereign_clear_stall = 0
+		var ratio := float(board.safe_clear_stats()["ratio"])
+		if ratio >= 0.80:
+			_damage_sovereign_phase_progress("SANCTUM FRACTURED!", "80%% safe tiles cleared — Sovereign -2 HP!")
+			return
+
+	# Phase 2: Flagging 2 confirmed mines inside an active Mirror Ring shatters it for 2 DMG!
+	if board.boss_phase == 2:
+		_check_sovereign_mirror_shatter()
+
+
+func _check_sovereign_mirror_shatter() -> void:
+	if board.boss_id != "sovereign" or board.boss_phase != 2 or state != State.PLAYING:
+		return
+	for idx in board.boss_mirrors.size():
+		var m: Dictionary = board.boss_mirrors[idx]
+		if bool(m.get("shattered", false)):
+			continue
+		var confirmed := board.mirror_confirmed_flags(idx)
+		if confirmed.size() >= 2:
+			for i in 2:
+				var mp := confirmed[i]
+				var mc := board.get_cell(mp)
+				mc.flagged = false
+				mc.defused = true
+				mc.revealed = true
+			m["shattered"] = true
+			board.sync_boss_zones()
+			boss_sfx_requested.emit("harmonic_shatter")
+			_damage_sovereign_phase_progress("MIRROR RING SHATTERED!", "2 mines flagged inside Mirror Ring — Sovereign -2 HP!")
+			return
+
+
+func _damage_sovereign_phase_progress(title: String, subtitle: String) -> void:
+	board.boss_hp = maxi(4 if board.boss_phase == 2 else 8, board.boss_hp - 2)
+	boss_spell_cast.emit(title, subtitle, C_GOLD)
+	boss_sfx_requested.emit("boss_hit")
+
+	if board.boss_phase == 1 and board.boss_hp <= 8:
+		_enter_sovereign_phase_2()
+	elif board.boss_phase == 2 and board.boss_hp <= 4:
+		_enter_sovereign_phase_3()
+	else:
+		# Reset arena with fresh randomized tiles and accelerate pressure!
+		board.boss_shrouds.clear()
+		board.boss_mirrors.clear()
+		board.reset_full_arena_tiles(34, 4, true)
+		board.boss_max_timer = maxi(7, board.boss_max_timer - 2)
+		board.boss_timer = board.boss_max_timer
+		board.sovereign_clear_stall = 0
+		_cast_eclipse_shroud()
+		if board.boss_phase == 2:
+			_cast_mirror_ring("mirage")
+			_cast_mirror_ring("parity")
+
+
+func _enter_sovereign_phase_2() -> void:
+	board.boss_phase = 2
+	board.boss_hp = 8
+	board.boss_shrouds.clear()
+	board.boss_mirrors.clear()
+	board.reset_full_arena_tiles(34, 4, true)
+	board.boss_max_timer = 8
+	board.boss_timer = 8
+	board.marshal_respawn_timer = 0
+	boss_spell_cast.emit("PHASE II — ECLIPSE DOMINION", "Mirror Rings & Eclipse Marshal wave deployed!", C_ARCANE)
+	boss_sfx_requested.emit("boss_phase")
+	_cast_eclipse_shroud()
+	_cast_mirror_ring("mirage")
+	_cast_mirror_ring("parity")
+	_spawn_eclipse_marshal_wave()
+
+
+func _spawn_eclipse_marshal_wave() -> void:
+	var mp := board.pick_boss_spawn_spot()
+	if mp.x >= 0:
+		board.spawn_special_enemy(mp, "eclipse_marshal", 3, 7, 2, true, false)
+		bestiary_event.emit("boss_eclipse_marshal", "seen", 1)
+	var wave_types := ["frost", "venom", "cinder"]
+	for i in 3:
+		var wp := board.pick_boss_spawn_spot()
+		if wp.x < 0:
+			break
+		var wc := board.get_cell(wp)
+		if i == 2:
+			wc.kind = Cell.Kind.GOBLIN
+			wc.goblin_role = "raider"
+			wc.enemy_hp = 2
+			wc.enemy_max_hp = 2
+			wc.enemy_period = 9
+			wc.enemy_timer = 9
+			wc.enemy_awake = true
+			wc.wave_spawned = true
+		else:
+			board._configure_slime(wc, wave_types[i], 2, 9, 0, false)
+			wc.enemy_awake = true
+			wc.wave_spawned = true
+	board.recount_mines()
+	board.recompute_all()
+	_notify("Eclipse Marshal rallies a 3-monster wave! Slay Marshal to wipe wave!", mp, C_ARCANE)
+
+
+func _enter_sovereign_phase_3() -> void:
+	board.boss_phase = 3
+	board.boss_hp = 4
+	board.boss_shrouds.clear()
+	board.boss_mirrors.clear()
+	board.marshal_respawn_timer = 0
+	# Full map reset clearing all Phase 2 enemies/vaults (restore any previously sealed vaults first? No, seal fresh!)
+	_unseal_all_soul_vaults([])
+	board.reset_full_arena_tiles(32, 3, false)
+	board.boss_max_timer = 8
+	board.boss_timer = 8
+
+	boss_spell_cast.emit("PHASE III — THE HOLLOW CRUCIBLE", "2 Adaptive M.E.G.A.s & 3 Fallen Vanguard Echoes awaken!", C_BAD)
+	boss_sfx_requested.emit("boss_phase")
+
+	# Spawn 2 M.E.G.A. juggernauts!
+	board.mega_remaining = 0
+	for i in 2:
+		var mp := board.pick_boss_spawn_spot()
+		if mp.x >= 0:
+			board.spawn_special_enemy(mp, "mega", 5, 9, 3, true, false)
+			board.mega_remaining += 1
+			bestiary_event.emit("boss_mega", "seen", 1)
+
+	# Spawn 3 Corrupted Vanguard Echoes (Bren, Mira, Veyra)!
+	for ek in ["echo_bren", "echo_mira", "echo_veyra"]:
+		var ep := board.pick_boss_spawn_spot()
+		if ep.x >= 0:
+			board.spawn_special_enemy(ep, ek, 2, 8, 1, true, false)
+			bestiary_event.emit("boss_vanguard_echo", "seen", 1)
+
+	# Seal up to 2 owned Relics & place 2 Flag Caches in Violet Soul-Vaults!
+	for i in mini(2, relics.size()):
+		_seal_random_relic_in_soul_vault()
+	for i in 2:
+		board.place_soul_vault("", false, 3)
+
+	# Cast both Mirror Rings (pure interference in Phase 3 — flagging inside no longer hurts Sovereign!)
+	_cast_mirror_ring("mirage")
+	_cast_mirror_ring("parity")
+
+
+func _tick_sovereign() -> void:
+	if board.boss_executable:
+		return
+
+	# Tick Shroud expiry timers (7t)
+	var kept_shrouds: Array[Dictionary] = []
+	for s: Dictionary in board.boss_shrouds:
+		s["turns"] = int(s["turns"]) - 1
+		if int(s["turns"]) > 0:
+			kept_shrouds.append(s)
+	board.boss_shrouds = kept_shrouds
+	board.sync_boss_zones()
+
+	# Phase 1: Stall counter (5 turns without clearing -> another Eclipse Shroud) + Tithe
+	if board.boss_phase == 1:
+		board.sovereign_clear_stall += 1
+		if board.sovereign_clear_stall >= 5:
+			board.sovereign_clear_stall = 0
+			_cast_eclipse_shroud()
+		board.sovereign_tithe_timer -= 1
+		if board.sovereign_tithe_timer <= 0:
+			board.sovereign_tithe_timer = 8
+			_cast_tithe_of_the_hollow()
+
+	# Phase 2: Eclipse Marshal respawn timer (10t)
+	if board.boss_phase == 2 and board.marshal_respawn_timer > 0:
+		board.marshal_respawn_timer -= 1
+		if board.marshal_respawn_timer <= 0:
+			_spawn_eclipse_marshal_wave()
+
+	# Sovereign main attack timer (2 DMG)
+	board.boss_timer -= 1
+	if board.boss_timer <= 0:
+		board.boss_timer = board.boss_max_timer
+		boss_spell_cast.emit("HOLLOW ECLIPSE", "The Sovereign strikes from the throne — 2 DMG!", C_BAD)
+		boss_sfx_requested.emit("boss_attack")
+		sfx_event.emit("mine", board.boss_origin, {})
+		_damage(_boss_damage_amount(2), board.boss_origin)
+
+
+func _cast_eclipse_shroud() -> void:
+	var max_shrouded := int(floor(float(board.width * board.height) * 0.20))
+	var current_shrouded := 0
+	for c in board.cells:
+		if c.shrouded:
+			current_shrouded += 1
+	if current_shrouded >= max_shrouded - 3:
+		return
+
+	for attempt in 16:
+		var rw := rng.randi_range(2, 4)
+		var rh := rng.randi_range(2, 4)
+		var rx := rng.randi_range(0, board.width - rw)
+		var ry := rng.randi_range(0, board.height - rh)
+		var rect := Rect2i(rx, ry, rw, rh)
+		if rect.has_point(board.boss_origin):
+			continue
+		var added := 0
+		for y in range(rect.position.y, rect.end.y):
+			for x in range(rect.position.x, rect.end.x):
+				if not board.get_cell(Vector2i(x, y)).shrouded:
+					added += 1
+		if current_shrouded + added <= max_shrouded:
+			board.boss_shrouds.append({"rect": rect, "turns": 7})
+			board.sync_boss_zones()
+			boss_spell_cast.emit("ECLIPSE SHROUD", "Shadow mist veils numbers for 7t (<=20% arena)!", Color("9b5de5"))
+			boss_sfx_requested.emit("boss_spell")
+			return
+
+
+func _cast_mirror_ring(kind: String) -> void:
+	var best_rect := Rect2i(1, 1, 4, 4)
+	for attempt in 24:
+		var rx := rng.randi_range(0, board.width - 4)
+		var ry := rng.randi_range(0, board.height - 4)
+		var rect := Rect2i(rx, ry, 4, 4)
+		if rect.has_point(board.boss_origin):
+			continue
+		var overlaps := false
+		for m: Dictionary in board.boss_mirrors:
+			if not bool(m.get("shattered", false)) and (m["rect"] as Rect2i).intersects(rect):
+				overlaps = true
+				break
+		if overlaps:
+			continue
+		# Ensure at least 2 mines inside so Phase 2 ring shattering is always solvable!
+		var mines_in := 0
+		for y in range(rect.position.y, rect.end.y):
+			for x in range(rect.position.x, rect.end.x):
+				var mc := board.get_cell(Vector2i(x, y))
+				if mc.is_danger() and not mc.revealed:
+					mines_in += 1
+		best_rect = rect
+		if mines_in >= 2:
+			break
+	board.boss_mirrors.append({"rect": best_rect, "kind": kind, "turns": 99, "shattered": false})
+	board.sync_boss_zones()
+	if kind == "mirage":
+		boss_spell_cast.emit("UMBRAL MIRAGE", "4x4 Mirror Ring: numbers read +1 higher!", Color("ff70a6"))
+	else:
+		boss_spell_cast.emit("FRACTURED PARITY", "4x4 Mirror Ring: numbers display ODD / EVEN!", Color("70d6ff"))
+	boss_sfx_requested.emit("boss_spell")
+
+
+func _cast_tithe_of_the_hollow() -> void:
+	sovereign_flag_penalty += 1
+	var sealed_name := _seal_random_relic_in_soul_vault()
+	var sub := "Drained 1 Flag & sealed %s in a Violet Soul-Vault!" % sealed_name if sealed_name != "" else "Drained 1 Flag from your Quiver!"
+	boss_spell_cast.emit("TITHE OF THE HOLLOW", sub, C_ARCANE)
+	boss_sfx_requested.emit("boss_spell")
+
+
+func _seal_random_relic_in_soul_vault() -> String:
+	if relics.is_empty():
+		return ""
+	var idx := rng.randi_range(0, relics.size() - 1)
+	var rid: String = relics[idx]
+	var was_up := is_upgraded(rid)
+	var vp := board.place_soul_vault(rid, was_up, 1)
+	if vp.x < 0:
+		return ""
+	relics.remove_at(idx)
+	upgraded_relics.erase(rid)
+	charges.erase(rid)
+	if rid == "bomb_suit":
+		bomb_suit_ready = false
+		bomb_suit_blocks = 0
+	return String(Relics.DEFS[rid]["name"]) + (" +1" if was_up else "")
+
+
+func _open_soul_vault_tile(p: Vector2i, events: Array) -> void:
+	var payload := board.open_soul_vault(p, events)
+	_apply_soul_vault_payload(payload, p)
+
+
+func _unseal_all_soul_vaults(events: Array) -> void:
+	for vp in board.soul_vaults():
+		var payload := board.open_soul_vault(vp, events)
+		_apply_soul_vault_payload(payload, vp)
+
+
+func _apply_soul_vault_payload(payload: Dictionary, pos: Vector2i) -> void:
+	var rid := String(payload.get("relic_id", ""))
+	var was_up := bool(payload.get("upgraded", false))
+	var fcount := int(payload.get("flags", 0))
+	if fcount > 0:
+		var restored := mini(sovereign_flag_penalty, fcount)
+		sovereign_flag_penalty -= restored
+		sovereign_bonus_flags += (fcount - restored)
+	if rid != "" and Relics.DEFS.has(rid):
+		if not relics.has(rid):
+			relics.append(rid)
+		if was_up:
+			upgraded_relics[rid] = true
+		if Relics.is_active(rid):
+			charges[rid] = int(Relics.DEFS[rid]["charges"]) + (1 if was_up else 0)
+		if rid == "bomb_suit":
+			bomb_suit_blocks = 2 if was_up else 1
+			bomb_suit_ready = true
+		_notify("UNSEALED %s (+%d Flag)!" % [Relics.DEFS[rid]["name"], fcount], pos, C_GOOD)
+	elif fcount > 0:
+		_notify("Soul-Vault Cache: +%d Flags restored!" % fcount, pos, C_GOLD)
+	sfx_event.emit("vault_open", pos, {})
+
+
+func _corner_damage_mega(p: Vector2i, events: Array) -> void:
+	var c := board.get_cell(p)
+	var dmg := mini(2, maxi(1, 2 - c.mega_armor))
+	c.enemy_hp -= dmg
+	if c.enemy_hp <= 0:
+		_notify("M.E.G.A. DISMANTLED!", p, C_GOLD)
+		_slay(p, events, false, true)
+	else:
+		_notify("M.E.G.A. cornered (-%d HP)! KINETIC LEAP!" % dmg, p, C_GOLD)
+		var landing := board.leap_mega(p)
+		boss_sfx_requested.emit("mega_leap")
+		sfx_event.emit("mega_leap", landing, {"from": p})
+
+
+func _on_boss_defeated() -> void:
+	var bid := board.boss_id
+	var bname := board.boss_name
+	stats["bosses_slain"] = int(stats.get("bosses_slain", 0)) + 1
+	if not bosses_defeated_this_run.has(bid):
+		bosses_defeated_this_run.append(bid)
+	SaveManager.mark_boss_defeated(bid)
+	bestiary_event.emit("boss_" + bid, "slain", 1)
+
+	# Restore any sealed relics still on the board before leaving!
+	_unseal_all_soul_vaults([])
+	board.clear_all_enemies_except_boss()
+	board.boss_shrouds.clear()
+	board.boss_mirrors.clear()
+	board.sync_boss_zones()
+
+	boss_defeated_event.emit(bid, bname)
+	boss_sfx_requested.emit("boss_defeat")
+	if bid == "sovereign":
+		game_outro_requested.emit()
+	_floor_cleared()
+
+
 func _floor_cleared() -> void:
-	# Compute unused flags BEFORE flag_all_dangers() fills the board!
 	var unused_flags := flags_remaining()
 	board.flag_all_dangers()
 
-	# C1: Tapered late-floor gold payouts!
 	var base_clear: int = FLOOR_CLEAR_GOLD[clampi(floor_index, 0, FLOOR_CLEAR_GOLD.size() - 1)]
 	var floor_bonus := _scale_gold(base_clear)
 	var flawless := floor_damage_taken == 0
@@ -1031,6 +1832,26 @@ func _pierces_defenses() -> bool:
 	return has_relic("warhammer") or has_relic("wyrmfang_blade")
 
 
+func _player_melee_damage() -> int:
+	var dmg := 1 + active_bonus_dmg + sovereign_sword_bonus
+	if has_relic("sharp_sword"):
+		dmg += 2 if is_upgraded("sharp_sword") else 1
+		relic_triggered.emit("sharp_sword")
+	if has_relic("warhammer") and is_upgraded("warhammer"):
+		dmg += 1
+		relic_triggered.emit("warhammer")
+	if has_relic("wyrmfang_blade"):
+		dmg += 3 if is_upgraded("wyrmfang_blade") else 2
+		relic_triggered.emit("wyrmfang_blade")
+	if sovereign_curses.has("guilt_mira"):
+		dmg = maxi(1, dmg - 1)
+	return maxi(1, dmg)
+
+
+func _boss_damage_amount(base: int) -> int:
+	return base + (1 if sovereign_curses.has("guilt_veyra") else 0)
+
+
 func _attack_enemy(p: Vector2i, events: Array) -> void:
 	var c := board.get_cell(p)
 	if not c.enemy_awake:
@@ -1064,16 +1885,34 @@ func _attack_enemy(p: Vector2i, events: Array) -> void:
 				_damage(1, p)
 			return
 
-	var dmg := 1 + active_bonus_dmg
-	if has_relic("sharp_sword"):
-		dmg += 2 if is_upgraded("sharp_sword") else 1
-		relic_triggered.emit("sharp_sword")
-	if has_relic("warhammer") and is_upgraded("warhammer"):
-		dmg += 1
-		relic_triggered.emit("warhammer")
-	if has_relic("wyrmfang_blade"):
-		dmg += 3 if is_upgraded("wyrmfang_blade") else 2
-		relic_triggered.emit("wyrmfang_blade")
+	var dmg := _player_melee_damage()
+
+	# M.E.G.A. Anti-One-Shot + Adaptive Override + Kinetic Leap!
+	if c.enemy_kind == "mega":
+		var actual_dmg := 0
+		if dmg >= 3 or (dmg >= c.enemy_hp and c.enemy_hp >= 4):
+			actual_dmg = 1
+			c.mega_armor += 1
+			c.enemy_timer = maxi(1, c.enemy_timer - 2)
+			boss_sfx_requested.emit("mega_adapt")
+			sfx_event.emit("mega_adapt", p, {})
+			_notify("⚡ ADAPTIVE OVERRIDE! DMG→1, +1 Armor (%d), -2t!" % c.mega_armor, p, C_BAD)
+		else:
+			actual_dmg = mini(2, maxi(1, dmg - c.mega_armor))
+			_notify("M.E.G.A. hit for %d DMG!" % actual_dmg, p, C_INFO)
+		c.enemy_hp -= actual_dmg
+		if c.enemy_hp <= 0:
+			_notify("M.E.G.A. DESTROYED!", p, C_GOLD)
+			_slay(p, events, true, false)
+		else:
+			sfx_event.emit("slime_hit", p, {})
+			_damage(1, p)
+			if state == State.PLAYING:
+				var landing := board.leap_mega(p)
+				boss_sfx_requested.emit("mega_leap")
+				sfx_event.emit("mega_leap", landing, {"from": p})
+				_notify("M.E.G.A. KINETIC LEAP! 5x5 sector scrambled!", landing, Color("ff9e42"))
+		return
 
 	c.enemy_hp -= dmg
 	if c.enemy_hp <= 0:
@@ -1102,11 +1941,13 @@ func _attack_enemy(p: Vector2i, events: Array) -> void:
 		else:
 			_notify("Hit! It strikes back.", p, C_INFO)
 			sfx_event.emit("slime_hit", p, {})
-			_damage(1, p)
+			if not c.enemy_locked:
+				_damage(1, p)
 
 
 func _slay(p: Vector2i, events: Array, melee_kill: bool = false, was_cornered: bool = false) -> void:
 	var c := board.get_cell(p)
+	var ekind := c.enemy_kind
 	var was_goblin := c.is_goblin()
 	var g_role := c.goblin_role
 	var was_tamer := was_goblin and g_role == "tamer"
@@ -1116,10 +1957,17 @@ func _slay(p: Vector2i, events: Array, melee_kill: bool = false, was_cornered: b
 	var rec_relic_up := c.stolen_relic_upgraded
 	var partner_pos := c.bond_pos
 
-	var entry_id := ("goblin_" + g_role) if was_goblin else ("slime_" + stype)
-	bestiary_event.emit(entry_id, "slain", 1)
-	if was_cornered:
-		bestiary_event.emit(entry_id, "cornered", 1)
+	if ekind != "":
+		var b_entry := _special_bestiary_id(ekind)
+		if b_entry != "":
+			bestiary_event.emit(b_entry, "slain", 1)
+			if was_cornered:
+				bestiary_event.emit(b_entry, "cornered", 1)
+	else:
+		var entry_id := ("goblin_" + g_role) if was_goblin else ("slime_" + stype)
+		bestiary_event.emit(entry_id, "slain", 1)
+		if was_cornered:
+			bestiary_event.emit(entry_id, "cornered", 1)
 
 	board.kill_enemy(p, events)
 	stats["enemies_slain"] += 1
@@ -1139,6 +1987,11 @@ func _slay(p: Vector2i, events: Array, melee_kill: bool = false, was_cornered: b
 	if melee_kill and has_relic("wyrmfang_blade") and is_upgraded("wyrmfang_blade"):
 		relic_triggered.emit("wyrmfang_blade")
 		_heal(1, "Wyrmfang +1", p)
+
+	# Special Boss-Floor Entities
+	if ekind != "":
+		_handle_special_enemy_slay(ekind, p, events, melee_kill, was_cornered)
+		return
 
 	if was_goblin:
 		stats["goblins_slain"] += 1
@@ -1222,6 +2075,107 @@ func _slay(p: Vector2i, events: Array, melee_kill: bool = false, was_cornered: b
 			_heal(1, "Vampire Fang", p)
 
 
+func _handle_special_enemy_slay(ekind: String, p: Vector2i, events: Array, melee_kill: bool, was_cornered: bool) -> void:
+	match ekind:
+		"shardling":
+			sfx_event.emit("slime_die", p, {})
+			if melee_kill and board.boss_id == "kragmora":
+				board.boss_timer = maxi(1, board.boss_timer - 3)
+				boss_sfx_requested.emit("boss_enrage")
+				_notify("Shardling melee-killed! Kragmora Maw -3t (now %dt)!" % board.boss_timer, p, C_BAD)
+		"eclipse_marshal":
+			sfx_event.emit("goblin_die", p, {})
+			# Wipe all remaining wave_spawned monsters!
+			for q in board.living_enemies():
+				var wc := board.get_cell(q)
+				if wc.wave_spawned:
+					board.kill_enemy(q, events)
+			gold += 20
+			stats["gold_earned"] += 20
+			sovereign_bonus_flags += 2
+			board.boss_timer = maxi(1, board.boss_timer - 2)
+			board.boss_max_timer = maxi(6, board.boss_max_timer - 1)
+			board.marshal_respawn_timer = 10
+			boss_sfx_requested.emit("boss_enrage")
+			_notify("MARSHAL SLAIN! Wave wiped, +20g & +2 Flags — Sovereign ENRAGED (-2t)!", p, C_GOLD)
+		"mega":
+			sfx_event.emit("mine", p, {})
+			boss_sfx_requested.emit("boss_hit")
+			board.mega_remaining = maxi(0, board.mega_remaining - 1)
+			board.boss_hp = maxi(1, board.boss_hp - 2)
+			if board.mega_remaining > 0:
+				# Enhance the surviving M.E.G.A.!
+				for q in board.living_enemies():
+					var sc := board.get_cell(q)
+					if sc.enemy_kind == "mega":
+						sc.enemy_max_hp += 2
+						sc.enemy_hp += 2
+						sc.enemy_damage += 1
+						sc.enemy_period = 7
+						sc.enemy_timer = mini(sc.enemy_timer, 7)
+						sc.mega_overdrive = true
+				boss_spell_cast.emit("M.E.G.A. OVERDRIVE!", "Sovereign -2 HP — Surviving M.E.G.A. surges (+2 HP, +1 DMG, 7t)!", C_BAD)
+			else:
+				# Both M.E.G.A.s destroyed -> EXECUTION STATE!
+				board.boss_hp = 1
+				board.boss_executable = true
+				board.boss_shrouds.clear()
+				board.boss_mirrors.clear()
+				board.sync_boss_zones()
+				boss_sfx_requested.emit("boss_broken")
+				boss_spell_cast.emit("SOVEREIGN BROKEN — EXECUTE!", "Click The Hollow Sovereign to deliver the final blow!", C_GOLD)
+		"echo_bren", "echo_mira", "echo_veyra":
+			var ename := _echo_name(ekind)
+			if was_cornered:
+				boss_sfx_requested.emit("echo_freed")
+				sfx_event.emit("treasure", p, {})
+				match ekind:
+					"echo_bren":
+						aegis_barrier_stacks += 2
+						aegis_barrier = true
+						sovereign_flag_penalty = 0
+						sovereign_bonus_flags += 4
+						_notify("FREED %s! +2 Barrier & Flag Quiver restored!" % ename, p, C_GOOD)
+					"echo_mira":
+						board.boss_shrouds.clear()
+						board.boss_mirrors.clear()
+						board.sync_boss_zones()
+						_unseal_all_soul_vaults(events)
+						_notify("FREED %s! All Shrouds, Mirrors & Sealed Relics purged!" % ename, p, C_GOOD)
+					"echo_veyra":
+						_heal(2, "Veyra's Boon", p)
+						sovereign_sword_bonus += 1
+						_notify("FREED %s! +2 HP & +1 permanent Sword DMG!" % ename, p, C_GOOD)
+			else:
+				boss_sfx_requested.emit("echo_cursed")
+				sfx_event.emit("goblin_die", p, {})
+				gold += 15
+				stats["gold_earned"] += 15
+				sovereign_bonus_flags += 1
+				var curse_id := "guilt_" + ekind.replace("echo_", "")
+				if not sovereign_curses.has(curse_id):
+					sovereign_curses.append(curse_id)
+				var curse_desc := "-1 Max Flag" if curse_id == "guilt_bren" else ("-1 Melee DMG" if curse_id == "guilt_mira" else "+1 Boss DMG Taken")
+				_notify("STRUCK DOWN %s (+15g, +1 Flag) — CURSED (%s)!" % [ename, curse_desc], p, C_BAD)
+
+
+func _echo_name(ekind: String) -> String:
+	match ekind:
+		"echo_bren": return "Echo of Bren"
+		"echo_mira": return "Echo of Mira"
+		"echo_veyra": return "Echo of Captain Veyra"
+		_: return "Vanguard Echo"
+
+
+func _special_bestiary_id(ekind: String) -> String:
+	match ekind:
+		"shardling": return "boss_shardling"
+		"eclipse_marshal": return "boss_eclipse_marshal"
+		"mega": return "boss_mega"
+		"echo_bren", "echo_mira", "echo_veyra": return "boss_vanguard_echo"
+		_: return ""
+
+
 func _trigger_trap(p: Vector2i) -> void:
 	if has_relic("iron_boots"):
 		relic_triggered.emit("iron_boots")
@@ -1243,6 +2197,8 @@ func _trigger_trap(p: Vector2i) -> void:
 	_notify("Alarm! Enemies wake enraged!", p, C_BAD)
 	for q in enemies:
 		var c := board.get_cell(q)
+		if c.enemy_locked:
+			continue
 		c.enemy_awake = true
 		c.enemy_timer = maxi(2, c.enemy_timer - ALARM_TURNS)
 
@@ -1378,6 +2334,9 @@ func _ensure_generated(p: Vector2i, events: Array) -> void:
 				shown += 1
 				if shown >= picks:
 					break
+	# Hollow Sovereign opens Phase 1 immediately with an Eclipse Shroud!
+	if board.boss_id == "sovereign" and board.boss_phase == 1:
+		_cast_eclipse_shroud()
 
 
 func _add_gold(amount: int, source: String) -> void:
@@ -1389,8 +2348,9 @@ func _add_gold(amount: int, source: String) -> void:
 func _damage(amount: int, pos: Vector2i) -> void:
 	if state != State.PLAYING:
 		return
-	if aegis_barrier:
-		aegis_barrier = false
+	if aegis_barrier or aegis_barrier_stacks > 0:
+		aegis_barrier_stacks = maxi(0, aegis_barrier_stacks - 1)
+		aegis_barrier = aegis_barrier_stacks > 0
 		relic_triggered.emit("aegis_buckler")
 		_notify("Aegis Barrier blocked the blow!", pos, C_GOLD)
 		sfx_event.emit("shield_block", pos, {})
@@ -1414,7 +2374,7 @@ func _heal(amount: int, source: String, pos: Vector2i = NO_POS) -> void:
 		sfx_event.emit("heal", pos, {})
 
 
-## C1: Greed Idol gives 2x on Floors 1-4, 1.5x on Floors 5-8 (or 2x all floors when +1!).
+## Greed Idol gives 2x on Floors 1-4, 1.5x on Floors 5-12 (or 2x all floors when +1!).
 func _scale_gold(base_amount: int) -> int:
 	if not has_relic("greed_idol"):
 		return base_amount
@@ -1462,6 +2422,7 @@ func to_save_dict() -> Dictionary:
 		"bomb_suit_ready": bomb_suit_ready,
 		"bomb_suit_blocks": bomb_suit_blocks,
 		"aegis_barrier": aegis_barrier,
+		"aegis_barrier_stacks": aegis_barrier_stacks,
 		"floor_damage_taken": floor_damage_taken,
 		"last_cashout": last_cashout.duplicate(true),
 		"shop_relics": shop_relics.duplicate(true),
@@ -1473,6 +2434,11 @@ func to_save_dict() -> Dictionary:
 		"next_floor_bonus_charges": next_floor_bonus_charges,
 		"active_scout_mines": active_scout_mines,
 		"active_bonus_dmg": active_bonus_dmg,
+		"sovereign_curses": sovereign_curses.duplicate(),
+		"sovereign_flag_penalty": sovereign_flag_penalty,
+		"sovereign_bonus_flags": sovereign_bonus_flags,
+		"sovereign_sword_bonus": sovereign_sword_bonus,
+		"bosses_defeated_this_run": bosses_defeated_this_run.duplicate(),
 		"stats": stats.duplicate(true),
 		"board": board.to_dict() if board != null else {},
 	}
@@ -1518,6 +2484,7 @@ func load_from_save_dict(d: Dictionary) -> bool:
 	bomb_suit_ready = bool(d.get("bomb_suit_ready", false))
 	bomb_suit_blocks = int(d.get("bomb_suit_blocks", 1 if bomb_suit_ready else 0))
 	aegis_barrier = bool(d.get("aegis_barrier", false))
+	aegis_barrier_stacks = int(d.get("aegis_barrier_stacks", 1 if aegis_barrier else 0))
 	floor_damage_taken = int(d.get("floor_damage_taken", 0))
 	last_cashout = (d.get("last_cashout", {}) as Dictionary).duplicate(true)
 
@@ -1552,13 +2519,23 @@ func load_from_save_dict(d: Dictionary) -> bool:
 	active_scout_mines = int(d.get("active_scout_mines", 0))
 	active_bonus_dmg = int(d.get("active_bonus_dmg", 0))
 
+	sovereign_curses.clear()
+	for sc in d.get("sovereign_curses", []):
+		sovereign_curses.append(String(sc))
+	sovereign_flag_penalty = int(d.get("sovereign_flag_penalty", 0))
+	sovereign_bonus_flags = int(d.get("sovereign_bonus_flags", 0))
+	sovereign_sword_bonus = int(d.get("sovereign_sword_bonus", 0))
+	bosses_defeated_this_run.clear()
+	for bd in d.get("bosses_defeated_this_run", []):
+		bosses_defeated_this_run.append(String(bd))
+
 	stats = {
 		"mines_hit": 0, "traps_hit": 0, "enemies_slain": 0, "goblins_slain": 0,
 		"vaults_opened": 0, "damage_taken": 0, "enemy_damage": 0,
 		"gold_earned": START_GOLD, "gold_spent": 0, "gold_stolen": 0,
 		"interest_earned": 0, "items_bought": 0, "relics_sold": 0,
 		"relics_forged": 0, "relics_pilfered": 0, "goblins_escaped": 0,
-		"traces_found": 0,
+		"traces_found": 0, "bosses_slain": 0,
 	}
 	var raw_st: Variant = d.get("stats", {})
 	if raw_st is Dictionary:

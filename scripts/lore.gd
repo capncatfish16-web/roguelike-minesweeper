@@ -180,6 +180,70 @@ const TRACES := {
 		"teaser": "The ink is still damp, though you have no memory of writing a single word...",
 		"text": "If I forget again when I wake: my name is Aldric. Captain Veyra wore the crimson ribbon. The Wyrm is not the true enemy.\n\nWhatever you do, keep moving downward. The mines are cruel, the goblins are greedy, and the slimes are endless — yet every floor you survive cracks the Sovereign's hold on this place a little wider.",
 	},
+	# --- 9 Boss Foreshadowing Survivor Traces (3 Vaelkor, 3 Kragmora, 3 Sovereign) ---
+	"boss_vaelkor_chains": {
+		"faction": "company", "art": "art_wyrm_scale.png", "foreshadow_boss": "vaelkor",
+		"title": "Snapped Anchor-Bolt Blueprint",
+		"author": "Bren Ironbeard — Vault Survey",
+		"teaser": "A soot-stained rubbing of three iron mooring pylons lashed by glowing purple chains...",
+		"text": "Blast it all, we swung at Vaelkor's hide for ten minutes and didn't scratch a scale! Those three Dwarven Anchor Pylons bolted into the vault floor aren't just holding the Wyrm down — they're feeding a ward-shield straight across its belly.\n\nYou can't hack the pylons apart with a blade, lad. Box each Anchor in on all four cardinal sides — open its safe flagstones and flag any iron mine beside it — and the chain snaps clean with a tremor that shakes loose the tiles around it.",
+	},
+	"boss_vaelkor_breath": {
+		"faction": "ancient", "art": "art_plaque.png", "foreshadow_boss": "vaelkor",
+		"title": "Scorched Three-Lane Warning",
+		"author": "Master Sapper Orin — Containment Log #9",
+		"teaser": "Three parallel amethyst scorch tracks carved dead-straight across a cracked brass plate...",
+		"text": "Do NOT mistake Vaelkor's inhale for mere theatre. Every few heartbeats the Chained Colossus vents amethyst fire across three parallel lanes at once, burying cleared masonry under fresh crystal rubble, re-sowing mines, and shaking half-cornered oozes loose from the rafters.\n\nWatch the glowing lane telegraph on the stone and brace your Greatshield when the breath count hits one.",
+	},
+	"boss_vaelkor_shift": {
+		"faction": "search", "art": "art_chart.png", "foreshadow_boss": "vaelkor",
+		"title": "Torin's Pylon Margin Note",
+		"author": "Scout Torin — Rescue Log",
+		"teaser": "Frantic arrows re-drawn across an old floor chart, pointing straight at a stone pillar...",
+		"text": "We snapped the first chain and thought we had the beast beaten. Idiots.\n\nThe instant an Anchor shatters, Vaelkor shrieks, calls fresh monsters out of the walls, and whips its three-lane amethyst breath straight across the NEXT standing pylon! Clear the far anchors smartly — once all three chains give way, the colossus finally bleeds.",
+	},
+	"boss_kragmora_scales": {
+		"faction": "ancient", "art": "art_tablet.png", "foreshadow_boss": "kragmora",
+		"title": "Quarryman's Resonance Etching",
+		"author": "Foreman Durn — Harmonic Quarry",
+		"teaser": "A gold-veined slate slab etched with a five-by-five square and three tiny pennants...",
+		"text": "The beast's scales ignored my sword... my war-pick bounced off Kragmora's pyrite carapace like rain on an anvil. Only three iron markers ringing its crystal pit made the cavern sing.\n\nMark three true buried mines inside the five-by-five Harmonic Zone around its maw and the whole vein shatters in resonance — blasting the horror from the inside out before the stone seals shut anew.",
+	},
+	"boss_kragmora_shardlings": {
+		"faction": "search", "art": "art_bell.png", "foreshadow_boss": "kragmora",
+		"title": "Chipped Pyrite Warning Tag",
+		"author": "Warden Kael — Quarry Descent",
+		"teaser": "A shattered iron pennant tied to a splinter of humming fool's gold...",
+		"text": "Every time Kragmora's crystal zone shatters, two jittering Pyrite Shardlings burst out on a razor-short four-beat timer. They laugh at cornering — only steel kills them. Yet BEWARE: shattering a Shardling with your blade echoes straight into Kragmora's belly and rips three full beats off the Maw's attack clock!\n\nLin found the trick too late: plant flags on all four cardinal sides of a Shardling — even onto bare cleared flagstones! Boxed in by four iron pennants, the little construct freezes completely dead without waking the Maw.",
+	},
+	"boss_kragmora_clock": {
+		"faction": "company", "art": "art_lantern_broken.png", "foreshadow_boss": "kragmora",
+		"title": "Mira's Shattered Pendulum",
+		"author": "Mira — Notes on the Pyrite Maw",
+		"teaser": "A crushed brass pocket-pendulum frozen on the ninth tick...",
+		"text": "My stasis wards did nothing. Even relics woven from eclipse-time could not budge Kragmora's jaws by a single heartbeat.\n\nNine turns. Like a mine-collapse counting itself down in bedrock, the Pyrite Maw bites on the ninth beat no matter what magic you carry. Count your flags, lock the Shardlings silently, and trigger the three-mine shatter before the quarry crushes you.",
+	},
+	"boss_sovereign_mirrors": {
+		"faction": "shadow", "art": "art_mirror.png", "foreshadow_boss": "sovereign",
+		"title": "Shattered Prism Fragment",
+		"author": "Sir Gareth — Final Margin Note",
+		"teaser": "One edge reflects '3' when two stones lie behind it; the other spells only 'EVEN'...",
+		"text": "Never swing blindly at the Hollow Sovereign upon its throne — it drinks hubris and answers with blood, stolen flags, and blinding mist.\n\nFirst it veils the grid in Eclipse Shroud and locks your own cherished relics inside violet Soul-Vaults. Then come the twin Mirror Rings: Umbral Mirage lies one number high, while Fractured Parity speaks only ODD or EVEN. Clear eighty percent of the flagstones — or plant two true flags inside a Mirror Ring to shatter its glass — and brace when the Eclipse Marshal rallies its wave.",
+	},
+	"boss_sovereign_mega": {
+		"faction": "shadow", "art": "art_obsidian.png", "foreshadow_boss": "sovereign",
+		"title": "Gilded Automaton Schematic",
+		"author": "Scratched in frantic silver ink",
+		"teaser": "A towering black-and-gold mechanical knight annotated with 'M.E.G.A. — DO NOT OVERSTRIKE'...",
+		"text": "At the threshold of defeat, the Sovereign wipes the sanctum clean and wakes twin M.E.G.A. juggernauts — Monolithic Eclipse-Gilded Automatons.\n\nThe iron automatons adapt if you strike too greedily — and leap through stone when wounded, scrambling a five-by-five sector wherever they land! Hit them too hard in a single blow and Adaptive Override snaps shut, capping your steel, thickening their plating, and hastening their strikes. Worse still, when one falls, the survivor enters Overdrive. Break both, and the Sovereign finally stands bare for execution.",
+	},
+	"boss_sovereign_echoes": {
+		"faction": "company", "art": "art_ribbon.png", "foreshadow_boss": "sovereign",
+		"title": "Whispering Vanguard Oath",
+		"author": "A voice between the flagstones",
+		"teaser": "Three faded names stitched in gold thread: BREN  •  MIRA  •  VEYRA...",
+		"text": "In the final crucible, the Sovereign will drag out three hollow puppets wearing the faces of your fallen company — Bren, Mira, and Captain Veyra.\n\nFree Veyra, Bren, and Mira without drawing steel, if you still have a heart. Corner each Echo cleanly with Minesweeper logic and they break free with a heroic blessing — Bren's shield and quiver, Mira's purge of every shroud and vault, Veyra's mending and edge. Cut them down with your blade instead, and their guilt will curse you for the rest of the duel.",
+	},
 }
 
 
@@ -189,21 +253,42 @@ static func color_of_faction(faction: String) -> Color:
 	return Color.WHITE
 
 
-## Picks a randomized count (1-3) and randomized set of traces from the full
-## 24-entry archive with NO floor restrictions, prioritizing unseen entries!
-static func pick_random_for_floor(already_seen: Array[String], rng: RandomNumberGenerator) -> Array[String]:
+## Picks a randomized count (1-3) and randomized set of traces, prioritizing unseen entries
+## AND relevant Boss Foreshadowing traces on pre-boss / boss floors (optional `floor_idx`).
+static func pick_random_for_floor(already_seen: Array[String], rng: RandomNumberGenerator, floor_idx: int = -1) -> Array[String]:
 	var count := rng.randi_range(1, 3)
+	var target_boss := ""
+	if floor_idx >= 1 and floor_idx <= 3:
+		target_boss = "vaelkor"
+	elif floor_idx >= 4 and floor_idx <= 7:
+		target_boss = "kragmora"
+	elif floor_idx >= 8 and floor_idx <= 11:
+		target_boss = "sovereign"
+
+	var priority_fresh: Array[String] = []
 	var fresh: Array[String] = []
 	var seen_pool: Array[String] = []
 	for key in TRACES.keys():
 		var id: String = key
+		var t: Dictionary = TRACES[id]
+		var fb := String(t.get("foreshadow_boss", ""))
 		if not already_seen.has(id):
-			fresh.append(id)
+			if target_boss != "" and fb == target_boss:
+				priority_fresh.append(id)
+			else:
+				fresh.append(id)
 		else:
 			seen_pool.append(id)
+	_shuffle(priority_fresh, rng)
 	_shuffle(fresh, rng)
 	_shuffle(seen_pool, rng)
 	var out: Array[String] = []
+	# Guarantee 1 unseen relevant boss foreshadowing clue when available on that wing!
+	if not priority_fresh.is_empty():
+		out.append(priority_fresh[0])
+		for i in range(1, priority_fresh.size()):
+			fresh.append(priority_fresh[i])
+		_shuffle(fresh, rng)
 	for id in fresh:
 		if out.size() >= count:
 			break

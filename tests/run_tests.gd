@@ -1,6 +1,6 @@
 extends SceneTree
-## Headless logic tests (minesweeper rules, 8 floors, tighter gold economy,
-## Exiled Goblin, Goblin Packs, Goblin-Slime Symbiosis, Lore Traces, full runs).
+## Headless logic tests (minesweeper rules, 12 floors, 3 Boss Arenas, Flag Overhaul,
+## Exiled Goblin, Goblin Packs, Goblin-Slime Symbiosis, Lore Traces, Bestiary, Meta, full runs).
 ## Run: godot --headless --path . -s res://tests/run_tests.gd
 
 var checks := 0
@@ -8,6 +8,7 @@ var failures := 0
 
 
 func _init() -> void:
+	var meta_backup := _backup_meta_file()
 	test_first_click_safe()
 	test_counts_and_flood()
 	test_chord()
@@ -17,6 +18,7 @@ func _init() -> void:
 	test_goblins_and_symbiosis()
 	test_slime_variants()
 	test_flag_quiver_cap()
+	test_flag_overhaul()
 	test_goblin_escalation_and_specials()
 	test_economy_anvil_and_black_market()
 	test_new_relics()
@@ -24,11 +26,32 @@ func _init() -> void:
 	test_autosave_roundtrip()
 	test_lore_traces()
 	test_bestiary_events()
+	test_boss_vaelkor_floor4()
+	test_boss_kragmora_floor8()
+	test_boss_sovereign_floor12()
+	test_hidden_bestiary_changelog_and_eco()
 	test_death()
 	test_mobile_zoom_pan_and_touch()
 	test_full_runs()
+	_restore_meta_file(meta_backup)
 	print("%d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
+
+
+func _backup_meta_file() -> Dictionary:
+	if FileAccess.file_exists(SaveManager.META_PATH):
+		return {"existed": true, "content": FileAccess.get_file_as_string(SaveManager.META_PATH)}
+	return {"existed": false, "content": ""}
+
+
+func _restore_meta_file(backup: Dictionary) -> void:
+	if bool(backup.get("existed", false)):
+		var f := FileAccess.open(SaveManager.META_PATH, FileAccess.WRITE)
+		if f != null:
+			f.store_string(String(backup.get("content", "")))
+			f.close()
+	else:
+		SaveManager.clear_save(SaveManager.META_PATH)
 
 
 func check(cond: bool, msg: String) -> void:
@@ -153,7 +176,8 @@ func test_bomb_suit() -> void:
 
 func test_economy_and_shop() -> void:
 	var run := start_playing(77)
-	check(run.floor_count() == 8, "expanded to 8 floors")
+	check(RunController.MAX_FLOOR == 12, "MAX_FLOOR expanded to 12 floors")
+	check(run.floor_count() == 12, "expanded to 12 floors")
 	check(run.gold == RunController.START_GOLD, "starts with tightened START_GOLD")
 	run.gold = 25
 	check(run.interest_preview() == 5, "25g gives +5g interest")
@@ -233,17 +257,17 @@ func test_goblins_and_symbiosis() -> void:
 	run._wake_enemy(pack[0])
 	check(run.board.get_cell(pack[1]).enemy_awake, "waking one pack goblin wakes its packmate")
 
-	# Floor 4: Symbiotic Goblin Tamer + Bonded Slime + Burrow Slink!
-	run.floor_index = 3
+	# Floor 5 (Fungal Warren): Symbiotic Goblin Tamer + Bonded Slime + Burrow Slink!
+	run.floor_index = 4
 	run.start_floor()
-	var g4 := find_kind(run, Cell.Kind.GOBLIN)
-	check(g4.size() == 2, "floor 4 spawns Symbiotic Tamer + Burrow Slink")
+	var g5 := find_kind(run, Cell.Kind.GOBLIN)
+	check(g5.size() == 2, "floor 5 spawns Symbiotic Tamer + Burrow Slink")
 	var tp := Vector2i(-1, -1)
-	for p in g4:
+	for p in g5:
 		if run.board.get_cell(p).goblin_role == "tamer":
 			tp = p
 			break
-	check(tp.x >= 0, "floor 4 has a goblin tamer")
+	check(tp.x >= 0, "floor 5 has a goblin tamer")
 	var tc := run.board.get_cell(tp)
 	check(run.board.has_living_bond(tp), "tamer is bonded to a living slime")
 	var hp_before := run.hp
@@ -281,15 +305,15 @@ func test_slime_variants() -> void:
 			frosted_count += 1
 	check(frosted_count >= 1, "Frost Slime Permafrost refroze nearby revealed tiles")
 
-	# 2. Venom Slime (Floor 4): masks adjacent revealed number with '?' and blocks chord
-	run.floor_index = 3
+	# 2. Venom Slime (Floor 5): masks adjacent revealed number with '?' and blocks chord
+	run.floor_index = 4
 	run.start_floor()
 	var venom_pos := Vector2i(-1, -1)
 	for p in find_kind(run, Cell.Kind.ENEMY):
 		if run.board.get_cell(p).slime_type == "venom":
 			venom_pos = p
 			break
-	check(venom_pos.x >= 0, "floor 4 spawns Venom Slime")
+	check(venom_pos.x >= 0, "floor 5 spawns Venom Slime")
 	run.board.generate(Vector2i(0, 0), 1)
 	for q in run.board.neighbors(venom_pos):
 		var nc := run.board.get_cell(q)
@@ -302,8 +326,8 @@ func test_slime_variants() -> void:
 	run._slay(venom_pos, [], false)
 	check(not run.board.is_tile_spored(sp), "slaying Venom Slime clears Spore Cloud")
 
-	# 3. Cinder Slime & Gilded Mimic (Floor 5): 2 dmg + Volatile Core burn + Mimic jackpot/flee
-	run.floor_index = 4
+	# 3. Cinder Slime & Gilded Mimic (Floor 6): 2 dmg + Volatile Core burn + Mimic jackpot/flee
+	run.floor_index = 5
 	run.start_floor()
 	var cinder_pos := Vector2i(-1, -1)
 	var gilded_pos := Vector2i(-1, -1)
@@ -313,7 +337,7 @@ func test_slime_variants() -> void:
 			cinder_pos = p
 		elif st == "gilded":
 			gilded_pos = p
-	check(cinder_pos.x >= 0 and gilded_pos.x >= 0, "floor 5 spawns Cinder Slime and Gilded Mimic")
+	check(cinder_pos.x >= 0 and gilded_pos.x >= 0, "floor 6 spawns Cinder Slime and Gilded Mimic")
 	run.board.generate(Vector2i(0, 0), 1)
 	run.hp = 6
 	run.max_hp = 6
@@ -331,15 +355,15 @@ func test_slime_variants() -> void:
 	run._slay(gilded_pos, [], false)
 	check(run.gold >= g_before + 25 and run.keys == k_before + 1, "slaying Gilded Mimic drops 25g + 1 Key jackpot")
 
-	# 4. Bone Slime (Floor 6): Visor Shell blocks corner-kill & absorbs 1st hit
-	run.floor_index = 5
+	# 4. Bone Slime (Floor 7): Visor Shell blocks corner-kill & absorbs 1st hit
+	run.floor_index = 6
 	run.start_floor()
 	var bone_pos := Vector2i(-1, -1)
 	for p in find_kind(run, Cell.Kind.ENEMY):
 		if run.board.get_cell(p).slime_type == "bone":
 			bone_pos = p
 			break
-	check(bone_pos.x >= 0, "floor 6 spawns Bone Slime")
+	check(bone_pos.x >= 0, "floor 7 spawns Bone Slime")
 	run.board.generate(Vector2i(0, 0), 1)
 	var bc := run.board.get_cell(bone_pos)
 	check(bc.armor_intact, "Bone Slime starts with Visor Shell intact")
@@ -381,6 +405,74 @@ func test_flag_quiver_cap() -> void:
 	check(run.flag_cap() == 13, "Masterwork Flagsmith's Belt +1 raises Flag Quiver by +6")
 
 
+func test_flag_overhaul() -> void:
+	var run := start_playing(511)
+	run.relics.erase("bomb_suit")
+	run.bomb_suit_ready = false
+	run.bomb_suit_blocks = 0
+	run.relics.erase("metal_detector")
+	run.hp = 6
+	run.max_hp = 6
+	var sfx_kinds: Array[String] = []
+	var boss_sfx: Array[String] = []
+	run.sfx_event.connect(func(kind: String, _p: Vector2i, _m: Dictionary) -> void: sfx_kinds.append(kind))
+	run.boss_sfx_requested.connect(func(name: String) -> void: boss_sfx.append(name))
+
+	calm_enemies(run)
+	run.primary_action(Vector2i(4, 4))
+	calm_enemies(run)
+
+	# 1. Left-clicking an unrevealed flagged safe tile removes flag, refunds quiver & reveals immediately
+	var safe_pos := Vector2i(-1, -1)
+	for p in run.board.all_positions():
+		var c := run.board.get_cell(p)
+		if not c.revealed and c.is_clearable():
+			safe_pos = p
+			break
+	check(safe_pos.x >= 0, "found unrevealed safe tile for flag overhaul test")
+	run.secondary_action(safe_pos)
+	check(run.board.get_cell(safe_pos).flagged and run.flags_used() == 1, "safe tile flagged")
+	run.primary_action(safe_pos)
+	check(not run.board.get_cell(safe_pos).flagged, "primary_action on flagged safe tile removes flag")
+	check(run.board.get_cell(safe_pos).revealed, "primary_action on flagged safe tile immediately reveals it")
+	check(run.flags_used() == 0, "primary_action on flagged safe tile refunds quiver")
+
+	# 2. Left-clicking a flagged MINE removes flag, refunds quiver & detonates the mine!
+	var mines := find_kind(run, Cell.Kind.MINE)
+	check(not mines.is_empty(), "floor 1 has mines for flagged-mine detonation test")
+	var mp := mines[0]
+	run.secondary_action(mp)
+	check(run.board.get_cell(mp).flagged and run.flags_used() == 1, "mine flagged")
+	var hp_pre := run.hp
+	run.primary_action(mp)
+	var mc := run.board.get_cell(mp)
+	check(not mc.flagged and mc.revealed and mc.exploded, "primary_action on flagged mine unflags and detonates it")
+	check(run.flags_used() == 0, "detonating flagged mine refunds quiver")
+	check(run.hp == hp_pre - 1, "detonating flagged mine deals 1 HP damage")
+
+	# 3. secondary_action on already-revealed safe tile toggles cleared_flagged, uses quiver & emits SFX!
+	var rev_pos := Vector2i(-1, -1)
+	for p in run.board.all_positions():
+		var c := run.board.get_cell(p)
+		if c.revealed and c.is_clearable() and not c.exploded and not c.defused:
+			rev_pos = p
+			break
+	check(rev_pos.x >= 0, "found already-revealed safe tile for cleared-tile flag test")
+	sfx_kinds.clear()
+	boss_sfx.clear()
+	var q_pre := run.flags_remaining()
+	run.secondary_action(rev_pos)
+	check(run.board.get_cell(rev_pos).cleared_flagged, "secondary_action on revealed tile sets cleared_flagged")
+	check(run.flags_remaining() == q_pre - 1, "cleared_flagged draws 1 flag from quiver")
+	check(sfx_kinds.has("flag_cleared_place") and boss_sfx.has("flag_cleared_place"),
+			"placing cleared-tile flag emits flag_cleared_place")
+	run.secondary_action(rev_pos)
+	check(not run.board.get_cell(rev_pos).cleared_flagged, "second secondary_action removes cleared_flagged")
+	check(run.flags_remaining() == q_pre, "removing cleared-tile flag refunds quiver")
+	check(sfx_kinds.has("flag_cleared_remove") and boss_sfx.has("flag_cleared_remove"),
+			"removing cleared-tile flag emits flag_cleared_remove")
+
+
 func test_goblin_escalation_and_specials() -> void:
 	# 1. Combined Flat + % Escalation (B1 + B4) & Raid 3 Relic Pilfering on Exiled Goblin
 	var run := start_playing(502)
@@ -407,8 +499,8 @@ func test_goblin_escalation_and_specials() -> void:
 	check(run.has_relic(stolen_id), "slaying goblin recovers pilfered Relic")
 	check(run.gold >= 100, "slaying goblin recovers all stolen gold + bounty")
 
-	# 2. Burrow Slink (B2): Pilfers on Raid 2 & PERMANENTLY ESCAPES on Raid 3 leaving a Trap!
-	run.floor_index = 3
+	# 2. Burrow Slink (B2, Floor 5): Pilfers on Raid 2 & PERMANENTLY ESCAPES on Raid 3 leaving a Trap!
+	run.floor_index = 4
 	run.start_floor()
 	run.relics = ["sharp_sword", "iron_boots"]
 	run.gold = 100
@@ -418,7 +510,7 @@ func test_goblin_escalation_and_specials() -> void:
 		if run.board.get_cell(p).goblin_role == "burrower":
 			bp = p
 			break
-	check(bp.x >= 0, "Floor 4 spawns a Burrow Slink (B2)")
+	check(bp.x >= 0, "Floor 5 spawns a Burrow Slink (B2)")
 	var bc := run.board.get_cell(bp)
 	run._goblin_raid(bp) # Raid 1: 6 + 15% of 100 = 21g (gold -> 79)
 	check(run.gold == 79, "Burrow Slink Raid 1 steals 6g + 15% = 21g")
@@ -430,8 +522,8 @@ func test_goblin_escalation_and_specials() -> void:
 			"Burrow Slink escapes permanently leaving a hidden Spike Trap")
 	check(int(run.stats["goblins_escaped"]) >= 1, "burrow escape stat tracked")
 
-	# 3. Gilded Herald (B3): Greed Bribe wakes sleepers & cuts awake Slime timers -2t!
-	run.floor_index = 4
+	# 3. Gilded Herald (B3, Floor 6): Greed Bribe wakes sleepers & cuts awake Slime timers -2t!
+	run.floor_index = 5
 	run.start_floor()
 	run.gold = 60
 	run.board.generate(Vector2i(0, 0), 1)
@@ -443,7 +535,7 @@ func test_goblin_escalation_and_specials() -> void:
 			hp_pos = p
 		elif ec.is_slime():
 			slime_pos = p
-	check(hp_pos.x >= 0 and slime_pos.x >= 0, "Floor 5 spawns Gilded Herald (B3) alongside Slimes")
+	check(hp_pos.x >= 0 and slime_pos.x >= 0, "Floor 6 spawns Gilded Herald (B3) alongside Slimes")
 	var sc := run.board.get_cell(slime_pos)
 	sc.enemy_awake = true
 	sc.enemy_timer = 7
@@ -453,11 +545,13 @@ func test_goblin_escalation_and_specials() -> void:
 
 func test_economy_anvil_and_black_market() -> void:
 	var run := start_playing(503)
-	# C1: Tapered floor clear gold on Floor 8 is 30g (not 64g)
-	check(RunController.FLOOR_CLEAR_GOLD[7] == 30, "C1 tapers Floor 8 base clear payout to 30g")
+	# C1: Tapered 12-floor clear gold payouts with Boss spikes (F4=32g, F8=40g, F12=50g)
+	check(RunController.FLOOR_CLEAR_GOLD.size() == 12, "12-floor clear gold table defined")
+	check(RunController.FLOOR_CLEAR_GOLD[3] == 32 and RunController.FLOOR_CLEAR_GOLD[7] == 40 and RunController.FLOOR_CLEAR_GOLD[11] == 50,
+			"Boss floor clear payouts are 32g / 40g / 50g")
 
 	# C2: Merchant's Anvil +1 Masterwork Forging
-	run.floor_index = 3 # Shop after Floor 4 -> entering Floor 5 (Black Market unlocks!)
+	run.floor_index = 3 # Shop after Floor 4 Boss -> entering Floor 5 (Black Market unlocks!)
 	run.relics = ["sharp_sword", "bomb_suit"]
 	run.gold = 260
 	run._open_shop()
@@ -491,10 +585,11 @@ func test_economy_anvil_and_black_market() -> void:
 
 func test_new_relics() -> void:
 	check(Relics.DEFS.size() == 27, "relic defs expanded to 22 standard + 3 legendaries + 2 fallbacks")
+	check(Relics.DEFS["aegis_buckler"]["name"] == "Aegis Greatshield", "aegis_buckler renamed to Aegis Greatshield")
 	check(Relics.is_self_cast("aegis_buckler"), "aegis_buckler is a self-cast active relic")
 	check(Relics.is_self_cast("sovereign_hourglass"), "sovereign_hourglass is a self-cast legendary relic")
 
-	# 1. Aegis Buckler absorbs next hit
+	# 1. Aegis Greatshield absorbs next hit
 	var run := start_playing(401)
 	run.relics.append("aegis_buckler")
 	run.charges["aegis_buckler"] = 1
@@ -522,8 +617,8 @@ func test_new_relics() -> void:
 	run._slay(gp, [], false)
 	check(run.gold >= before_slay + 4 + 12, "goblin_snare returns stolen gold + 12g bonus bounty")
 
-	# 3. Warhammer shatters Bone Slime armor AND deals damage in one strike
-	run.floor_index = 5
+	# 3. Warhammer shatters Bone Slime armor AND deals damage in one strike (Floor 7)
+	run.floor_index = 6
 	run.start_floor()
 	run.relics.append("warhammer")
 	run.board.generate(Vector2i(0, 0), 1)
@@ -538,8 +633,8 @@ func test_new_relics() -> void:
 	check(not bc.armor_intact, "warhammer shatters Bone Slime armor")
 	check(bc.enemy_hp < bone_max, "warhammer deals HP damage on the armor-shattering blow")
 
-	# 4. Antidote Vial blocks Venom Spore Cloud
-	run.floor_index = 3
+	# 4. Antidote Vial blocks Venom Spore Cloud (Floor 5)
+	run.floor_index = 4
 	run.start_floor()
 	run.relics.append("antidote_vial")
 	run.board.generate(Vector2i(0, 0), 1)
@@ -571,7 +666,7 @@ func test_autosave_roundtrip() -> void:
 	var tmp_save := "user://test_autosave_roundtrip.json"
 	SaveManager.clear_save(tmp_save)
 
-	# Build a complex mid-floor run (Floor 6, Masterwork +1 relic, flags, pilfered relic, awake enemy!)
+	# Build a complex mid-floor run (Floor 5, Masterwork +1 relic, flags, pilfered relic, awake enemy!)
 	var r1 := start_playing(888)
 	r1.relics = ["sharp_sword", "flagsmith_belt", "aegis_buckler"]
 	r1.upgraded_relics["sharp_sword"] = true
@@ -579,7 +674,7 @@ func test_autosave_roundtrip() -> void:
 	r1.max_hp = 4
 	r1.keys = 2
 	r1.gold = 142
-	r1.floor_index = 5
+	r1.floor_index = 4
 	r1.start_floor()
 	r1.primary_action(Vector2i(r1.board.width / 2, r1.board.height / 2))
 	var bp := Vector2i(-1, -1)
@@ -593,13 +688,13 @@ func test_autosave_roundtrip() -> void:
 	check(SaveManager.save_run(r1, tmp_save), "atomic SaveManager.save_run succeeds")
 	check(SaveManager.has_save(tmp_save), "save file exists on disk")
 	var sum := SaveManager.get_summary(tmp_save)
-	check(int(sum["floor_index"]) == 5 and int(sum["gold"]) == r1.gold, "save summary matches floor & gold")
+	check(int(sum["floor_index"]) == 4 and int(sum["gold"]) == r1.gold, "save summary matches floor & gold")
 
 	# Load into a brand-new RunController (simulating reopening after laptop freeze!)
 	var r2 := RunController.new()
 	check(SaveManager.load_run(r2, tmp_save), "SaveManager.load_run restores full mid-run state")
 	check(r2.state == RunController.State.PLAYING, "restored state is PLAYING")
-	check(r2.floor_index == 5 and r2.hp == r1.hp and r2.max_hp == r1.max_hp and r2.gold == r1.gold and r2.keys == 2,
+	check(r2.floor_index == 4 and r2.hp == r1.hp and r2.max_hp == r1.max_hp and r2.gold == r1.gold and r2.keys == 2,
 			"restored floor, HP, gold, and keys match exactly")
 	check(r2.is_upgraded("sharp_sword"), "restored Masterwork +1 upgrade preserved")
 	check(r2.board != null and r2.board.width == r1.board.width and r2.board.generated == r1.board.generated,
@@ -624,7 +719,7 @@ func test_autosave_roundtrip() -> void:
 
 
 func test_lore_traces() -> void:
-	check(Lore.TRACES.size() == 24, "lore archive expanded to 24 illustrated entries")
+	check(Lore.TRACES.size() == 33, "lore archive expanded to 33 illustrated entries (24 classic + 9 boss foreshadowing)")
 	for tid: String in Lore.TRACES:
 		var t: Dictionary = Lore.TRACES[tid]
 		check(FileAccess.file_exists("res://assets/journal/" + String(t["art"])), "journal art exists for %s" % tid)
@@ -639,6 +734,11 @@ func test_lore_traces() -> void:
 	var batch2 := Lore.pick_random_for_floor(seen, rng)
 	for tid in batch2:
 		check(not batch1.has(tid), "subsequent floor does not repeat already-found traces")
+
+	# Wing foreshadowing priority check (Floor 3 -> Vaelkor clue)
+	var wing1 := Lore.pick_random_for_floor([], rng, 2)
+	check(wing1.any(func(id: String) -> bool: return String(Lore.TRACES[id].get("foreshadow_boss", "")) == "vaelkor"),
+			"Floor 3 trace picker prioritizes a Vaelkor foreshadowing clue")
 
 	var run := start_playing(55)
 	run.board.generate(Vector2i(4, 4), 1)
@@ -655,7 +755,7 @@ func test_lore_traces() -> void:
 
 
 func test_bestiary_events() -> void:
-	check(Bestiary.ORDER.size() == 14, "bestiary defines all 14 creatures and hazards (incl. Burrow Slink & Gilded Herald)")
+	check(Bestiary.ORDER.size() == 21, "bestiary defines all 21 creatures, hazards, and boss entries")
 	var events: Array = []
 	var run := start_playing(606)
 	run.bestiary_event.connect(func(eid: String, kind: String, amt: int) -> void:
@@ -674,6 +774,502 @@ func test_bestiary_events() -> void:
 			"corner-killing goblin emits bestiary 'cornered'")
 
 
+func _corner_anchor_for_test(run: RunController, ap: Vector2i) -> void:
+	var b := run.board
+	var orthos := b.ortho_neighbors(ap)
+	var last_action_pos := Vector2i(-1, -1)
+	var last_is_flag := false
+	for q in orthos:
+		var n := b.get_cell(q)
+		if n.is_living_enemy():
+			b.kill_enemy(q, [])
+		if n.is_clearable() and not n.revealed:
+			last_action_pos = q
+			last_is_flag = false
+		elif n.is_danger() and not n.flagged and not n.revealed:
+			last_action_pos = q
+			last_is_flag = true
+	for q in orthos:
+		if q == last_action_pos:
+			continue
+		var n := b.get_cell(q)
+		if n.is_clearable() and not n.revealed:
+			n.revealed = true
+		elif n.is_danger() and not n.flagged and not n.revealed:
+			n.flagged = true
+	if last_action_pos.x >= 0:
+		if last_is_flag:
+			run.secondary_action(last_action_pos)
+		else:
+			run.primary_action(last_action_pos)
+
+
+func test_boss_vaelkor_floor4() -> void:
+	SaveManager.clear_save(SaveManager.META_PATH)
+	var run := start_playing(701)
+	run.hp = 16
+	run.max_hp = 16
+	run.relics = ["flagsmith_belt", "sharp_sword"]
+	run.upgraded_relics["flagsmith_belt"] = true
+	run.floor_index = 3
+	run.start_floor()
+
+	var b := run.board
+	check(b.width == 13 and b.height == 13, "Floor 4 Vaelkor arena is 13x13")
+	check(b.boss_id == "vaelkor", "Floor 4 spawns Vaelkor")
+	check(b.boss_cells.size() == 4, "Vaelkor occupies a 2x2 footprint")
+	check(b.boss_shields == 3 and b.boss_hp == 6, "Vaelkor starts with 3 shields and 6 HP")
+	check(b.boss_anchors().size() == 3, "Floor 4 spawns 3 BOSS_ANCHOR pylons")
+	check(b.breath_lanes.size() == 3, "Vaelkor telegraphs 3-lane Amethyst Breath")
+
+	# Safe first click away from 2x2 boss
+	run.primary_action(Vector2i(0, 0))
+	check(b.generated, "first click generates Vaelkor arena")
+
+	# Attacking shielded Vaelkor deals 0 DMG
+	run.primary_action(b.boss_origin)
+	check(b.boss_hp == 6 and b.boss_shields == 3, "shielded Vaelkor takes 0 melee damage")
+
+	# Corner Anchor #1 -> snaps chain, decrements shields, shifts breath aim & spawns enemies
+	var anchors := b.boss_anchors()
+	var enemies_before := b.living_enemies().size()
+	_corner_anchor_for_test(run, anchors[0])
+	check(b.boss_shields == 2 and b.boss_anchors().size() == 2, "cornering an Anchor snaps chain and decrements shields")
+	check(b.living_enemies().size() > enemies_before, "snapping Anchor spawns reinforcement enemies")
+	var next_anchor := b.boss_anchors()[0]
+	var aimed_coord := next_anchor.y if b.breath_axis == "row" else next_anchor.x
+	check(b.breath_lanes.has(aimed_coord), "snapping Anchor redirects 3-lane breath onto next Anchor")
+
+	# Trigger Amethyst Breath hitting 0 -> damages player (-2 HP), covers revealed tiles in breath lanes, spawns half-cornered awake enemies
+	var revealed_in_lanes: Array[Vector2i] = []
+	for p in b.all_positions():
+		if b.is_in_breath_lane(p):
+			var c := b.get_cell(p)
+			if c.is_clearable():
+				c.revealed = true
+				revealed_in_lanes.append(p)
+	check(revealed_in_lanes.size() >= 3, "revealed tiles prepared in Vaelkor breath lanes")
+	var hp_pre_breath := run.hp
+	var enemies_pre_breath := b.living_enemies().size()
+	b.breath_timer = 1
+	run._tick_vaelkor()
+	check(run.hp == hp_pre_breath - 2, "Amethyst Breath hitting 0 deals 2 DMG to player")
+	var covered_count := 0
+	for p in revealed_in_lanes:
+		if not b.get_cell(p).revealed:
+			covered_count += 1
+	check(covered_count >= 1, "Amethyst Breath re-covers revealed tiles in breath lanes")
+	check(b.living_enemies().size() > enemies_pre_breath, "Amethyst Breath spawns awake half-cornered enemies")
+	var has_awake_spawn := false
+	for ep in b.living_enemies():
+		if b.get_cell(ep).enemy_awake:
+			has_awake_spawn = true
+			break
+	check(has_awake_spawn, "Amethyst Breath reinforcements spawn awake")
+
+	# Break remaining 2 Anchors to unchain Vaelkor
+	while not b.boss_anchors().is_empty():
+		_corner_anchor_for_test(run, b.boss_anchors()[0])
+	check(b.boss_shields == 0, "all 3 Vaelkor chains snapped")
+
+	# Kill unchained Vaelkor -> Floor 4 ends immediately & marks vaelkor defeated in SaveManager!
+	run.hp = 20
+	run.max_hp = 20
+	var guard := 0
+	while run.state == RunController.State.PLAYING and guard < 12:
+		guard += 1
+		run.primary_action(b.boss_origin)
+	check(b.boss_hp == 0, "unchained Vaelkor killed to 0 HP")
+	check(run.state == RunController.State.REWARD, "killing unchained Vaelkor ends Floor 4 immediately")
+	check(SaveManager.is_boss_defeated("vaelkor"), "defeating Vaelkor persists boss defeat in SaveManager")
+
+
+func test_boss_kragmora_floor8() -> void:
+	SaveManager.clear_save(SaveManager.META_PATH)
+	var run := start_playing(702)
+	run.hp = 16
+	run.max_hp = 16
+	run.relics = ["flagsmith_belt", "sovereign_hourglass", "sharp_sword"]
+	run.upgraded_relics["flagsmith_belt"] = true
+	run.floor_index = 7
+	run.start_floor()
+
+	var b := run.board
+	check(b.width == 14 and b.height == 14, "Floor 8 Kragmora arena is 14x14")
+	check(b.boss_id == "kragmora", "Floor 8 spawns Kragmora")
+	check(b.boss_hp == 8 and b.harmonic_zone.size == Vector2i(5, 5), "Kragmora starts with 8 HP and 5x5 harmonic_zone")
+	check(b.boss_timer == 9, "Kragmora starts with unstoppable 9t timer")
+
+	run.primary_action(Vector2i(0, 0))
+	check(b.generated, "first click generates Kragmora arena")
+
+	# Melee attacking Kragmora deals 0 DMG (immune)
+	run.primary_action(b.boss_origin)
+	check(b.boss_hp == 8, "Kragmora is immune to melee attacks (0 DMG)")
+
+	# Unstoppable timer ignores Sovereign's Hourglass
+	var t_before := b.boss_timer
+	run.charges["sovereign_hourglass"] = 1
+	check(run.activate_self_ability("sovereign_hourglass"), "Sovereign's Hourglass activates on Floor 8")
+	check(b.boss_timer == t_before, "Kragmora unstoppable timer ignores Sovereign's Hourglass")
+	run._tick_kragmora()
+	check(b.boss_timer == t_before - 1, "Kragmora timer still ticks down relentlessly")
+
+	# Plant 3 confirmed mine flags inside harmonic_zone -> triggers Harmonic Shatter!
+	var hz_mines: Array[Vector2i] = []
+	for y in range(b.harmonic_zone.position.y, b.harmonic_zone.end.y):
+		for x in range(b.harmonic_zone.position.x, b.harmonic_zone.end.x):
+			var p := Vector2i(x, y)
+			var c := b.get_cell(p)
+			if c.is_danger() and not c.revealed:
+				hz_mines.append(p)
+	check(hz_mines.size() >= 3, "5x5 harmonic_zone guarantees at least 3 hidden mines")
+	for i in 3:
+		run.secondary_action(hz_mines[i])
+	check(b.boss_hp == 6, "3 confirmed flags in harmonic_zone triggers Harmonic Shatter (-2 HP)")
+
+	# Verify 2 fast 4t melee-only Shardlings spawned
+	var shardlings: Array[Vector2i] = []
+	for ep in b.living_enemies():
+		var ec := b.get_cell(ep)
+		if ec.enemy_kind == "shardling":
+			shardlings.append(ep)
+	check(shardlings.size() == 2, "Harmonic Shatter spawns 2 Pyrite Shardlings")
+	var s1 := shardlings[0]
+	var s1c := b.get_cell(s1)
+	check(s1c.melee_only and s1c.enemy_period == 4, "Shardling is fast 4t and melee-only")
+
+	# Surround Shardling #1 with 4 orthogonal flags (including cleared-tile flags!) -> locks it!
+	var orthos := b.ortho_neighbors(s1)
+	var used_cleared_flag := false
+	for q in orthos:
+		var nc := b.get_cell(q)
+		if nc.is_living_enemy():
+			b.kill_enemy(q, [])
+		if nc.is_clearable() and not used_cleared_flag:
+			nc.revealed = true
+			used_cleared_flag = true
+		if not nc.is_boss() and not nc.is_boss_anchor() and nc.kind != Cell.Kind.LOCKED and not nc.is_soul_vault():
+			if not nc.has_any_flag():
+				run.secondary_action(q)
+	check(used_cleared_flag, "used at least one cleared-tile flag to box in Shardling")
+	check(s1c.enemy_locked, "surrounding Shardling with 4 orthogonal flags locks it (enemy_locked == true)")
+	var locked_t := s1c.enemy_timer
+	run._tick_enemies()
+	run._tick_enemies()
+	check(s1c.enemy_timer == locked_t, "locked Shardling timer never ticks")
+
+	# Melee-killing Shardling #2 reduces Kragmora's unstoppable timer by -3t!
+	var s2 := shardlings[1]
+	b.boss_timer = 8
+	run._attack_enemy(s2, []) # sharp_sword deals 2 DMG -> kills 2 HP Shardling
+	check(not b.get_cell(s2).is_living_enemy(), "melee strike kills Shardling #2")
+	check(b.boss_timer == 5, "melee-killing Shardling slashes Kragmora unstoppable timer by -3t (8 -> 5)")
+
+	# Trigger 3 more Harmonic Shatters to defeat Kragmora & verify persistence
+	for shatter_round in 3:
+		if run.state != RunController.State.PLAYING:
+			break
+		# Reclaim flags outside harmonic zone if needed
+		for p in b.all_positions():
+			if not b.is_in_harmonic_zone(p):
+				var c := b.get_cell(p)
+				if (not c.revealed and c.flagged) or (c.revealed and c.cleared_flagged):
+					run.secondary_action(p)
+		var mines_now: Array[Vector2i] = []
+		for y in range(b.harmonic_zone.position.y, b.harmonic_zone.end.y):
+			for x in range(b.harmonic_zone.position.x, b.harmonic_zone.end.x):
+				var p := Vector2i(x, y)
+				var c := b.get_cell(p)
+				if c.is_danger() and not c.revealed and not c.flagged:
+					mines_now.append(p)
+		for i in mini(3, mines_now.size()):
+			run.secondary_action(mines_now[i])
+	check(b.boss_hp == 0 and run.state == RunController.State.REWARD, "4 Harmonic Shatters defeat Kragmora & clear Floor 8")
+	check(SaveManager.is_boss_defeated("kragmora"), "defeating Kragmora persists boss defeat in SaveManager")
+
+
+func _clear_sovereign_to_80pct(run: RunController) -> void:
+	var b := run.board
+	var clearables: Array[Vector2i] = []
+	for p in b.all_positions():
+		var c := b.get_cell(p)
+		if c.is_clearable() and not c.revealed:
+			clearables.append(p)
+	if clearables.is_empty():
+		return
+	var stats_now := b.safe_clear_stats()
+	var total := int(stats_now["total"])
+	var needed := int(ceil(float(total) * 0.80))
+	var already := int(stats_now["cleared"])
+	var to_open := maxi(1, needed - already)
+	for i in mini(to_open - 1, clearables.size() - 1):
+		var c := b.get_cell(clearables[i])
+		c.revealed = true
+		c.flagged = false
+	var last_p := clearables[mini(to_open - 1, clearables.size() - 1)]
+	run.primary_action(last_p)
+
+
+func test_boss_sovereign_floor12() -> void:
+	SaveManager.clear_save(SaveManager.META_PATH)
+	var run := start_playing(703)
+	run.hp = 24
+	run.max_hp = 24
+	run.relics = ["sharp_sword", "wyrmfang_blade", "flagsmith_belt", "bomb_suit"]
+	run.upgraded_relics["flagsmith_belt"] = true
+	run.floor_index = 11
+	run.start_floor()
+
+	var sig_log := {"exec": false, "outro": false}
+	run.boss_execution_triggered.connect(func(_bn: String) -> void: sig_log["exec"] = true)
+	run.game_outro_requested.connect(func() -> void: sig_log["outro"] = true)
+
+	var b := run.board
+	check(b.width == 15 and b.height == 15, "Floor 12 Sovereign arena is 15x15")
+	check(b.boss_id == "sovereign" and b.boss_hp == 12 and b.boss_phase == 1,
+			"Floor 12 spawns Hollow Sovereign (12 HP, Phase 1)")
+
+	run.primary_action(Vector2i(0, 0))
+	check(b.generated, "first click generates Sovereign arena")
+
+	# Phase 1: Melee punishment while hp > 1 (0 DMG to boss, -2 HP to player)
+	var hp_pre_punish := run.hp
+	run.primary_action(b.boss_origin)
+	check(b.boss_hp == 12, "meleeing Sovereign before Execution deals 0 DMG to boss")
+	check(run.hp == hp_pre_punish - 2, "meleeing Sovereign before Execution punishes player (-2 HP)")
+
+	# Phase 1: Eclipse Shroud Mist stays <= 20% map coverage even after repeated casts
+	for _i in 6:
+		run._cast_eclipse_shroud()
+	check(b.boss_shrouds.size() >= 1, "Phase 1 casts Eclipse Shroud")
+	check(b.shroud_coverage_ratio() <= 0.20 + 0.0001,
+			"Eclipse Shroud coverage strictly stays <= 20%% (got %.3f)" % b.shroud_coverage_ratio())
+
+	# Clear 80% safe tiles twice -> damages Sovereign (12 -> 10 -> 8) & resets map into Phase 2!
+	_clear_sovereign_to_80pct(run)
+	check(b.boss_hp == 10 and b.boss_phase == 1, "first 80%% clear damages Sovereign 12 -> 10 HP")
+	_clear_sovereign_to_80pct(run)
+	check(b.boss_hp == 8 and b.boss_phase == 2, "second 80%% clear transitions Sovereign into Phase 2 (8 HP)")
+
+	# Phase 2: Twin Mirror Rings (mirage +1 & parity ODD/EVEN) verified via board.displayed_adjacent!
+	var mirage_ok := false
+	var parity_ok := false
+	for p in b.all_positions():
+		var c := b.get_cell(p)
+		if c.is_boss() or c.shrouded or b.is_tile_spored(p):
+			continue
+		if c.mirror_kind == "mirage" and not mirage_ok:
+			var disp := b.displayed_adjacent(p)
+			mirage_ok = (disp["kind"] == "mirage" and disp["text"] == str(c.adjacent + 1) and bool(disp["distorted"]))
+		elif c.mirror_kind == "parity" and not parity_ok:
+			var disp := b.displayed_adjacent(p)
+			var expected := "ODD" if (c.adjacent % 2 == 1) else "EVEN"
+			parity_ok = (disp["kind"] == "parity" and disp["text"] == expected and bool(disp["distorted"]))
+	check(mirage_ok, "Phase 2 Umbral Mirage ring displays adjacent + 1 via displayed_adjacent()")
+	check(parity_ok, "Phase 2 Fractured Parity ring displays ODD/EVEN via displayed_adjacent()")
+
+	# Phase 2: Eclipse Marshal + wave monsters; killing Marshal kills ALL wave monsters!
+	var marshal_pos := Vector2i(-1, -1)
+	var wave_before := 0
+	for ep in b.living_enemies():
+		var ec := b.get_cell(ep)
+		if ec.enemy_kind == "eclipse_marshal":
+			marshal_pos = ep
+		elif ec.wave_spawned:
+			wave_before += 1
+	check(marshal_pos.x >= 0 and wave_before >= 1, "Phase 2 spawns Eclipse Marshal + wave monsters")
+	run._slay(marshal_pos, [], true, false)
+	var wave_after := 0
+	for ep in b.living_enemies():
+		if b.get_cell(ep).wave_spawned:
+			wave_after += 1
+	check(wave_after == 0, "killing Eclipse Marshal instantly kills all wave monsters")
+
+	# Advance Phase 2 -> Phase 3 via 80% clears (8 -> 6 -> 4)
+	_clear_sovereign_to_80pct(run)
+	check(b.boss_hp == 6 and b.boss_phase == 2, "Phase 2 progress damages Sovereign 8 -> 6 HP")
+	_clear_sovereign_to_80pct(run)
+	check(b.boss_hp == 4 and b.boss_phase == 3, "Phase 3 reached at 4 HP")
+
+	# Phase 3: 2 M.E.G.A.s + 3 Corrupted Vanguard Echoes + Violet Soul-Vaults!
+	var megas: Array[Vector2i] = []
+	var echoes: Dictionary = {}
+	for ep in b.living_enemies():
+		var ec := b.get_cell(ep)
+		if ec.enemy_kind == "mega":
+			megas.append(ep)
+		elif ec.enemy_kind in ["echo_bren", "echo_mira", "echo_veyra"]:
+			echoes[ec.enemy_kind] = ep
+	check(megas.size() == 2 and b.mega_remaining == 2, "Phase 3 spawns 2 M.E.G.A. juggernauts")
+	check(echoes.has("echo_bren") and echoes.has("echo_mira") and echoes.has("echo_veyra"),
+			"Phase 3 spawns all 3 Corrupted Vanguard Echoes (Bren, Mira, Veyra)")
+	check(b.soul_vaults().size() >= 2, "Phase 3 spawns Violet Soul-Vaults")
+
+	# M.E.G.A. anti-one-shot cap + Adaptive Override (mega_armor increases) + Kinetic Leap repositioning!
+	# Ensure player has >= 3 raw melee DMG (sharp_sword + wyrmfang_blade -> 4 DMG)
+	if not run.has_relic("wyrmfang_blade"):
+		run.relics.append("wyrmfang_blade")
+	if not run.has_relic("sharp_sword"):
+		run.relics.append("sharp_sword")
+	run.hp = 24
+	run.max_hp = 24
+	var m1_orig := megas[0]
+	var m1_pre_timer := b.get_cell(m1_orig).enemy_timer
+	run._attack_enemy(m1_orig, [])
+	# Find the leaped M.E.G.A. (different from megas[1] and moved from m1_orig!)
+	var m1_landed := Vector2i(-1, -1)
+	for ep in b.living_enemies():
+		if b.get_cell(ep).enemy_kind == "mega" and ep != megas[1]:
+			m1_landed = ep
+			break
+	check(m1_landed.x >= 0 and m1_landed != m1_orig, "M.E.G.A. Kinetic Leap repositions surviving M.E.G.A. to a new tile")
+	var m1_cell := b.get_cell(m1_landed)
+	check(m1_cell.enemy_hp == 4, "M.E.G.A. Adaptive Override caps high-DMG hit to 1 DMG (anti-one-shot: 5 -> 4 HP)")
+	check(m1_cell.mega_armor == 1, "M.E.G.A. Adaptive Override increments mega_armor to 1")
+	check(m1_cell.enemy_timer == maxi(1, m1_pre_timer - 2), "M.E.G.A. Adaptive Override hastens timer by -2t")
+
+	# Echo Corner-Free Boon (Bren) vs Melee-Kill Permanent Curse (Veyra)!
+	var bren_pos: Vector2i = echoes["echo_bren"]
+	var bren_clearables: Array[Vector2i] = []
+	for q in b.neighbors(bren_pos):
+		var nc := b.get_cell(q)
+		if nc.is_clearable():
+			bren_clearables.append(q)
+	if not bren_clearables.is_empty():
+		for i in bren_clearables.size() - 1:
+			b.get_cell(bren_clearables[i]).revealed = true
+		var trigger_q := bren_clearables[bren_clearables.size() - 1]
+		b.get_cell(trigger_q).revealed = false
+		b.get_cell(trigger_q).flagged = false
+		run.primary_action(trigger_q)
+	else:
+		run._slay(bren_pos, [], false, true)
+	check(run.aegis_barrier_stacks >= 2 and not run.sovereign_curses.has("guilt_bren"),
+			"Corner-freeing Echo of Bren grants +2 Barrier boon without curse")
+
+	var veyra_pos: Vector2i = echoes["echo_veyra"]
+	b.get_cell(veyra_pos).enemy_hp = 1
+	run._attack_enemy(veyra_pos, [])
+	check(run.sovereign_curses.has("guilt_veyra"),
+			"Melee-killing Echo of Veyra inflicts permanent guilt_veyra curse")
+
+	# Destroying both M.E.G.A.s triggers Overdrive on survivor then drops Sovereign to 1 HP executable!
+	var current_megas: Array[Vector2i] = []
+	for ep in b.living_enemies():
+		if b.get_cell(ep).enemy_kind == "mega":
+			current_megas.append(ep)
+	check(current_megas.size() == 2, "both M.E.G.A.s still alive before finale")
+	run._slay(current_megas[0], [], true, false)
+	check(b.mega_remaining == 1 and b.boss_hp == 2, "killing 1st M.E.G.A. drops Sovereign to 2 HP")
+	check(b.get_cell(current_megas[1]).mega_overdrive, "surviving M.E.G.A. enters Overdrive")
+	run._slay(current_megas[1], [], true, false)
+	check(b.mega_remaining == 0 and b.boss_hp == 1 and b.boss_executable,
+			"killing both M.E.G.A.s drops Sovereign to 1 HP with boss_executable == true")
+
+	# Final Execution click!
+	run.primary_action(b.boss_origin)
+	check(bool(sig_log["exec"]), "clicking executable Sovereign emits boss_execution_triggered")
+	check(bool(sig_log["outro"]), "executing Sovereign emits game_outro_requested")
+	check(run.state == RunController.State.VICTORY and b.boss_hp == 0,
+			"executing Sovereign completes Floor 12 in VICTORY")
+	check(SaveManager.is_boss_defeated("sovereign"), "defeating Sovereign persists boss defeat in SaveManager")
+
+
+func test_hidden_bestiary_changelog_and_eco() -> void:
+	# 1. Hidden Boss Bestiary entries lock mechanics until boss is defeated
+	for bid: String in ["boss_vaelkor", "boss_kragmora", "boss_sovereign"]:
+		var hidden_e := Bestiary.get_display_entry(bid, false)
+		var shown_e := Bestiary.get_display_entry(bid, true)
+		check(bool(hidden_e.get("mechanics_hidden", false)), "%s hides mechanics when not defeated" % bid)
+		check(String(hidden_e.get("tips", "")).contains("Defeat this Boss"), "%s tips shrouded before defeat" % bid)
+		check(not bool(shown_e.get("mechanics_hidden", true)), "%s unlocks mechanics once defeated" % bid)
+		check(String(shown_e.get("tips", "")) == String(Bestiary.ENTRIES[bid]["tips"]),
+				"%s reveals full tactical tips once defeated" % bid)
+
+	# 2. ChangelogData v2.0.0 & SaveManager meta profile roundtrip
+	check(ChangelogData.CURRENT_VERSION == "2.0.0", "ChangelogData.CURRENT_VERSION is 2.0.0")
+	check(ChangelogData.has_unseen_update("1.4.0"), "1.4.0 detects unseen 2.0.0 update")
+	check(not ChangelogData.has_unseen_update("2.0.0"), "2.0.0 has no unseen update")
+	var tmp_meta := "user://test_meta_v2_roundtrip.json"
+	SaveManager.clear_save(tmp_meta)
+	check(SaveManager.get_last_seen_changelog(tmp_meta) == "", "fresh meta has empty last_seen_changelog")
+	check(SaveManager.mark_changelog_seen("2.0.0", tmp_meta), "mark_changelog_seen succeeds")
+	check(SaveManager.get_last_seen_changelog(tmp_meta) == "2.0.0", "changelog version roundtrips")
+	check(SaveManager.mark_boss_defeated("vaelkor", tmp_meta), "mark_boss_defeated(vaelkor) succeeds")
+	check(SaveManager.mark_boss_defeated("kragmora", tmp_meta), "mark_boss_defeated(kragmora) succeeds")
+	check(SaveManager.is_boss_defeated("vaelkor", tmp_meta) and SaveManager.is_boss_defeated("kragmora", tmp_meta),
+			"defeated bosses persist cleanly")
+	check(not SaveManager.is_boss_defeated("sovereign", tmp_meta), "undefeated boss reports false")
+	check(SaveManager.set_eco_mode_pref(1, tmp_meta) and SaveManager.get_eco_mode_pref(tmp_meta) == 1,
+			"eco_mode_pref ON (1) persists")
+	check(SaveManager.set_eco_mode_pref(0, tmp_meta) and SaveManager.get_eco_mode_pref(tmp_meta) == 0,
+			"eco_mode_pref OFF (0) persists")
+	check(SaveManager.set_eco_mode_pref(-1, tmp_meta) and SaveManager.get_eco_mode_pref(tmp_meta) == -1,
+			"eco_mode_pref AUTO (-1) persists")
+	SaveManager.clear_save(tmp_meta)
+
+	# 3. Relics UI-1/UI-2 short_lines, keywords & Aegis Greatshield rename
+	check(Relics.DEFS["aegis_buckler"]["name"] == "Aegis Greatshield", "Aegis Greatshield display name verified")
+	var short_base := Relics.get_short_lines("aegis_buckler", false)
+	var short_up := Relics.get_short_lines("aegis_buckler", true)
+	var kws := Relics.get_keywords("aegis_buckler")
+	check(not short_base.is_empty() and not short_up.is_empty(), "Relics.get_short_lines returns base & +1 icon lines")
+	check(kws.has("Barrier") and Relics.get_keyword_desc("Barrier") != "",
+			"Relics.get_keywords & KEYWORD_GLOSSARY define Barrier")
+
+	# 4. Boss-floor Auto-Save roundtrip (preserves boss HP, anchors/zones/shrouds/mirrors & cleared_flagged!)
+	var tmp_boss_save := "user://test_boss_autosave_v2.json"
+	SaveManager.clear_save(tmp_boss_save)
+
+	# 4a. Floor 12 Sovereign Phase 2 (shrouds, mirrors, cleared_flagged tile!)
+	var s1 := start_playing(704)
+	s1.hp = 12
+	s1.max_hp = 12
+	s1.relics = ["flagsmith_belt", "aegis_buckler"]
+	s1.floor_index = 11
+	s1.start_floor()
+	s1.primary_action(Vector2i(0, 0))
+	s1._enter_sovereign_phase_2()
+	var cf_pos := Vector2i(-1, -1)
+	for p in s1.board.all_positions():
+		var c := s1.board.get_cell(p)
+		if c.revealed and c.is_clearable() and not c.exploded and not c.defused:
+			cf_pos = p
+			break
+	check(cf_pos.x >= 0, "found revealed clearable tile on Sovereign arena for cleared_flagged autosave")
+	s1.secondary_action(cf_pos)
+	check(s1.board.get_cell(cf_pos).cleared_flagged, "cleared_flagged set before boss autosave")
+	var d_sov := s1.to_save_dict()
+	var s2 := RunController.new()
+	check(s2.load_from_save_dict(d_sov), "boss-floor load_from_save_dict succeeds on Sovereign Phase 2")
+	check(s2.board.boss_id == "sovereign" and s2.board.boss_hp == s1.board.boss_hp and s2.board.boss_phase == 2,
+			"boss autosave preserves Sovereign id, HP & phase")
+	check(s2.board.boss_shrouds.size() == s1.board.boss_shrouds.size() and s2.board.boss_mirrors.size() == s1.board.boss_mirrors.size(),
+			"boss autosave preserves active shrouds & mirror rings")
+	check(s2.board.get_cell(cf_pos).cleared_flagged, "boss autosave preserves cleared_flagged tile")
+
+	# 4b. Floor 4 Vaelkor (anchors & breath lanes) + Floor 8 Kragmora (harmonic_zone)
+	var v1 := start_playing(705)
+	v1.floor_index = 3
+	v1.start_floor()
+	v1.primary_action(Vector2i(0, 0))
+	var v2 := RunController.new()
+	check(v2.load_from_save_dict(v1.to_save_dict()), "boss autosave succeeds on Vaelkor")
+	check(v2.board.boss_anchors().size() == 3 and v2.board.breath_lanes == v1.board.breath_lanes,
+			"boss autosave preserves Vaelkor anchors & breath_lanes")
+
+	var k1 := start_playing(706)
+	k1.floor_index = 7
+	k1.start_floor()
+	k1.primary_action(Vector2i(0, 0))
+	var k2 := RunController.new()
+	check(k2.load_from_save_dict(k1.to_save_dict()), "boss autosave succeeds on Kragmora")
+	check(k2.board.harmonic_zone == k1.board.harmonic_zone and k2.board.boss_hp == k1.board.boss_hp,
+			"boss autosave preserves Kragmora harmonic_zone & boss HP")
+	SaveManager.clear_save(tmp_boss_save)
+
+
 func test_death() -> void:
 	var run := start_playing(9)
 	var center := Vector2i(run.board.width / 2, run.board.height / 2)
@@ -688,41 +1284,234 @@ func test_death() -> void:
 
 func test_full_runs() -> void:
 	var wins := 0
+	var max_floor_reached := 0
 	var enemy_dmg := 0
 	var stolen_total := 0
-	var runs := 60
+	var runs := 30
+	var preferred_rewards := ["healing_herb", "heart_locket", "vampire_fang", "aegis_buckler", "lucky_charm", "thick_skin", "sharp_sword", "warhammer", "bomb_suit"]
 	for s in runs:
 		var run := start_playing(10000 + s)
 		var guard := 0
-		while guard < 12000:
+		while guard < 16000:
 			guard += 1
 			if run.state == RunController.State.REWARD:
-				run.choose_reward(0)
+				var pick := 0
+				if run.hp <= run.max_hp - 2 and run.reward_options.has("bandage"):
+					pick = run.reward_options.find("bandage")
+				else:
+					for pref: String in preferred_rewards:
+						var idx := run.reward_options.find(pref)
+						if idx >= 0:
+							pick = idx
+							break
+				run.choose_reward(pick)
 			elif run.state == RunController.State.SHOP:
-				if run.shop_relics.size() > 0 and run.gold >= int(run.shop_relics[0]["cost"]):
-					run.buy_shop_relic(0)
+				for i in run.shop_supplies.size():
+					var sup: Dictionary = run.shop_supplies[i]
+					if not bool(sup["sold"]) and String(sup["id"]) in ["vitality_elixir", "crimson_tonic"]:
+						if run.gold >= int(sup["cost"]):
+							run.buy_shop_supply(i)
+				for forge_id: String in ["heart_locket", "healing_herb", "aegis_buckler", "sharp_sword"]:
+					if run.has_relic(forge_id) and not run.is_upgraded(forge_id) and run.gold >= run.anvil_cost(forge_id):
+						run.forge_relic(forge_id)
+				if not run.shop_legendary.is_empty() and not bool(run.shop_legendary["sold"]):
+					if run.gold >= int(run.shop_legendary["cost"]):
+						run.buy_shop_legendary()
+				for i in run.shop_relics.size():
+					var item: Dictionary = run.shop_relics[i]
+					if not bool(item["sold"]) and run.gold >= int(item["cost"]):
+						run.buy_shop_relic(i)
 				run.leave_shop()
 			elif run.state == RunController.State.PLAYING:
-				run.primary_action(_bot_pick(run))
+				_bot_step(run)
 			else:
 				break
+		max_floor_reached = maxi(max_floor_reached, run.floor_index + 1)
 		check(run.state == RunController.State.VICTORY or run.state == RunController.State.GAME_OVER,
 				"run ended in a terminal state (seed %d, state %d)" % [10000 + s, run.state])
 		if run.state == RunController.State.VICTORY:
 			wins += 1
-			check(run.floor_index == run.floor_count() - 1, "victory on floor 8")
+			check(run.floor_index == run.floor_count() - 1, "victory on floor 12")
 		enemy_dmg += int(run.stats["enemy_damage"])
 		stolen_total += int(run.stats["gold_stolen"])
-	print("perfect-bot (8 floors): %d/%d wins, avg enemy dmg %.2f, avg gold stolen %.1fg" % [
-		wins, runs, float(enemy_dmg) / runs, float(stolen_total) / runs,
+	print("perfect-bot (12 floors + 3 Bosses): %d/%d wins (max floor %d), avg enemy dmg %.2f, avg gold stolen %.1fg" % [
+		wins, runs, max_floor_reached, float(enemy_dmg) / runs, float(stolen_total) / runs,
 	])
-	check(wins > 0, "a perfect bot should win 8-floor runs sometimes")
+	check(wins > 0, "a boss-aware perfect bot should win 12-floor runs sometimes")
+
+
+func _bot_reclaim_flag(run: RunController, avoid: Callable) -> bool:
+	for p in run.board.all_positions():
+		if avoid.call(p):
+			continue
+		var c := run.board.get_cell(p)
+		if (not c.revealed and c.flagged) or (c.revealed and c.cleared_flagged):
+			run.secondary_action(p)
+			return true
+	return false
+
+
+func _bot_try_chord(run: RunController) -> bool:
+	var b := run.board
+	var best_pos := Vector2i(-1, -1)
+	var best_gain := 1
+	var best_to_flag: Array[Vector2i] = []
+	for p in b.all_positions():
+		var c := b.get_cell(p)
+		if not c.revealed or not c.is_clearable() or c.adjacent <= 0 or b.is_tile_spored(p) or c.shrouded or c.mirror_kind != "":
+			continue
+		var to_flag: Array[Vector2i] = []
+		var gain := 0
+		var blocked := false
+		for q in b.neighbors(p):
+			var n := b.get_cell(q)
+			if n.is_danger() and not n.revealed and not n.flagged:
+				to_flag.append(q)
+			elif not n.revealed and n.is_clearable() and not n.flagged:
+				gain += 1
+			elif not n.revealed and n.flagged and not n.is_danger():
+				blocked = true
+		if blocked or gain <= best_gain:
+			continue
+		if to_flag.size() <= run.flag_cap():
+			best_gain = gain
+			best_pos = p
+			best_to_flag = to_flag
+	if best_pos.x < 0:
+		return false
+	for fp in best_to_flag:
+		while run.flags_remaining() <= 0:
+			if not _bot_reclaim_flag(run, func(x: Vector2i) -> bool: return b.neighbors(best_pos).has(x)):
+				return false
+		run.secondary_action(fp)
+	run.primary_action(best_pos)
+	return true
+
+
+func _bot_step(run: RunController) -> void:
+	var b := run.board
+	if not b.generated:
+		run.primary_action(Vector2i(0, 0))
+		return
+	if run.has_relic("aegis_buckler") and int(run.charges.get("aegis_buckler", 0)) > 0 and not run.aegis_barrier:
+		run.activate_self_ability("aegis_buckler")
+	if run.has_relic("sovereign_hourglass") and int(run.charges.get("sovereign_hourglass", 0)) > 0 and run.hp < run.max_hp:
+		run.activate_self_ability("sovereign_hourglass")
+
+	# Crack already-cornered Bone Slimes for 0 retaliation!
+	for ep in b.living_enemies():
+		var ec := b.get_cell(ep)
+		if ec.is_slime() and ec.armor_intact and b.all_safe_neighbors_open(ep):
+			run.primary_action(ep)
+			return
+
+	if b.boss_id == "vaelkor":
+		if b.boss_shields > 0:
+			var anchors := b.boss_anchors()
+			if not anchors.is_empty():
+				var ap := anchors[0]
+				for q in b.ortho_neighbors(ap):
+					var nc := b.get_cell(q)
+					if nc.is_living_enemy():
+						run.primary_action(q)
+						return
+					if nc.is_danger() and not nc.flagged and not nc.revealed:
+						if run.flags_remaining() <= 0:
+							_bot_reclaim_flag(run, func(fp: Vector2i) -> bool: return b.ortho_neighbors(ap).has(fp))
+						run.secondary_action(q)
+						return
+				for q in b.ortho_neighbors(ap):
+					var nc := b.get_cell(q)
+					if nc.is_clearable() and not nc.revealed:
+						run.primary_action(q)
+						return
+		else:
+			# Prefer zero-retaliation perimeter reveals around unchained Vaelkor!
+			for p in b.all_positions():
+				if b.is_adjacent_to_boss(p):
+					var c := b.get_cell(p)
+					if c.is_clearable() and not c.revealed:
+						run.primary_action(p)
+						return
+			run.primary_action(b.boss_origin)
+			return
+	elif b.boss_id == "kragmora":
+		if run.flags_remaining() <= 0:
+			_bot_reclaim_flag(run, func(fp: Vector2i) -> bool: return b.is_in_harmonic_zone(fp))
+		for y in range(b.harmonic_zone.position.y, b.harmonic_zone.end.y):
+			for x in range(b.harmonic_zone.position.x, b.harmonic_zone.end.x):
+				var p := Vector2i(x, y)
+				if b.in_bounds(p):
+					var c := b.get_cell(p)
+					if c.is_danger() and not c.revealed and not c.flagged:
+						run.secondary_action(p)
+						return
+	elif b.boss_id == "sovereign":
+		if b.boss_executable:
+			run.primary_action(b.boss_origin)
+			return
+		var sv := b.soul_vaults()
+		if not sv.is_empty():
+			run.primary_action(sv[0])
+			return
+		if b.boss_phase == 3:
+			# 1. Corner-free Bren (+2 Barrier) & Veyra (+2 HP, +1 DMG) first!
+			for ep in b.living_enemies():
+				var ec := b.get_cell(ep)
+				if ec.enemy_kind in ["echo_bren", "echo_veyra", "echo_mira"]:
+					for q in b.neighbors(ep):
+						var nc := b.get_cell(q)
+						if nc.is_clearable() and not nc.revealed:
+							run.primary_action(q)
+							return
+			# 2. Corner M.E.G.A.s for 2 DMG with 0 retaliation!
+			for ep in b.living_enemies():
+				if b.get_cell(ep).enemy_kind == "mega":
+					for q in b.neighbors(ep):
+						var nc := b.get_cell(q)
+						if nc.is_clearable() and not nc.revealed:
+							run.primary_action(q)
+							return
+			# 3. Fallback melee M.E.G.A. if no unrevealed clearable neighbors
+			for ep in b.living_enemies():
+				if b.get_cell(ep).enemy_kind == "mega":
+					run.primary_action(ep)
+					return
+		elif b.boss_phase == 2:
+			for m_idx in b.boss_mirrors.size():
+				var m: Dictionary = b.boss_mirrors[m_idx]
+				if bool(m.get("shattered", false)):
+					continue
+				var rect: Rect2i = m["rect"]
+				for y in range(rect.position.y, rect.end.y):
+					for x in range(rect.position.x, rect.end.x):
+						var p := Vector2i(x, y)
+						if b.in_bounds(p):
+							var c := b.get_cell(p)
+							if c.is_danger() and not c.revealed and not c.flagged:
+								if run.flags_remaining() <= 0:
+									_bot_reclaim_flag(run, func(fp: Vector2i) -> bool: return rect.has_point(fp))
+								run.secondary_action(p)
+								return
+		elif b.boss_phase == 1:
+			# Open 0-tiles first, then chord high-gain numbers to reach 80% fast!
+			for p in b.all_positions():
+				var c := b.get_cell(p)
+				if not c.revealed and not c.flagged and c.is_clearable() and c.adjacent == 0:
+					run.primary_action(p)
+					return
+			if _bot_try_chord(run):
+				return
+	if _bot_try_chord(run):
+		return
+	run.primary_action(_bot_pick(run))
 
 
 func _bot_pick(run: RunController) -> Vector2i:
 	var b := run.board
 	if not b.generated:
-		return Vector2i(b.width / 2, b.height / 2)
+		return Vector2i(0, 0)
+	var zero_tiles: Array[Vector2i] = []
 	var frontier: Array[Vector2i] = []
 	for p in b.all_positions():
 		var c := b.get_cell(p)
@@ -731,12 +1520,16 @@ func _bot_pick(run: RunController) -> Vector2i:
 		var near_open := false
 		for q in b.neighbors(p):
 			var n := b.get_cell(q)
-			if n.is_living_enemy() and n.enemy_awake:
+			if n.is_living_enemy() and n.enemy_awake and not n.melee_only:
 				return p
 			if n.revealed:
 				near_open = true
-		if near_open:
+		if c.adjacent == 0:
+			zero_tiles.append(p)
+		elif near_open:
 			frontier.append(p)
+	if not zero_tiles.is_empty():
+		return zero_tiles[0]
 	if not frontier.is_empty():
 		return frontier[0]
 	for p in b.all_positions():

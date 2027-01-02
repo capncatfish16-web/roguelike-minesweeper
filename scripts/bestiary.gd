@@ -7,6 +7,8 @@ const ORDER := [
 	"slime_emerald", "slime_frost", "slime_venom", "slime_cinder", "slime_bone", "slime_gilded",
 	"goblin_exile", "goblin_raider", "goblin_tamer", "goblin_burrower", "goblin_briber",
 	"hazard_mine", "hazard_trap", "hazard_vault",
+	"boss_vaelkor", "boss_kragmora", "boss_shardling",
+	"boss_sovereign", "boss_eclipse_marshal", "boss_mega", "boss_vanguard_echo",
 ]
 
 const ENTRIES := {
@@ -91,7 +93,7 @@ const ENTRIES := {
 		"name": "Black-Iron Mine", "category": "HAZARD", "sprite": "mine.png", "color": "fe5f55",
 		"stats": "1 HP Blast  •  Hidden",
 		"lore": "Riveted black-iron spheres sown by Master Sapper Orin four centuries ago to seal the Geode Wyrm beneath the keep — and mysteriously re-armed every time a knight wakes.",
-		"tips": "Your first click on every floor is always safe. Flag confirmed mines with right-click to chord adjacent numbers cleanly, or disarm suspects with the Defuser Kit & Bomb Suit.",
+		"tips": "Your first click on every floor is always safe. Flag confirmed mines with right-click to chord adjacent numbers cleanly — and remember: clicking a flagged tile removes the flag and reveals it immediately!",
 		"fun_fact": "The fuse sparks never actually go out — dwarven alchemists braided slow-burning glow-moss straight into the hemp cord.",
 	},
 	"hazard_trap": {
@@ -108,7 +110,92 @@ const ENTRIES := {
 		"tips": "Save keys dropped by slimes, treasure, or the Peddler's Shop! Unlocking a vault awards a free random Relic right in the middle of the floor.",
 		"fun_fact": "Nobody knows how full-sized knight's broadswords and iron boots fit inside a padlock box the width of a flagstone.",
 	},
+	# --- 12-Floor Boss Expansion Entries ---
+	"boss_vaelkor": {
+		"name": "Vaelkor, the Chained Colossus", "category": "BOSS", "sprite": "boss_vaelkor.png", "color": "c78cff",
+		"requires_boss_defeat": "vaelkor",
+		"shrouded_lore": "An immense amethyst geode wyrm bolted to the fourth vault's bedrock by colossal dwarven mooring chains. Its luminous ribs heave with an ancient breath that swallows entire corridors.",
+		"stats": "6 HP  •  3 Chain Shields  •  3-Lane Amethyst Breath (7t→4t, 2 DMG)  •  Floor 4 Boss",
+		"lore": "Once sealed as a living vault-door by Master Sapper Orin, Vaelkor has been stitched back together over and over by the Hollow Sovereign to test every knight who descends past the Flooded Vaults.",
+		"tips": "Invulnerable while any Dwarven Anchor Pylon stands! Surround each Anchor orthogonally (open safe sides + flag any adjacent mines) to snap its chain, trigger a 3x3 safe burst, and prepare for Vaelkor to redirect its 3-lane breath onto the next Anchor and summon 2 reinforcements. Once all 3 chains snap, strike Vaelkor or reveal adjacent tiles to finish the Colossus!",
+		"fun_fact": "Its three dwarven anchor chains are tuned a major third apart — when one snaps, the remaining two ring like cathedral bells for three floors up.",
+	},
+	"boss_kragmora": {
+		"name": "Kragmora, the Pyrite Maw", "category": "BOSS", "sprite": "boss_kragmora.png", "color": "f5c542",
+		"requires_boss_defeat": "kragmora",
+		"shrouded_lore": "A titanic crystalline subterranean horror coiled inside the eighth floor's Harmonic Quarry. Swords glance helplessly off its fool's-gold carapace while the bedrock shudders on a relentless beat.",
+		"stats": "8 HP  •  Unstoppable 9t Maw (2 DMG)  •  Melee Immune  •  5x5 Harmonic Zone  •  Floor 8 Boss",
+		"lore": "Born where gold-vein pyrite fused with ancient sapper mines, Kragmora feeds on tremor and greed alike. Its internal harmonic chamber resonates violently whenever iron markers ring its buried explosives.",
+		"tips": "100% immune to melee attacks and ALL timer slowdowns/freezes! Flag 3 true mines inside its 5x5 Harmonic Crystal Zone to trigger HARMONIC SHATTER (-2 Boss HP, reforms the 5x5 zone, and spawns 2 Shardlings). Never recklessly melee Shardlings — surround each with 4 orthogonal flags (including cleared-tile flags!) to permanently lock them without accelerating Kragmora's 9t bite!",
+		"fun_fact": "Miners swore Kragmora's jaws keep more accurate time than the Royal Observatory clock in the capital.",
+	},
+	"boss_shardling": {
+		"name": "Pyrite Shardling", "category": "BOSS MINION", "sprite": "enemy_shardling.png", "color": "ffd166",
+		"stats": "2 HP  •  4t VERY FAST!  •  1 DMG  •  Melee-Only  •  Flag-Lockable",
+		"lore": "Skittering crystalline splinters shed by Kragmora whenever its Harmonic Zone shatters. Too dense to suffocate via cornering, their death-rattle vibrates straight through bedrock into the Maw.",
+		"tips": "Immune to Corner-Kills, and killing one with melee slashes -3t off Kragmora's unstoppable attack timer! Instead, place flags (normal OR cleared-tile flags!) on all 4 orthogonal sides around a Shardling to LOCK IT DOWN permanently with zero penalty!",
+		"fun_fact": "When boxed in by four iron pennants, a Shardling simply tucks its crystalline legs underneath and hums a disappointed B-flat.",
+	},
+	"boss_sovereign": {
+		"name": "The Hollow Sovereign", "category": "FINAL BOSS", "sprite": "boss_sovereign.png", "color": "b892ff",
+		"requires_boss_defeat": "sovereign",
+		"shrouded_lore": "Twin pale eyes floating above an obsidian throne at the bottom of the twelfth sanctum. The collector of unfinished heroes, architect of resetting mines, and warden of an endless dungeon loop.",
+		"stats": "12 HP  •  3 Phases  •  10t→6t Wrath (2 DMG)  •  Shrouds, Mirror Rings, Soul-Vaults & Execution  •  Floor 12 Final Boss",
+		"lore": "For centuries the Hollow Sovereign harvested every Vanguard sent to slay Vaelkor, resetting the flagstones and hanging fallen banners along the dark pillars — until one stubborn knight learned to read every number through shadow and mirror alike.",
+		"tips": "NEVER melee the Sovereign before Execution (-2 HP, -2 Flags & retaliatory Shroud!). Phase 1 (12→8 HP): clear 80% of safe tiles twice while rescuing relics from Violet Soul-Vaults. Phase 2 (8→4 HP): clear 80% OR flag 2 mines inside a Mirror Ring (+1 Mirage / ODD-EVEN Parity), and manage the Eclipse Marshal wave. Phase 3 (4→1 HP): destroy both Adaptive M.E.G.A. juggernauts & corner-free your fallen Vanguard Echoes — then strike the broken Sovereign for the final EXECUTION!",
+		"fun_fact": "Even with forty-two stolen knight helmets stacked in its gallery, the Sovereign could never figure out how to remove the dwarven stone numbers without collapsing its own sanctum.",
+	},
+	"boss_eclipse_marshal": {
+		"name": "Eclipse Marshal", "category": "BOSS MINION", "sprite": "enemy_marshal.png", "color": "9b5de5",
+		"stats": "3 HP  •  7t Timer  •  2 DMG  •  Leads 3-Monster Wave  •  10t Respawn",
+		"lore": "A towering violet-armored lieutenant conjured during the Hollow Sovereign's second phase, rallying dungeon oozes and raiders in disciplined formation.",
+		"tips": "Slaying or cornering the Eclipse Marshal INSTANTLY wipes every remaining wave monster on the board and grants +20g & +2 Flags — but ENRAGES the Sovereign (-2t timer)! It respawns every 10 turns until Phase 3.",
+		"fun_fact": "Its plumed helmet is completely hollow — just swirling eclipse-ash shaped to look dignified.",
+	},
+	"boss_mega": {
+		"name": "M.E.G.A. Automaton", "category": "BOSS JUGGERNAUT", "sprite": "enemy_mega.png", "color": "ff9e42",
+		"stats": "5 HP  •  9t Timer  •  3 DMG!  •  2 DMG Cap  •  Adaptive Override & 5x5 Kinetic Leap",
+		"lore": "Monolithic Eclipse-Gilded Automatons — twin clockwork titans forged from salvaged Vanguard armor and Sovereign obsidian to guard the final crucible.",
+		"tips": "Cannot be one-shot (max 2 DMG per hit)! Striking for 3+ raw DMG triggers ADAPTIVE OVERRIDE (caps hit to 1 DMG, +1 permanent Armor, -2t timer!). Every surviving hit makes it KINETIC LEAP across the arena and scramble a 5x5 block of tiles! Killing one damages the Sovereign (-2 HP) and sends the surviving twin into Overdrive (+2 HP, +1 DMG, 7t). Destroy both to expose the Sovereign for Execution!",
+		"fun_fact": "The acronym M.E.G.A. was stamped onto its chestplate by dwarven engineers who genuinely couldn't agree on whether the 'G' stood for Gilded or Gargantuan.",
+	},
+	"boss_vanguard_echo": {
+		"name": "Corrupted Vanguard Echo", "category": "BOSS ECHO", "sprite": "echo_veyra.png", "color": "fe5f55",
+		"stats": "2 HP  •  8t Timer  •  1 DMG  •  Bren / Mira / Veyra  •  Corner to FREE!",
+		"lore": "Spectral reflections of your fallen Ironclad Vanguard companions — Bren Ironbeard, Archmage Mira, and Captain Veyra — bound into service by the Sovereign's final crucible.",
+		"tips": "CORNER-KILL (Free via Minesweeper logic!) for massive Heroic Boons: Bren grants +2 Barrier & full Quiver; Mira dispels ALL Shrouds/Mirrors & unlocks ALL Sealed Relics; Veyra heals +2 HP & +1 permanent Sword DMG! Slaying them with melee gives only +15g/+1 Flag and inflicts a PERMANENT GUILT CURSE!",
+		"fun_fact": "When freed by deduction instead of steel, each Echo snaps a crisp Ironclad Vanguard salute before dissolving into warm dawn-light.",
+	},
 }
+
+
+static func is_boss_entry(id: String) -> bool:
+	return ENTRIES.has(id) and String(ENTRIES[id].get("requires_boss_defeat", "")) != ""
+
+
+static func required_boss_id(id: String) -> String:
+	if not ENTRIES.has(id):
+		return ""
+	return String(ENTRIES[id].get("requires_boss_defeat", ""))
+
+
+## Returns a display-safe copy of a Bestiary entry.
+## For Boss entries (`requires_boss_defeat`), hides tactical tips & exact mechanics
+## until `boss_defeated` is true (checked via `SaveManager.is_boss_defeated(boss_id)`).
+static func get_display_entry(id: String, boss_defeated: bool = false) -> Dictionary:
+	if not ENTRIES.has(id):
+		return {}
+	var e: Dictionary = ENTRIES[id].duplicate(true)
+	var req := String(e.get("requires_boss_defeat", ""))
+	if req != "" and not boss_defeated:
+		e["mechanics_hidden"] = true
+		e["stats"] = "??? HP  •  ??? Timer  •  Defeat to Reveal"
+		e["lore"] = String(e.get("shrouded_lore", e.get("lore", "")))
+		e["tips"] = "Defeat this Boss to record its weaknesses in the Almanac."
+		e["fun_fact"] = "Records sealed until the Boss falls."
+	else:
+		e["mechanics_hidden"] = false
+	return e
 
 
 static func color_of(id: String) -> Color:

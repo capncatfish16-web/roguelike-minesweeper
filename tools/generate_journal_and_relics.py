@@ -74,14 +74,8 @@ def make_new_relics() -> None:
     d.rectangle([12, 16, 15, 21], fill=rgba("d4ffe0"))
     add_outline(img).save(os.path.join(SPRITE_DIR, "relic_antidote_vial.png"))
 
-    # 4. Warhammer: heavy gilded iron maul
-    img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    d.line([(8, 26), (22, 12)], fill=rgba("8c5633"), width=4)
-    d.polygon([(12, 6), (26, 20), (20, 25), (7, 11)], fill=rgba("7a859e"))
-    d.polygon([(13, 7), (22, 16), (19, 19), (10, 10)], fill=rgba("c9d6ff"))
-    d.line([(16, 10), (19, 13)], fill=rgba("f5c542"), width=2)
-    add_outline(img).save(os.path.join(SPRITE_DIR, "relic_warhammer.png"))
+    # 4. Warhammer: brutal medieval Gothic flanged/spiked warhammer
+    make_relic_warhammer().save(os.path.join(SPRITE_DIR, "relic_warhammer.png"))
 
     # 5. Lantern of Echoes: arcane violet-gold ghost lantern
     img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
@@ -230,6 +224,213 @@ def make_relic_aegis_buckler() -> Image.Image:
                 put(x, y, rgba("ffffff") if (x == 15 and y == 14) else gold_hi)
             else:
                 put(x, y, gold_lt if y == 14 else gold_md)
+
+    return add_outline(img)
+
+
+def make_relic_warhammer() -> Image.Image:
+    """Brutal medieval Gothic flanged & spiked WARHAMMER (32x32):
+    long diagonal dark-iron haft wrapped in crimson leather with a spiked pommel,
+    heavy sculpted steel crushing face with 3 forged flanges, vicious curved
+    armor-piercing war-pick beak on the back, sharp top thrusting spear-spike,
+    golden rune collar, and gleaming metallic specular highlights."""
+    img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    px = img.load()
+
+    def put(x: int, y: int, c: tuple) -> None:
+        if 1 <= x <= 30 and 1 <= y <= 30:
+            px[x, y] = c
+
+    # Metallic steel, iron, gold, and crimson leather palettes
+    st_wh = rgba("f5f9ff")
+    st_hi = rgba("cdd9f2")
+    st_lt = rgba("95a4c4")
+    st_md = rgba("63708f")
+    st_dk = rgba("3a4259")
+    st_sh = rgba("222738")
+
+    haft_hi = rgba("6c748c")
+    haft_md = rgba("43495c")
+    haft_dk = rgba("262a38")
+
+    red_hi = rgba("ff6b78")
+    red_lt = rgba("d93848")
+    red_md = rgba("9e1b2a")
+    red_dk = rgba("5e0e18")
+
+    gold_hi = rgba("fff6b8")
+    gold_lt = rgba("f7c948")
+    gold_md = rgba("cf8d22")
+    gold_dk = rgba("854e0d")
+
+    # Rotated weapon coordinate system centered at head socket (19.0, 12.6)
+    # u = along haft toward top spear-spike (+x, -y)
+    # n = perpendicular toward upper-left crushing face (-x, -y)
+    cx, cy = 19.0, 12.6
+    inv_sqrt2 = 0.70710678
+    ux, uy = inv_sqrt2, -inv_sqrt2
+    nx, ny = -inv_sqrt2, -inv_sqrt2
+
+    for y in range(1, 31):
+        for x in range(1, 31):
+            dx = x - cx
+            dy = y - cy
+            s = dx * ux + dy * uy  # along haft (-19 pommel .. 0 socket .. +11 spear tip)
+            t = dx * nx + dy * ny  # +t = upper-left crushing face, -t = lower-right war-pick beak
+
+            c = None
+
+            # 1. Spiked octagonal pommel at bottom-left (s in [-20.5 .. -15.0])
+            if -20.5 <= s <= -15.0:
+                if s < -17.6:
+                    # Sharp forged pommel spike
+                    half_w = max(0.0, (s + 20.5) * 0.62)
+                    if abs(t) <= half_w:
+                        c = st_wh if t >= 0.2 else (st_lt if t >= -0.4 else st_dk)
+                else:
+                    # Heavy flanged steel & gold pommel knob
+                    half_w = 2.45 if -17.0 <= s <= -15.8 else 1.75
+                    if abs(t) <= half_w:
+                        if -15.8 < s <= -15.0:
+                            c = gold_hi if t > 0.3 else (gold_lt if t > -0.6 else gold_dk)
+                        else:
+                            c = st_wh if t > 0.9 else (st_lt if t > -0.4 else st_sh)
+
+            # 2. Long diagonal dark-iron haft + crimson leather grip wrap (s in [-15.0 .. -2.5])
+            if c is None and -15.0 < s <= -2.5:
+                if abs(t) <= 1.38:
+                    if -14.8 <= s <= -6.8:
+                        # Diagonal crimson leather grip wraps with bright highlight on top edge
+                        stripe = ((s * 1.15 + t * 0.65) % 2.4)
+                        if stripe < 0.55:
+                            c = red_dk
+                        elif t > 0.45:
+                            c = red_hi
+                        elif t > -0.25:
+                            c = red_lt
+                        else:
+                            c = red_md
+                    else:
+                        # Upper forged dark-iron haft with metallic steel langets
+                        if abs(t) <= 0.45 and -5.6 <= s <= -3.0:
+                            c = st_hi if t >= 0 else st_md
+                        elif t > 0.4:
+                            c = haft_hi
+                        elif t > -0.4:
+                            c = haft_md
+                        else:
+                            c = haft_dk
+
+            # 3. Golden Rune Collar & Socket Bands (s in [-3.4 .. -1.8] and [2.2 .. 3.4])
+            if c is None and (-3.4 <= s <= -1.8 or 2.2 <= s <= 3.4):
+                half_w = 2.45 if -3.0 <= s <= -2.0 else 2.15
+                if abs(t) <= half_w:
+                    if t > 0.9:
+                        c = gold_hi
+                    elif t > -0.2:
+                        c = gold_lt
+                    elif t > -1.2:
+                        c = gold_md
+                    else:
+                        c = gold_dk
+
+            # 4. Top Thrusting Diamond Spear-Spike (s in [3.2 .. 11.4])
+            if c is None and 3.2 < s <= 11.4:
+                prog = (s - 3.2) / 8.2
+                # Slight Gothic leaf-bulge near base then razor taper to tip
+                half_w = (1.0 - prog) * (1.85 + 0.45 * math.sin(prog * math.pi))
+                if abs(t) <= max(0.35 if prog < 0.94 else 0.0, half_w):
+                    if t > 0.15:
+                        c = st_wh if (prog < 0.72 and t > half_w * 0.25) else st_hi
+                    elif t > -0.25:
+                        c = st_lt
+                    else:
+                        c = st_dk if prog < 0.75 else st_sh
+
+            # 5. Heavy Sculpted Steel Crushing Head + 3 Forged Flanges (t in [1.4 .. 11.2])
+            if c is None and t >= 1.4 and -4.6 <= s <= 4.6:
+                # Neck flares outward from socket (t=1.4..4.5) into heavy flanged anvil block (t=4.5..9.0)
+                if t <= 4.5:
+                    neck_w = 2.2 + ((t - 1.4) / 3.1) * 1.45
+                    if abs(s) <= neck_w:
+                        if s > neck_w - 0.9:
+                            c = st_hi
+                        elif s > -0.3:
+                            c = st_lt
+                        elif s > -neck_w + 1.0:
+                            c = st_md
+                        else:
+                            c = st_sh
+                elif t <= 8.6:
+                    # Heavy beveled Gothic hammer block
+                    block_w = 3.85 + 0.35 * ((t - 4.5) / 4.1)
+                    if abs(s) <= block_w:
+                        if t >= 7.7:
+                            # Gleaming beveled impact rim
+                            c = st_wh if s >= -1.0 else st_lt
+                        elif s >= 2.2:
+                            c = st_wh if t > 5.8 else st_hi
+                        elif s >= 0.0:
+                            c = st_hi if t > 6.2 else st_lt
+                        elif s >= -2.1:
+                            c = st_md
+                        else:
+                            c = st_dk if s > -3.1 else st_sh
+                elif t <= 11.3:
+                    # THREE ferocious protruding forged armor-crushing flanges / prongs!
+                    # Center prong (s=0) + outer corner prongs (s=-3.2, s=+3.2)
+                    in_prong = False
+                    prong_s_local = 0.0
+                    for p_center, p_len, p_base_w in ((-3.25, 2.35, 1.15), (0.0, 2.65, 1.25), (3.25, 2.35, 1.15)):
+                        pt = (t - 8.6) / p_len
+                        if 0.0 <= pt <= 1.0:
+                            pw = p_base_w * (1.0 - 0.72 * pt)
+                            if abs(s - p_center) <= pw:
+                                in_prong = True
+                                prong_s_local = s - p_center
+                                break
+                    if in_prong:
+                        if prong_s_local >= 0.05 or t > 10.2:
+                            c = st_wh if s >= -0.8 else st_hi
+                        else:
+                            c = st_md if s >= -1.5 else st_dk
+
+            # 6. Central Socket Block with Gold Rune Boss (|s| <= 2.3, |t| <= 2.1)
+            if c is None and abs(s) <= 2.35 and abs(t) <= 2.15:
+                if abs(s) <= 1.1 and abs(t) <= 1.05:
+                    # Raised gilded rune emblem right on the steel socket!
+                    c = gold_hi if (s + t > 0.2) else (gold_lt if (s + t > -0.6) else gold_dk)
+                else:
+                    c = st_hi if (t > 0.4 and s > -0.5) else (st_md if s > -1.2 else st_sh)
+
+            # 7. Vicious Curved Armor-Piercing War-Pick Beak on Back (t in [-12.6 .. -1.4])
+            if c is None and -12.6 <= t <= -1.4:
+                bt = (-t - 1.4) / 11.2  # 0 at socket -> 1 at deadly beak tip
+                # Graceful wicked downward-sweeping crow's-beak curve!
+                s_mid = -4.2 * (bt ** 1.75)
+                half_w = (1.0 - bt) * 2.15 + 0.22 * (1.0 - bt * bt)
+                # Keep razor point crisp at the very tip
+                if bt > 0.92:
+                    half_w *= (1.0 - bt) / 0.08
+                ds = s - s_mid
+                if abs(ds) <= max(0.32 if bt < 0.95 else 0.0, half_w):
+                    # Razor ridge along the upper-outer curve catches bright steel glint!
+                    if ds > half_w * 0.25:
+                        c = st_wh if bt > 0.25 else st_hi
+                    elif ds > -half_w * 0.15:
+                        c = st_lt
+                    elif ds > -half_w * 0.65:
+                        c = st_md
+                    else:
+                        c = st_sh
+
+            if c is not None:
+                put(x, y, c)
+
+    # Crisp gold rivet accents on the hammer block & pommel
+    put(16, 10, gold_hi)
+    put(17, 11, gold_md)
+    put(7, 25, gold_hi)
 
     return add_outline(img)
 
@@ -411,13 +612,8 @@ def make_journal_art() -> None:
     d.polygon([(82, 46), (88, 42), (96, 46), (88, 50)], fill=rgba("f0d9ff"))
     save_j("mirror", img)
 
-    # 16. Crystal Wyrm Scale & Sovereign Sigil
-    img, d = parchment_canvas("a675f5")
-    d.polygon([(80, 18), (114, 40), (102, 82), (58, 82), (46, 40)], fill=rgba("9d4edd"), outline=ink)
-    d.polygon([(80, 22), (104, 42), (94, 76), (66, 76), (56, 42)], fill=rgba("c77dff"))
-    d.ellipse([66, 38, 94, 66], outline=rgba("fff8cc"), width=3)
-    d.ellipse([74, 38, 98, 66], fill=rgba("241538"))
-    save_j("wyrm_scale", img)
+    # 16. Shed Crystal Scale of Vaelkor resting on cracked crypt stone
+    save_j("wyrm_scale", make_journal_wyrm_scale())
 
 
 def make_journal_tablet() -> Image.Image:
@@ -993,8 +1189,320 @@ def make_journal_sword_broken() -> Image.Image:
     return img
 
 
+def make_journal_wyrm_scale() -> Image.Image:
+    """Shed Crystal Scale of Vaelkor (160x104): an unmistakable curved teardrop/leaf-shield
+    reptilian dragon crystal scale resting dramatically on cracked dark crypt flagstones,
+    with a sharp raised central dorsal keel ridge, fine concentric organic scale growth-lines,
+    jagged cracked root edge where it tore loose, faceted iridescent violet-magenta crystal
+    shimmer highlights, tiny hammered dwarven lock-runes along the inner ridge, and smaller
+    chipped purple crystal slivers scattered beside it."""
+    img, d = parchment_canvas("a675f5")
+    px = img.load()
+
+    def put(x: int, y: int, c: tuple) -> None:
+        if 18 <= x <= 141 and 18 <= y <= 85:
+            px[x, y] = c
+
+    # 1. Moody dark cracked crypt flagstones inside parchment frame (x=17..142, y=17..86)
+    d.rectangle([17, 17, 142, 86], fill=rgba("191524"), outline=rgba("3b2c22"), width=1)
+    stone_dk = rgba("191524")
+    stone_md = rgba("252036")
+    stone_lt = rgba("322c47")
+    stone_hi = rgba("453e61")
+    mortar = rgba("100d1a")
+
+    for y in range(18, 86):
+        for x in range(18, 142):
+            row = (y - 18) // 17
+            col_off = 19 if (row % 2 == 1) else 0
+            in_mortar = ((y - 18) % 17 == 0) or ((x - 18 + col_off) % 36 == 0)
+            if in_mortar:
+                c = mortar
+            else:
+                block_id = row * 7 + ((x - 18 + col_off) // 36)
+                base = stone_lt if (block_id % 3 == 0) else stone_md
+                n = (x * 37 + y * 67 + block_id * 13) % 21
+                if (y - 18) % 17 == 1 and n > 6:
+                    c = stone_hi
+                elif n == 0:
+                    c = stone_hi
+                elif n <= 3:
+                    c = stone_dk
+                else:
+                    c = base
+            px[x, y] = c
+
+    # Impact cracks radiating across the crypt flagstones where the scale landed
+    for crack in [
+        [(52, 66), (40, 75), (27, 82)],
+        [(98, 68), (112, 76), (128, 83)],
+        [(102, 34), (118, 26), (134, 21)],
+        [(46, 36), (34, 27), (22, 22)],
+        [(74, 72), (70, 81), (63, 85)],
+    ]:
+        for i in range(len(crack) - 1):
+            d.line([crack[i], crack[i + 1]], fill=mortar, width=1)
+
+    # Soft iridescent amethyst ambient glow pooling on the dark stone beneath the scale
+    for y in range(20, 84):
+        for x in range(24, 138):
+            dist = math.hypot((x - 79) / 48.0, (y - 52) / 26.0)
+            if dist < 1.0 and ((x + y) % 2 == 0 or dist < 0.62):
+                r0, g0, b0, _ = px[x, y]
+                mix = (1.0 - dist) * 0.48
+                px[x, y] = (
+                    min(255, int(r0 + (152 - r0) * mix)),
+                    min(255, int(g0 + (58 - g0) * mix)),
+                    min(255, int(b0 + (225 - b0) * mix)),
+                    255,
+                )
+
+    # --- Build the Shed Dragon Crystal Scale on a clean RGBA layer for crisp dark outline ---
+    s_img = Image.new("RGBA", (160, 104), (0, 0, 0, 0))
+    spx = s_img.load()
+    sd = ImageDraw.Draw(s_img)
+
+    # Rich crystalline amethyst / iridescent orchid / deep royal-violet palette
+    cr_wh = rgba("ffffff")
+    cr_cyan = rgba("c7f5ff")
+    cr_pink = rgba("ffb8f5")
+    cr_hi = rgba("ebd0ff")
+    cr_lt = rgba("cc80ff")
+    cr_md = rgba("9d4edd")
+    cr_dk = rgba("6a24b3")
+    cr_sh = rgba("3d1273")
+    cr_dp = rgba("220947")
+    root_hi = rgba("f3e8ff")
+    root_md = rgba("b58ae0")
+    rune_gold = rgba("ffe68a")
+    rune_dk = rgba("a8741c")
+
+    # Parametric curved teardrop/shield-leaf dragon scale resting diagonally on the stone!
+    # Centerline sweeps from torn root (38, 48) -> graceful arch -> sharp curved dragon tip (123, 64)
+    def centerline(u: float) -> tuple:
+        cx = 38.0 + 85.0 * u
+        cy = 48.0 + 16.0 * u - 7.5 * math.sin(u * math.pi)
+        return cx, cy
+
+    def scale_half_width(u: float) -> float:
+        # Organic reptilian teardrop/shield-leaf profile: swells smoothly near u=0.28..0.42
+        # then curves gracefully down to a sharp curved dragon-scale point at u=1.0!
+        if u < 0.0 or u > 1.0:
+            return 0.0
+        bulge = math.sin(math.pow(u, 0.68) * math.pi)
+        taper = math.pow(1.0 - u, 0.58)
+        root_shoulder = 1.0 + 0.14 * math.exp(-((u - 0.22) / 0.15) ** 2)
+        return 22.0 * bulge * taper * root_shoulder + 1.8 * (1.0 - u) * math.sin(u * math.pi)
+
+    def root_jagged_u(vn: float) -> float:
+        # Cracked, chipped/torn root edge where scale ripped loose from Vaelkor's hide!
+        j = 0.05 + 0.028 * math.sin(vn * 8.5 + 0.4) + 0.018 * math.cos(vn * 15.0)
+        if -0.55 < vn < -0.18:
+            j += 0.042 * (1.0 - abs(vn + 0.36) / 0.19)
+        return max(0.02, j)
+
+    # Precompute centerline samples & normals so every pixel gets exact smooth (u, v) coordinates!
+    SAMPLES = 240
+    cl_pts = []
+    for i in range(SAMPLES + 1):
+        u = i / SAMPLES
+        x0, y0 = centerline(u)
+        du = 0.004
+        xa, ya = centerline(max(0.0, u - du))
+        xb, yb = centerline(min(1.0, u + du))
+        tx, ty = xb - xa, yb - ya
+        tl = math.hypot(tx, ty)
+        tx /= tl
+        ty /= tl
+        # Normal pointing roughly "down-left" so v < 0 is upper lit facet, v > 0 is lower shaded facet
+        nx, ny = -ty, tx
+        if ny < 0:
+            nx, ny = -nx, -ny
+        cl_pts.append((u, x0, y0, nx, ny))
+
+    # Ground drop shadow directly beneath the scale on flagstones
+    shadow_pts_top = []
+    shadow_pts_bot = []
+    for i in range(0, SAMPLES + 1, 6):
+        u, cx0, cy0, nx, ny = cl_pts[i]
+        hw = scale_half_width(u)
+        if u >= 0.05 and hw > 0.5:
+            shadow_pts_top.append((int(round(cx0 - nx * hw + 3)), int(round(cy0 - ny * hw + 4))))
+            shadow_pts_bot.append((int(round(cx0 + nx * hw + 3)), int(round(cy0 + ny * hw + 4))))
+    if len(shadow_pts_top) >= 3:
+        d.polygon(shadow_pts_top + list(reversed(shadow_pts_bot)), fill=rgba("100b1a"))
+
+    # Rasterize every pixel of the dragon scale with rich organic shading!
+    for y in range(20, 84):
+        for x in range(24, 136):
+            best_d2 = 1e9
+            best_idx = 0
+            for i in range(0, SAMPLES + 1, 4):
+                _, cx0, cy0, _, _ = cl_pts[i]
+                d2 = (x - cx0) * (x - cx0) + (y - cy0) * (y - cy0)
+                if d2 < best_d2:
+                    best_d2 = d2
+                    best_idx = i
+            lo = max(0, best_idx - 4)
+            hi = min(SAMPLES, best_idx + 4)
+            for i in range(lo, hi + 1):
+                _, cx0, cy0, _, _ = cl_pts[i]
+                d2 = (x - cx0) * (x - cx0) + (y - cy0) * (y - cy0)
+                if d2 < best_d2:
+                    best_d2 = d2
+                    best_idx = i
+
+            u, cx0, cy0, nx, ny = cl_pts[best_idx]
+            v = (x - cx0) * nx + (y - cy0) * ny
+            hw = scale_half_width(u)
+            if hw < 0.6 or abs(v) > hw:
+                continue
+
+            vn = v / max(0.01, hw)
+            rj = root_jagged_u(vn)
+            if u < rj:
+                continue
+
+            edge_d = hw - abs(v)
+            root_d = u - rj
+
+            # Fine concentric organic reptilian scale growth-lines curving softly parallel to outer contour!
+            ring_coord = u * 11.5 + (vn * vn) * 2.2
+            ring_phase = ring_coord % 1.0
+            is_ring_groove = (ring_phase < 0.13) and (root_d > 0.08) and (abs(v) > 2.2) and (u < 0.90)
+            is_ring_glint = (0.13 <= ring_phase < 0.22) and (root_d > 0.08) and (abs(v) > 2.4) and (u < 0.86)
+
+            # Broad crystalline prismatic shimmer waves across facets
+            prism = math.sin(x * 0.14 - y * 0.12 + u * 2.0)
+            facet = math.sin(u * 14.0 - abs(vn) * 3.5)
+
+            # 1. Cracked/chipped quartz-amethyst root fracture bevel
+            if root_d < 0.040:
+                c = root_hi if (v < 2.0 or ((x + y) % 3 == 0)) else root_md
+            elif root_d < 0.070:
+                c = cr_hi if v < 0 else cr_md
+
+            # 2. Sharp raised central dorsal keel ridge running root-to-tip!
+            elif -1.9 <= v <= 1.8:
+                if -0.8 <= v <= 0.45:
+                    if prism > 0.45 or (u > 0.78 and (x % 2 == 0)):
+                        c = cr_wh
+                    elif prism > -0.15:
+                        c = cr_cyan if u > 0.45 else cr_hi
+                    else:
+                        c = cr_pink
+                elif v < -0.8:
+                    c = cr_hi if u < 0.75 else cr_pink
+                else:
+                    c = cr_dp if v <= 1.25 else cr_sh
+
+            # 3. Upper-Left Illuminated Facet (v < 0): rich amethyst-orchid with subtle concentric scale rings!
+            elif v < 0:
+                if edge_d <= 1.5:
+                    c = cr_wh if (prism > 0.35 and u < 0.80) else (cr_cyan if u > 0.58 else cr_hi)
+                elif is_ring_groove:
+                    c = cr_dk if abs(vn) > 0.35 else cr_md
+                elif is_ring_glint:
+                    c = cr_hi if (prism > 0.20 and abs(vn) < 0.65) else cr_lt
+                else:
+                    if prism > 0.65 and facet > 0.1 and u < 0.82:
+                        c = cr_pink
+                    elif abs(vn) < 0.42:
+                        c = cr_lt if prism > -0.25 else cr_md
+                    elif abs(vn) < 0.74:
+                        c = cr_md if prism > -0.35 else cr_dk
+                    else:
+                        c = cr_dk
+
+            # 4. Lower-Right Shadowed Facet (v > 0): deep royal amethyst & obsidian-violet with crystal rim bounce!
+            else:
+                if edge_d <= 1.4:
+                    c = cr_lt if (u > 0.48 and prism > 0.05) else cr_md
+                elif is_ring_groove:
+                    c = cr_dp
+                elif is_ring_glint:
+                    c = cr_md if abs(vn) < 0.55 else cr_dk
+                else:
+                    if abs(vn) < 0.38:
+                        c = cr_dk if prism > -0.25 else cr_sh
+                    elif abs(vn) < 0.72:
+                        c = cr_sh if prism > -0.4 else cr_dp
+                    else:
+                        c = cr_dp
+
+            spx[x, y] = c
+
+    # Fine crystal stress fracture line starting from the chipped root notch
+    for fx, fy in [(45, 39), (48, 40), (51, 41), (54, 42), (57, 44)]:
+        if spx[fx, fy][3] > 0:
+            spx[fx, fy] = cr_dp
+            if spx[fx, fy - 1][3] > 0:
+                spx[fx, fy - 1] = cr_wh
+
+    # Lore Detail: tiny hammered dwarven lock-smithing runes glinting delicately along the inner ridge!
+    rune_glyphs = [
+        [(52, 44), (52, 46), (53, 45), (54, 44)],
+        [(57, 43), (58, 44), (57, 45), (58, 46)],
+        [(62, 43), (63, 43), (62, 44), (62, 45), (63, 46)],
+        [(67, 44), (68, 45), (67, 46), (69, 45)],
+    ]
+    for glyph in rune_glyphs:
+        for rx, ry in glyph:
+            if spx[rx, ry][3] > 0:
+                spx[rx, ry] = rune_gold if (rx + ry) % 2 == 0 else rune_dk
+
+    # Crisp specular prismatic star-glint on the upper crystal ridge!
+    for gx, gy, gc in [
+        (76, 46, cr_wh), (75, 46, cr_cyan), (77, 46, cr_cyan), (76, 45, cr_cyan), (76, 47, cr_hi),
+        (104, 54, cr_wh), (103, 54, cr_pink), (105, 54, cr_pink), (104, 53, cr_hi),
+        (122, 63, cr_wh),
+    ]:
+        if spx[gx, gy][3] > 0:
+            spx[gx, gy] = gc
+
+    # 5. Scattered chipped purple crystal slivers resting beside the shed scale!
+    slivers = [
+        # (polygon points, lit color, shade color, glint pixel)
+        ([(25, 47), (32, 43), (33, 49), (26, 52)], cr_lt, cr_dk, (29, 46)),
+        ([(28, 63), (38, 59), (41, 65), (31, 68)], cr_md, cr_sh, (33, 62)),
+        ([(55, 73), (65, 71), (62, 77), (52, 76)], cr_lt, cr_sh, (58, 73)),
+        ([(94, 74), (103, 71), (106, 76), (97, 78)], cr_md, cr_dp, (99, 73)),
+        ([(116, 40), (125, 36), (123, 43), (114, 43)], cr_pink, cr_dk, (120, 39)),
+    ]
+    for pts, c_lit, c_sh, (gx, gy) in slivers:
+        # Tiny shadow on flagstones under each sliver
+        d.polygon([(px0 + 1, py0 + 2) for px0, py0 in pts], fill=rgba("100b1a"))
+        sd.polygon(pts, fill=c_sh)
+        # Lit upper-left edge
+        sd.line([pts[0], pts[1]], fill=c_lit, width=2)
+        spx[gx, gy] = cr_wh
+
+    # Tiny glowing purple crystal dust motes around the torn root & slivers
+    for dx0, dy0, dc in [
+        (36, 56, cr_pink), (43, 69, cr_hi), (72, 77, cr_lt),
+        (110, 45, cr_cyan), (128, 56, cr_pink), (30, 36, cr_hi),
+    ]:
+        put(dx0, dy0, dc)
+
+    # 6. Apply crisp 1px dark outline to the scale & slivers layer and composite over flagstones!
+    s_out = add_outline(s_img)
+    img.alpha_composite(s_out)
+    return img
+
+
 if __name__ == "__main__":
-    make_new_relics()
-    make_journal_art()
-    print("Generated 6 new relic icons + 16 illustrated journal sketches!")
+    import sys
+    if "--only" in sys.argv:
+        targets = set(sys.argv[sys.argv.index("--only") + 1 :])
+        if "warhammer" in targets:
+            make_relic_warhammer().save(os.path.join(SPRITE_DIR, "relic_warhammer.png"))
+            print("Regenerated relic_warhammer.png")
+        if "wyrm_scale" in targets:
+            make_journal_wyrm_scale().save(os.path.join(JOURNAL_DIR, "art_wyrm_scale.png"))
+            print("Regenerated art_wyrm_scale.png")
+    else:
+        make_new_relics()
+        make_journal_art()
+        print("Generated 6 new relic icons + 16 illustrated journal sketches!")
+
 

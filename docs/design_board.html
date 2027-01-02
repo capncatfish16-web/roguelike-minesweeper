@@ -197,21 +197,22 @@
       <div class="space-y-1">
         <div class="flex flex-wrap items-center gap-2">
           <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--border)] text-[var(--muted-foreground)]">PROJECT 1 • STUDIO BOARD</span>
-          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--warning)] text-[var(--warning)]">NOT IN GAME — PLANNING WALL</span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--success)] text-[var(--success)]">v2.0.0 SHIPPED LIVE</span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--primary)] text-[var(--primary)]">12 FLOORS • 3 HARD BOSSES • ECO MODE</span>
         </div>
-        <h1 class="text-2xl font-bold tracking-tight">Delvesweeper — Concept Art, Storyboard &amp; Enemy Lab</h1>
+        <h1 class="text-2xl font-bold tracking-tight">Delvesweeper — Design Board, Boss Lab &amp; Release Log</h1>
         <p class="text-sm text-[var(--muted-foreground)]">
-          Visual planning board for the intro cutscene, 6 proposed Slime variants (awaiting your vote), Goblin packs &amp; symbiosis, 8-floor difficulty curve, and dungeon lore traces.
+          Studio planning wall &amp; versioned changelog covering v1.0.0 → v2.0.0: 12-floor Boss Expansion, interactive 4-step Boss Simulators, UI-1/2/3 Readability Overhaul, 6 Slimes, Goblin Symbiosis &amp; Dungeon Lore.
         </p>
       </div>
       <div class="flex items-center gap-2 shrink-0 text-xs">
         <div class="px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-center">
           <div class="font-bold text-base text-[var(--success)]" id="keep-count">6 / 6</div>
-          <div class="text-[var(--muted-foreground)]">Slimes Approved</div>
+          <div class="text-[var(--muted-foreground)]">Slimes Live</div>
         </div>
         <div class="px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--success)] text-center">
-          <div class="font-bold text-base text-[var(--success)]">A1 • B1-4 • C1-3</div>
-          <div class="text-[var(--muted-foreground)]">All Shipped Live</div>
+          <div class="font-bold text-base text-[var(--success)]">v2.0.0</div>
+          <div class="text-[var(--muted-foreground)]">Bosses + UI-1/2/3</div>
         </div>
         <button id="copy-votes-btn" type="button" class="px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-xs cursor-pointer shrink-0">
           📋 Copy My Picks for Chat
@@ -233,63 +234,116 @@
       <span class="text-[var(--muted-foreground)] font-semibold uppercase tracking-wider">Studio Boards:</span>
       <span class="px-3 py-1 rounded-full border border-[var(--primary)] bg-[var(--card)] font-bold text-[var(--primary)]">📐 Design Board (Current)</span>
       <a href="./art_board.html" class="px-3 py-1 rounded-full border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] transition">🎨 Art Direction Board →</a>
-      <a href="./sound_board.html" class="px-3 py-1 rounded-full border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] transition">🎵 Sound Design Board (55 Tracks) →</a>
+      <a href="./sound_board.html" class="px-3 py-1 rounded-full border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] transition">🎵 Sound Design Board (70 Tracks) →</a>
     </div>
 
     <!-- Tabs -->
     <nav class="flex gap-2 overflow-x-auto pb-1 whitespace-nowrap" role="tablist">
-      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="boss_ui" data-active="true">★ 8. Bosses (N1) &amp; UI Readability (Vote!)</button>
+      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="changelog" data-active="true">📜 9. Changelog &amp; Release Log</button>
+      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="boss_ui" data-active="false">★ 8. Bosses (N1) &amp; UI Readability (Shipped v2.0 ✓)</button>
       <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="nextsteps">7. Next Steps</button>
       <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="mechanics">6. Mechanics Lab (Shipped ✓)</button>
       <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="storyboard">1. Storyboard &amp; Cutscene</button>
       <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="slimes">2. Slimes (6/6 Live)</button>
       <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="goblins">3. Goblins &amp; Symbiosis</button>
-      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="floors">4. 8 Floors &amp; Economy</button>
+      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="floors">4. Floors &amp; Economy</button>
       <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-tab="lore">5. Dungeon Traces &amp; Lore</button>
     </nav>
 
-    <!-- TAB 8: BOSS FIGHTS (N1) & READABILITY / ICONOGRAPHY PROPOSALS (AWAITING APPROVAL) -->
-    <section id="panel-boss_ui" class="space-y-6">
-      <!-- PROPOSAL 1: BOSS FIGHTS FOR ROGUELIKE MINESWEEPER -->
-      <div class="bg-[var(--card)] border border-[var(--warning)] rounded-xl p-5 space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+    <!-- TAB 9: CHANGELOG & RELEASE LOG -->
+    <section id="panel-changelog" class="space-y-6">
+      <div class="bg-[var(--card)] border border-[var(--success)] rounded-xl p-5 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <span class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">PROPOSAL N1 • VISUAL BOSS SHOWCASE &amp; INTERACTIVE TURN SIMULATORS</span>
-            <h2 class="text-xl font-bold mt-0.5">Boss Fights in Roguelike Minesweeper</h2>
+            <span class="text-xs font-bold uppercase tracking-wider text-[var(--success)]">SYNCED WITH IN-GAME "WHAT'S NEW" MODAL (scripts/changelog_data.gd)</span>
+            <h2 class="text-xl font-bold mt-0.5">📜 Delvesweeper — Versioned Release History (v2.0.0 → v1.0.0)</h2>
             <p class="text-sm text-[var(--muted-foreground)]">
-              Every boss below includes a <strong>click-to-zoom gameplay concept mockup</strong> + a live <strong>4-step playable Minesweeper board simulator</strong>. Hit <strong>▶ Play Animation</strong> or click Steps <strong>1–4</strong> to watch exactly how each fight plays out turn-by-turn!
+              Complete studio milestone log from the initial Balatro-juiced Minesweeper prototype through <strong>v2.0.0 "The Sovereign's Crucible"</strong> — 12 floors, 3 hard Bosses, Anime Victory Outro, UI-1/2/3 Readability, and Mobile Thermal Eco Mode.
             </p>
           </div>
-          <div class="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] shrink-0">
-            Boss Picks: <span id="boss-pick-summary" class="font-bold text-[var(--primary)]">V1 + S1 + S3</span>
+          <div class="flex items-center gap-2 shrink-0 text-xs">
+            <div class="px-3 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--success)] text-center">
+              <div class="font-bold text-sm text-[var(--success)]">v2.0.0</div>
+              <div class="text-[10px] text-[var(--muted-foreground)]">Current Build</div>
+            </div>
+            <div class="px-3 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-center">
+              <div class="font-bold text-sm text-[var(--primary)]">6 Releases</div>
+              <div class="text-[10px] text-[var(--muted-foreground)]">Dec 31 – Jan 2</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- v2.0.0 Quick Highlights Strip -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--primary)]/50 space-y-0.5">
+            <div class="text-[10px] font-bold uppercase text-[var(--primary)]">Campaign &amp; Bosses</div>
+            <div class="font-bold text-sm">12 Floors • 3 Bosses</div>
+            <div class="text-[var(--muted-foreground)]">Vaelkor (F4), Kragmora (F8), 3-Phase Sovereign (F12)</div>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--warning)]/50 space-y-0.5">
+            <div class="text-[10px] font-bold uppercase text-[var(--warning)]">Audio &amp; Cinematics</div>
+            <div class="font-bold text-sm">70 Tracks • 3-Shot Outro</div>
+            <div class="text-[var(--muted-foreground)]">3 Boss OSTs, Ending Theme, Execution Finisher &amp; Anime Tweaks</div>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--success)]/50 space-y-0.5">
+            <div class="text-[10px] font-bold uppercase text-[var(--success)]">UI &amp; Tactics</div>
+            <div class="font-bold text-sm">UI-1/2/3 + Cleared Flags</div>
+            <div class="text-[var(--muted-foreground)]">Icon Cards, Inspector, 40×40 Dock &amp; Hidden Boss Bestiary</div>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-0.5">
+            <div class="text-[10px] font-bold uppercase text-cyan-300">Mobile &amp; Polish</div>
+            <div class="font-bold text-sm">Thermal Eco Mode</div>
+            <div class="text-[var(--muted-foreground)]">1.5× DPR cap, 30 FPS, fast shader &amp; In-Game Changelog</div>
+          </div>
+        </div>
+
+        <!-- Release Timeline Cards -->
+        <div id="changelog-list" class="space-y-4"></div>
+      </div>
+    </section>
+
+    <!-- TAB 8: BOSS FIGHTS (N1) & READABILITY / ICONOGRAPHY (SHIPPED IN v2.0!) -->
+    <section id="panel-boss_ui" class="hidden space-y-6">
+      <!-- PROPOSAL 1: BOSS FIGHTS FOR ROGUELIKE MINESWEEPER -->
+      <div class="bg-[var(--card)] border border-[var(--success)] rounded-xl p-5 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-[var(--success)]">✓ SHIPPED IN v2.0 • 12-FLOOR BOSS EXPANSION &amp; INTERACTIVE TURN SIMULATORS</span>
+            <h2 class="text-xl font-bold mt-0.5">Boss Fights in Roguelike Minesweeper — All 3 Bosses Live!</h2>
+            <p class="text-sm text-[var(--muted-foreground)]">
+              Every blueprint below shipped live in <strong>v2.0.0</strong> across Floors 4, 8, and 12 (V1 → Vaelkor F4, V2 → Kragmora F8, S1+S2+S3 → 3-Phase Hollow Sovereign F12)! Click any concept mockup to zoom or hit <strong>▶ Play</strong> on the live <strong>4-step playable Minesweeper board simulators</strong>.
+            </p>
+          </div>
+          <div class="text-xs px-3 py-1.5 rounded-lg border border-[var(--success)] bg-[var(--background)] shrink-0">
+            Status: <span id="boss-pick-summary" class="font-bold text-[var(--success)]">✓ SHIPPED IN v2.0</span>
           </div>
         </div>
 
         <div class="flex items-center justify-between pt-1 border-t border-[var(--border)]">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">Floor 4 Mid-Boss — Vaelkor, the Crystal-Horned Wyrm (Pick V1 or V2)</h3>
+          <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--success)]">Floor 4 Boss 1 (V1: Vaelkor) &amp; Floor 8 Boss 2 (V2 → Kragmora, the Pyrite Maw) — ✓ SHIPPED IN v2.0</h3>
           <span class="text-[11px] text-[var(--muted-foreground)]">🔍 Click art to zoom • ▶ Watch 4-step turn sim</span>
         </div>
         <div id="vaelkor-grid" class="space-y-5"></div>
 
         <div class="flex items-center justify-between pt-3 border-t border-[var(--border)]">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">Floor 8 Final Boss — The Hollow Sovereign (Pick 1 or Combine S1 + S3!)</h3>
+          <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--success)]">Floor 12 Final Boss — The Hollow Sovereign (S1 + S2 + S3 Combined + M.E.G.A.s!) — ✓ SHIPPED IN v2.0</h3>
           <span class="text-[11px] text-[var(--muted-foreground)]">🔍 Click art to zoom • ▶ Watch 4-step turn sim</span>
         </div>
         <div id="sovereign-grid" class="space-y-5"></div>
       </div>
 
       <!-- PROPOSAL 2: UI READABILITY, ICONOGRAPHY & HOVER / RIGHT-CLICK PROGRESSIVE DISCLOSURE -->
-      <div class="bg-[var(--card)] border border-[var(--primary)] rounded-xl p-5 space-y-5">
+      <div class="bg-[var(--card)] border border-[var(--success)] rounded-xl p-5 space-y-5">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
-            <span class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">UI READABILITY PROPOSALS • DEDICATED BEFORE vs AFTER MOCKUPS</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-[var(--success)]">✓ SHIPPED IN v2.0 • UI READABILITY BEFORE vs AFTER MOCKUPS</span>
             <h2 class="text-xl font-bold mt-0.5">UI-1, UI-2 &amp; UI-3 — Side-by-Side Visual Comparisons</h2>
             <p class="text-sm text-[var(--muted-foreground)]">
-              Compare every individual UI upgrade visually below! Hover and click inside the <strong>UI-2</strong> and <strong>UI-3</strong> mockups to test the live Hover Popover, Right-Click Inspector, and 40×40 Compact Relic Dock directly.
+              All three UI upgrades shipped live in <strong>v2.0.0</strong>! Hover and click inside the <strong>UI-2</strong> and <strong>UI-3</strong> mockups to test the live Hover Popover, Right-Click Inspector, and 40×40 Compact Relic Dock directly.
             </p>
           </div>
-          <div class="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] shrink-0">
-            UI Picks: <span id="ui-pick-summary" class="font-bold text-[var(--primary)]">UI-1 + UI-2 + UI-3</span>
+          <div class="text-xs px-3 py-1.5 rounded-lg border border-[var(--success)] bg-[var(--background)] shrink-0">
+            UI Status: <span id="ui-pick-summary" class="font-bold text-[var(--success)]">UI-1 + UI-2 + UI-3</span>
           </div>
         </div>
 
@@ -676,7 +730,7 @@
   <script>
     // Tabs
     const tabBtns = document.querySelectorAll('.tab-btn');
-    const panels = ['boss_ui', 'nextsteps', 'mechanics', 'storyboard', 'slimes', 'goblins', 'floors', 'lore'];
+    const panels = ['changelog', 'boss_ui', 'nextsteps', 'mechanics', 'storyboard', 'slimes', 'goblins', 'floors', 'lore'];
     tabBtns.forEach(btn => {
       btn.addEventListener('click', () => {
         const target = btn.dataset.tab;
@@ -901,9 +955,9 @@
     // TAB 7: NEXT STEPS LAB (Roadmap Ideas to Vote On While Playtesting!)
     const nextIdeas = [
       {
-        id: 'N1', badge: 'HIGH IMPACT', name: 'Multi-Phase Dungeon Bosses (Floor 4 & Floor 8!)',
-        tag: 'Vaelkor Rematch + Hollow Sovereign Finale',
-        desc: 'Turn Floor 4 (Crystal Wyrm Vaelkor Echo) and Floor 8 (The Hollow Sovereign) into epic multi-tile Boss Chambers! Clear safe minesweeper rings to crack the Boss barrier and expose its core for a true story climax.'
+        id: 'N1', badge: '✓ SHIPPED IN v2.0', name: 'Multi-Phase Dungeon Bosses (Floors 4, 8 & 12!)',
+        tag: 'Vaelkor (F4) + Kragmora (F8) + 3-Phase Hollow Sovereign (F12)',
+        desc: 'Shipped in v2.0.0! Expanded to 12 Floors with 3 full Boss Chambers: Vaelkor the Chained Colossus, Kragmora the Pyrite Maw, and the 3-Phase Hollow Sovereign with M.E.G.A.s, Vanguard Echoes & Execution Finisher!'
       },
       {
         id: 'N2', badge: 'FOR YOUR SISTER!', name: 'One-Click Browser & Desktop Releases (Web / Win / Mac)',
@@ -950,8 +1004,8 @@
 
     const vaelkorOpts = [
       {
-        id: 'V1', badge: 'RECOMMENDED', name: 'The Chained Colossus (2×2 Wyrm + 3 Dwarven Anchors)',
-        tag: 'Inscryption Moon × Desktop Dungeons',
+        id: 'V1', badge: '✓ SHIPPED IN v2.0', name: 'The Chained Colossus (Floor 4 Boss 1 — 2×2 Wyrm + 3 Dwarven Anchors)',
+        tag: 'Floor 4: Shattered Vault of Chains • Live in v2.0!',
         img: './concept_art/boss_v1_colossus.jpg',
         desc: 'Vaelkor occupies a 2×2 center block with 3 Crystal Shields tethered to 3 Anchor Pylons. Corner each Anchor via pure Minesweeper logic to snap its chain (+3×3 free reveal & stun!). Telegraphs full-lane Amethyst Breath 3t ahead. Once unchained, melee or perimeter-corner Vaelkor!',
         steps: [
@@ -1027,8 +1081,8 @@
         ]
       },
       {
-        id: 'V2', badge: 'AGGRESSIVE', name: 'Shedding Scales & Flag-Detonation (1×1 Wyrm)',
-        tag: 'Slay the Spire Slime Boss × Flag Ammo',
+        id: 'V2', badge: '✓ SHIPPED IN v2.0', name: 'Harmonic Flag-Detonation (Shipped as Floor 8 Boss 2: Kragmora, the Pyrite Maw!)',
+        tag: 'Floor 8: The Harmonic Quarry • 5×5 Shatter + Flag-Lockable Shardlings',
         img: './concept_art/boss_v2_shatter.jpg',
         desc: 'Flag 3 confirmed mines inside Vaelkor’s 5×5 Crystal Zone to arm a zero-retaliation Harmonic Shatter blast (consuming 1 flag to defuse a mine & hit for 2 DMG + 4t stun!). Splits into 2 Shard Slimes at 50% HP.',
         steps: [
@@ -1107,8 +1161,8 @@
 
     const sovereignOpts = [
       {
-        id: 'S1', badge: 'RECOMMENDED', name: 'The Eclipse Architect (3-Phase Balatro Boss Blinds)',
-        tag: '33% / 66% / 90% Board Clear Seals',
+        id: 'S1', badge: '✓ SHIPPED IN v2.0', name: 'The Eclipse Architect (Floor 12 Phase 1–3: Seals, Shrouds & Relic Locks)',
+        tag: 'Combined in Floor 12: The Hollow Sanctum • Live in v2.0!',
         img: './concept_art/boss_s1_eclipse.jpg',
         desc: 'Clearing safe tiles shatters 3 Eclipse Seals (directly honoring Lore Trace #4!). Phase 1: Shroud Mist + Eclipses 1 random passive Relic. Phase 2: Quiver Tithe (drains 1 flag or 20g) + Eclipse Phantom. Phase 3: All Relics burst back online for a mortal 5 HP final duel!',
         steps: [
@@ -1172,8 +1226,8 @@
         ]
       },
       {
-        id: 'S2', badge: 'CEREBRAL', name: 'The Counterfeit Sovereign (Rule-Bound Mirror Zones)',
-        tag: 'DemonCrawl × Deterministic Logic Twist',
+        id: 'S2', badge: '✓ SHIPPED IN v2.0', name: 'The Counterfeit Sovereign (Floor 12 Phase 2: Rule-Bound Mirror Zones)',
+        tag: 'Combined in Floor 12 Phase 2 • +1 Mirage / ODD-EVEN Parity + Eclipse Marshal',
         img: './concept_art/boss_s2_mirror.jpg',
         desc: 'Projects two glowing 4×4 Mirror Rings where stone numbers obey a clearly shown rule (+1 Phantom Echo or ODD/EVEN Parity Veil). Flag 2 mines inside a ring to shatter the mirror for 2 DMG and restore honest digits.',
         steps: [
@@ -1250,8 +1304,8 @@
         ]
       },
       {
-        id: 'S3', badge: 'BEST STORY PAYOFF', name: 'Collector of Unfinished Heroes (Vanguard Echoes & Soul-Vaults)',
-        tag: 'Pairs Great With S1! • Mercy vs. Steel',
+        id: 'S3', badge: '✓ SHIPPED IN v2.0', name: 'Collector of Unfinished Heroes (Floor 12 Phase 3: Vanguard Echoes, M.E.G.A.s & Soul-Vaults)',
+        tag: 'Combined in Floor 12 Finale • Mercy vs. Steel + Execution Finisher!',
         img: './concept_art/boss_s3_echoes.jpg',
         desc: 'Sovereign locks 2 of your Relics in Violet Soul-Vaults and summons corrupted echoes of Bren, Mira & Veyra. Melee kills them — but CORNER-KILLING an Echo frees your fallen companion’s spirit for a huge heroic boon (Aegis, Heal, +4 Flags)!',
         steps: [
@@ -1316,18 +1370,18 @@
 
     const uiOpts = [
       {
-        id: 'UI-1', badge: 'RECOMMENDED', name: '14px Floor + 12 Universal Pixel Icons',
-        tag: 'Zero Squinting • Balatro Color Coding',
+        id: 'UI-1', badge: '✓ SHIPPED IN v2.0', name: '14px Floor + 12 Universal Pixel Icons',
+        tag: 'Zero Squinting • Balatro Color Coding • Live in v2.0!',
         desc: 'Raise card descriptions from 11px to 14px RichTextLabel with color-coded numbers and 12 universal pixel icons. Trim Shop & Spoils card faces to 1–2 scannable lines.'
       },
       {
-        id: 'UI-2', badge: 'RECOMMENDED', name: 'Hover Popover + Right-Click Expanded Inspector',
-        tag: 'Slay the Spire Progressive Disclosure',
+        id: 'UI-2', badge: '✓ SHIPPED IN v2.0', name: 'Hover Popover + Right-Click Expanded Inspector',
+        tag: 'Slay the Spire Progressive Disclosure • Live in v2.0!',
         desc: 'Hovering for 0.15s pops a crisp floating card + auto-attached Keyword Sidebar (replacing the clipped bottom bar!). Right-clicking ANY item opens a zoomed Inspector with Masterwork +1 diff & Item Lore.'
       },
       {
-        id: 'UI-3', badge: 'RECOMMENDED', name: 'Compact 40×40 Icon Relic Dock',
-        tag: 'Fits 12–20 Relics Without Overflow',
+        id: 'UI-3', badge: '✓ SHIPPED IN v2.0', name: 'Compact 40×40 Icon Relic Dock',
+        tag: 'Fits 12–20 Relics Without Overflow • Live in v2.0!',
         desc: 'Shrink wide bottom-bar text pills into crisp 40×40 framed pixel icons with ★+1 Masterwork gold badges, ⚡ charge pips, and rarity glow — hovering any icon previews its full card.'
       }
     ];
@@ -1336,7 +1390,7 @@
     const pickedFlags = new Set(['A1']);
     const pickedGoblins = new Set(['B1', 'B2', 'C1', 'C2']);
     const pickedNext = new Set(['N1', 'N2']);
-    const pickedBosses = new Set(['V1', 'S1', 'S3']);
+    const pickedBosses = new Set(['V1', 'V2', 'S1', 'S2', 'S3']);
     const pickedUI = new Set(['UI-1', 'UI-2', 'UI-3']);
 
     // Lightbox Controller
@@ -1391,7 +1445,7 @@
             <div>
               <div class="flex items-center gap-2">
                 <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-[var(--card)] border border-[var(--border)]">${opt.id}</span>
-                <span class="text-[11px] font-bold uppercase tracking-wider ${opt.badge === 'RECOMMENDED' ? 'text-[var(--success)]' : 'text-[var(--muted-foreground)]'}">${opt.badge}</span>
+                <span class="text-[11px] font-bold uppercase tracking-wider ${opt.badge === 'RECOMMENDED' || opt.badge.includes('SHIPPED') ? 'text-[var(--success)]' : 'text-[var(--muted-foreground)]'}">${opt.badge}</span>
               </div>
               <h4 class="font-bold text-sm mt-1.5">${opt.name}</h4>
             </div>
@@ -1434,7 +1488,7 @@
             <div class="space-y-1">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="px-2.5 py-0.5 rounded text-xs font-extrabold bg-[var(--card)] border border-[var(--border)]">${opt.id}</span>
-                <span class="text-xs font-bold uppercase tracking-wider ${opt.badge === 'RECOMMENDED' || opt.badge === 'BEST STORY PAYOFF' ? 'text-[var(--success)]' : 'text-[var(--warning)]'}">${opt.badge}</span>
+                <span class="text-xs font-bold uppercase tracking-wider ${opt.badge === 'RECOMMENDED' || opt.badge === 'BEST STORY PAYOFF' || opt.badge.includes('SHIPPED') ? 'text-[var(--success)]' : 'text-[var(--warning)]'}">${opt.badge}</span>
                 <span class="text-xs font-semibold text-[var(--primary)]">• ${opt.tag}</span>
               </div>
               <h4 class="font-bold text-base sm:text-lg">${opt.name}</h4>
@@ -1559,7 +1613,7 @@
       { icon: '🚩', name: "Flagsmith's Belt", rarity: 'RARE', border: '#a675f5', mw: true, charges: '', stat: '🚩 +2 Max Flags • 🪙 +3g per unused flag' },
       { icon: '🔨', name: 'Warhammer', rarity: 'RARE', border: '#a675f5', mw: false, charges: '', stat: '⚔ +1 Melee DMG • Cracks Armored Bone Slimes in 1 hit' },
       { icon: '🏮', name: 'Lantern of Echoes', rarity: 'EPIC', border: '#67e8f9', mw: false, charges: '⚡2', stat: '👁 Reveal 3×3 safe zone (2 charges / floor)' },
-      { icon: '🛡', name: 'Aegis Buckler', rarity: 'RARE', border: '#50d890', mw: true, charges: '⚡1', stat: '🛡 Block 1 mine or enemy hit per floor' },
+      { icon: '🛡', name: 'Aegis Greatshield', rarity: 'RARE', border: '#50d890', mw: true, charges: '⚡1', stat: '🛡 Block 1 mine or enemy hit per floor' },
       { icon: '⏳', name: 'Sovereign Hourglass', rarity: 'LEGENDARY', border: '#f5c542', mw: false, charges: '⚡1', stat: '⏱ Freeze all enemy timers for +5 turns' },
       { icon: '🗡', name: 'Wyrmfang Blade', rarity: 'LEGENDARY', border: '#f5c542', mw: true, charges: '', stat: '⚔ +2 Boss DMG • Ignores 1 crystal shield' },
       { icon: '🕸', name: 'Goblin Snare', rarity: 'COMMON', border: '#7b6f94', mw: false, charges: '', stat: '🪙 Halves Goblin gold theft (75% at ⚒ +1)' },
@@ -1863,7 +1917,125 @@
       });
     }
 
+    // TAB 9: CHANGELOG & RELEASE LOG (Synced with scripts/changelog_data.gd + v1.0.0 Prototype)
+    const CHANGELOG_ENTRIES = [
+      {
+        version: 'v2.0.0',
+        date: 'Jan 2, 2027',
+        title: "The Sovereign's Crucible — Boss Expansion & Mobile Eco",
+        badge: 'LATEST • SHIPPED LIVE',
+        accent: 'var(--success)',
+        tags: ['12 Floors', '3 Hard Bosses', '3 Boss OSTs + Ending', 'UI-1/2/3', 'Eco Mode'],
+        highlights: [
+          '12-Floor Campaign Expansion: 3 massive, punishing Boss Arenas on Floor 4 (Vaelkor, the Chained Colossus — 2×2 chained titan, 3 Dwarven Anchor Pylons & 3-lane Amethyst Breath), Floor 8 (Kragmora, the Pyrite Maw — melee-immune quarry horror, 5×5 Harmonic Crystal Shatter, unstoppable 9t jaws & Flag-Lockable Shardlings), and Floor 12 (The Hollow Sovereign — 3-Phase battle with Eclipse Shrouds, Mirror Rings, Soul-Vault Relic Seals, Eclipse Marshal waves, Adaptive M.E.G.A. juggernauts, Corrupted Vanguard Echoes & Execution Finisher!).',
+          'Boss Audio & Anime Victory Outro: 3 custom Boss OSTs (bgm_boss_vaelkor, bgm_boss_kragmora, bgm_boss_sovereign), emotional Ending Theme (bgm_ending), Sekiro-style Execution Finisher SFX (sfx_boss_execute), 6 Boss/M.E.G.A. FX, and a 3-shot cel-shaded Anime Victory Outro Cutscene (outro_01..03).',
+          'Hidden Boss Bestiary & Foreshadowing Lore: Boss Almanac entries keep exact weaknesses shrouded until defeated, paired with 9 new Foreshadowing Lore Traces across the dungeon.',
+          'UI-1/2/3 Readability Overhaul: Icon-coded Relic Cards (14px floor + 12 universal pixel icons), Auto-Keyword Hover Popovers & Right-Click Expanded Inspector, Compact 40×40 Relic Dock, and Aegis Greatshield rename with expanded boss-linked lore.',
+          'Flag Mechanics Overhaul: Tapping a flagged tile now unflags & immediately reveals it (Flagged-Tile Danger rule), plus Cleared-Tile Tactical Marker Flags with distinct crisp audio (sfx_flag_cleared_place / remove) to lock Kragmora Shardlings.',
+          'Mobile Thermal Eco Mode (Auto / On / Off persisted across sessions): 1.5× DPR cap + 30 FPS target + fast low-cost swirl shader for cool, battery-friendly mobile play.',
+          'Art, Audio & UX Polish: Helmeted Knight & Overlord Sovereign Anime Intro Tweaks (anime_01..06), Gothic Warhammer & Dragon Scale Redos, Non-Farty Crisp Goblin Death SFX (sfx_goblin_die), and In-Game "What\'s New" Changelog Modal (scripts/changelog_data.gd).'
+        ]
+      },
+      {
+        version: 'v1.4.0',
+        date: 'Jan 2, 2027',
+        title: 'Mobile Pinch-to-Zoom & Studio Overhaul',
+        badge: 'SHIPPED',
+        accent: 'var(--primary)',
+        tags: ['Mobile UX', 'Pinch-to-Zoom', 'Touch QA'],
+        highlights: [
+          'Smooth 2-finger pinch-to-zoom (1.0×–3.0×) and single-finger pan on zoomed dungeon boards.',
+          'Refined mobile HUD layout, crisp touch hitboxes, and ergonomic hold-to-flag controls.',
+          'Expanded automated test coverage for touch gestures and board coordinate mapping.'
+        ]
+      },
+      {
+        version: 'v1.3.0',
+        date: 'Jan 1, 2027',
+        title: 'Anime Intro, Auto-Save & Item Vault Codex',
+        badge: 'SHIPPED',
+        accent: 'var(--primary)',
+        tags: ['Anime Cutscene', 'Auto-Save', 'Item Vault'],
+        highlights: [
+          'Multi-panel illustrated Anime Intro cutscene telling the fall of the Ironclad Vanguard.',
+          'Crash-proof atomic Auto-Save & Resume supporting mid-floor and mid-shop recovery.',
+          'Item Vault Codex [I] documenting all 25 Relics, Masterwork +1 upgrades, and 6 Supplies with medieval lore.'
+        ]
+      },
+      {
+        version: 'v1.2.0',
+        date: 'Jan 1, 2027',
+        title: 'Quiver Cap, Escalating Goblins & Black Market',
+        badge: 'SHIPPED',
+        accent: 'var(--warning)',
+        tags: ['Flag Quiver', 'Goblin Heists', 'Black Market'],
+        highlights: [
+          "Flag Quiver Cap: limited flags per floor — manage your quiver tactically or equip Flagsmith's Belt.",
+          'Escalating Flat + % Goblin Heists, Raid 3 Relic Pilfering, Burrow Slinks, and Gilded Heralds.',
+          "Merchant's Anvil Masterwork +1 Forging & Black Market Legendary Relics (Eclipse Crown, Wyrmfang Greatsword, Sovereign's Hourglass)."
+        ]
+      },
+      {
+        version: 'v1.1.0',
+        date: 'Jan 1, 2027',
+        title: '6 Slime Variants, Symbiosis & Illustrated Journal',
+        badge: 'SHIPPED',
+        accent: 'var(--warning)',
+        tags: ['6 Slimes', 'Symbiosis', 'Journal & Bestiary'],
+        highlights: [
+          '6 distinct Slime variants: Emerald, Frost (Permafrost), Venom (Spore Cloud), Cinder (Volatile Core), Bone (Visor Shell), and Gilded Mimic.',
+          'Goblin Slime-Tamer Symbiosis, Pack Ambushes, and 24 illustrated Lore Traces across 4 factions.',
+          'Monster Almanac / Bestiary [B] tracking sightings, kills, and corner-kills.'
+        ]
+      },
+      {
+        version: 'v1.0.0',
+        date: 'Dec 31, 2026',
+        title: 'Delvesweeper Prototype & Balatro Juice',
+        badge: 'INITIAL RELEASE',
+        accent: 'var(--muted-foreground)',
+        tags: ['Core Loop', 'Balatro Juice', 'Dorian OST'],
+        highlights: [
+          'Foundational Roguelike Minesweeper loop with Balatro-inspired screen shake, hit-stop, pitch-escalating D Dorian reveal streaks, and animated swirl shader backdrops.',
+          'Classic Emerald Slime sleepers with orthogonal Corner-Kill tactics, Black-Iron Mines, Alarm Spike Traps, and Gilded Dungeon Vaults.',
+          "Inter-floor Peddler's Camp Shop, starting Relic synergies, and bespoke procedural dungeon soundtrack & pixel-art tileset."
+        ]
+      }
+    ];
+
+    function renderChangelog() {
+      const wrap = document.getElementById('changelog-list');
+      if (!wrap) return;
+      wrap.innerHTML = '';
+      CHANGELOG_ENTRIES.forEach((entry, idx) => {
+        const isLatest = idx === 0;
+        const card = document.createElement('article');
+        card.dataset.version = entry.version;
+        card.className = `rounded-xl border p-4 sm:p-5 space-y-3 bg-[var(--background)] ${isLatest ? 'border-[var(--success)] shadow-lg' : 'border-[var(--border)]'}`;
+        card.innerHTML = `
+          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-md text-xs font-extrabold font-mono bg-[var(--card)] border" style="border-color:${entry.accent};color:${entry.accent}">${entry.version}</span>
+                <span class="text-xs font-bold uppercase tracking-wider" style="color:${entry.accent}">${entry.badge}</span>
+                <span class="text-xs text-[var(--muted-foreground)]">• ${entry.date}</span>
+              </div>
+              <h3 class="text-base sm:text-lg font-bold">${entry.title}</h3>
+            </div>
+            <div class="flex flex-wrap gap-1.5 shrink-0">
+              ${entry.tags.map(t => `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">${t}</span>`).join('')}
+            </div>
+          </div>
+          <ul class="space-y-1.5 text-xs sm:text-sm text-[var(--muted-foreground)] list-disc pl-5 leading-relaxed">
+            ${entry.highlights.map(h => `<li>${h}</li>`).join('')}
+          </ul>
+        `;
+        wrap.appendChild(card);
+      });
+    }
+
     function init() {
+      renderChangelog();
       renderAllMech();
       renderBossAndUI();
     }

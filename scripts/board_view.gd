@@ -10,6 +10,7 @@ signal cell_left_clicked(pos: Vector2i)
 signal cell_right_clicked(pos: Vector2i)
 signal cell_hovered(pos: Vector2i)
 signal zoom_changed(new_zoom: float)
+signal execution_finished
 
 const MIN_ZOOM: float = 1.0
 const MAX_ZOOM: float = 3.0
@@ -17,6 +18,7 @@ const ZOOM_STEP: float = 0.25
 const PAN_DRAG_THRESHOLD: float = 14.0
 const LONG_PRESS_DURATION: float = 0.42
 const PAN_MARGIN: float = 16.0
+const ECO_IDLE_INTERVAL: float = 1.0 / 12.0
 
 const C_FRAME_OUTER := Color("0d0914")
 const C_FRAME_MID := Color("3b314f")
@@ -41,6 +43,7 @@ var run: RunController
 var preview := ""
 var hover := Vector2i(-1, -1)
 var flag_mode: bool = false
+var eco_mode: bool = false
 
 var _zoom: float = 1.0
 var _pan_offset: Vector2 = Vector2.ZERO
@@ -49,6 +52,7 @@ var _cell := 32.0
 var _origin := Vector2.ZERO
 var _board_override: Board = null
 var _last_board: Board = null
+var _eco_redraw_accum := 0.0
 
 # Touch, pinch-to-zoom, drag-pan & long-press state
 var _touches: Dictionary = {}
@@ -73,11 +77,21 @@ var _reveal_anim: Dictionary = {}
 var _time := 0.0
 var _font: Font
 
+# Cinematic Execution Finisher Overlay state (Sekiro x DOOM Eternal x Studio Trigger!)
+var _exec_active: bool = false
+var _exec_t: float = 0.0
+var _exec_duration: float = 2.60
+var _exec_boss_name: String = ""
+var _exec_shards: Array = []
+var _exec_cleave_shook: bool = false
+var _exec_overlay: Control = null
+
 var _tex_stones: Array[Texture2D] = []
 var _tex_floors: Array[Texture2D] = []
 var _tex_mine: Texture2D
 var _tex_trap: Texture2D
 var _tex_flag: Texture2D
+var _tex_flag_cleared: Texture2D
 var _tex_vault: Texture2D
 var _tex_slime_sleep: Texture2D
 var _tex_slime_awake: Texture2D
@@ -95,7 +109,18 @@ var _tex_goblin_raider: Texture2D
 var _tex_goblin_tamer: Texture2D
 var _tex_goblin_burrower: Texture2D
 var _tex_goblin_briber: Texture2D
+var _tex_boss_vaelkor: Texture2D
+var _tex_boss_anchor: Texture2D
+var _tex_boss_kragmora: Texture2D
+var _tex_enemy_shardling: Texture2D
+var _tex_boss_sovereign: Texture2D
+var _tex_enemy_marshal: Texture2D
+var _tex_enemy_mega: Texture2D
+var _tex_echo_bren: Texture2D
+var _tex_echo_mira: Texture2D
+var _tex_echo_veyra: Texture2D
 var _tex_traces: Dictionary = {}
+var _tex_relics: Dictionary = {}
 
 
 func _init() -> void:
@@ -121,6 +146,7 @@ func _load_sprites() -> void:
 	_tex_mine = _load_tex("mine.png")
 	_tex_trap = _load_tex("trap.png")
 	_tex_flag = _load_tex("flag.png")
+	_tex_flag_cleared = _load_tex("flag_cleared.png")
 	_tex_vault = _load_tex("vault.png")
 	_tex_slime_sleep = _load_tex("slime_sleep.png")
 	_tex_slime_awake = _load_tex("slime_awake.png")
@@ -138,6 +164,16 @@ func _load_sprites() -> void:
 	_tex_goblin_tamer = _load_tex("goblin_tamer.png")
 	_tex_goblin_burrower = _load_tex("goblin_burrower.png")
 	_tex_goblin_briber = _load_tex("goblin_briber.png")
+	_tex_boss_vaelkor = _load_tex("boss_vaelkor.png")
+	_tex_boss_anchor = _load_tex("boss_anchor.png")
+	_tex_boss_kragmora = _load_tex("boss_kragmora.png")
+	_tex_enemy_shardling = _load_tex("enemy_shardling.png")
+	_tex_boss_sovereign = _load_tex("boss_sovereign.png")
+	_tex_enemy_marshal = _load_tex("enemy_marshal.png")
+	_tex_enemy_mega = _load_tex("enemy_mega.png")
+	_tex_echo_bren = _load_tex("echo_bren.png")
+	_tex_echo_mira = _load_tex("echo_mira.png")
+	_tex_echo_veyra = _load_tex("echo_veyra.png")
 	for f: String in ["company", "search", "ancient", "shadow"]:
 		_tex_traces[f] = _load_tex("trace_" + f + ".png")
 
@@ -145,6 +181,20 @@ func _load_sprites() -> void:
 func _load_tex(filename: String) -> Texture2D:
 	var p := "res://assets/sprites/" + filename
 	return load(p) if ResourceLoader.exists(p) else null
+
+
+func _get_relic_tex(relic_id: String) -> Texture2D:
+	if relic_id == "":
+		return null
+	if not _tex_relics.has(relic_id):
+		_tex_relics[relic_id] = _load_tex("relic_" + relic_id + ".png")
+	return _tex_relics[relic_id]
+
+
+func set_eco_mode(enabled: bool) -> void:
+	eco_mode = enabled
+	_eco_redraw_accum = 0.0
+	queue_redraw()
 
 
 # --- Zoom, Pan & Mobile Control API ------------------------------------------
@@ -354,6 +404,81 @@ func trigger_vfx(kind: String, pos: Vector2i, meta: Dictionary) -> void:
 		"heal":
 			if pos.x >= 0:
 				_spawn_burst(pos, 12, Color("56e385"), 90.0, 0.52)
+		"flag_cleared_place":
+			_spawn_burst(pos, 8, Color("7fd6ff"), 72.0, 0.36)
+			_spawn_ring(pos, Color("7fd6ff"), _cell * 1.1, 0.28)
+		"flag_cleared_remove":
+			_spawn_burst(pos, 5, Color("a6b8d4"), 55.0, 0.28)
+		"chain_break":
+			shake(14.0)
+			_spawn_ring(pos, Color("c78cff"), _cell * 2.8, 0.55)
+			_spawn_burst(pos, 26, Color("e0b3ff"), 170.0, 0.62)
+			_spawn_burst(pos, 14, Color("ffd166"), 125.0, 0.48)
+		"harmonic_shatter":
+			shake(16.0)
+			_spawn_ring(pos, Color("ffd166"), _cell * 3.2, 0.58)
+			_spawn_burst(pos, 28, Color("ffe066"), 180.0, 0.65)
+			_spawn_burst(pos, 16, Color("c78cff"), 140.0, 0.52)
+		"boss_spell":
+			shake(11.0)
+			_spawn_ring(pos, Color("b86eff"), _cell * 3.0, 0.52)
+			_spawn_burst(pos, 22, Color("c78cff"), 155.0, 0.56)
+		"mega_adapt":
+			shake(10.0)
+			_spawn_ring(pos, Color("ff9e42"), _cell * 2.2, 0.44)
+			_spawn_burst(pos, 18, Color("ffd166"), 140.0, 0.48)
+		"mega_leap":
+			shake(13.0)
+			var from_p: Vector2i = meta.get("from", Vector2i(-1, -1))
+			if from_p.x >= 0:
+				_spawn_burst(from_p, 16, Color("ff9e42"), 130.0, 0.45)
+			_spawn_ring(pos, Color("ff5a5a"), _cell * 2.8, 0.50)
+			_spawn_burst(pos, 24, Color("ff9e42"), 165.0, 0.56)
+		"boss_execute":
+			shake(24.0)
+			_spawn_ring(pos, Color("ffd166"), _cell * 4.0, 0.65)
+			_spawn_burst(pos, 36, Color("ff4455"), 210.0, 0.72)
+			_spawn_burst(pos, 26, Color("ffd166"), 185.0, 0.68)
+
+
+func play_execution_sequence(boss_name: String) -> void:
+	_exec_active = true
+	_exec_t = 0.0
+	_exec_boss_name = boss_name
+	_exec_cleave_shook = false
+	_exec_shards.clear()
+	for i in 52:
+		var ang := randf() * TAU
+		var spd := randf_range(220.0, 760.0)
+		_exec_shards.append({
+			"x": 0.0, "y": 0.0,
+			"vx": cos(ang) * spd, "vy": sin(ang) * spd,
+			"rot": randf() * TAU, "vrot": randf_range(-10.0, 10.0),
+			"sz": randf_range(8.0, 24.0),
+			"kind": i % 3, # 0 = gold, 1 = violet crown, 2 = crimson flare
+		})
+	shake(16.0)
+	_ensure_exec_overlay()
+	if _exec_overlay != null:
+		_exec_overlay.visible = true
+		_exec_overlay.queue_redraw()
+	queue_redraw()
+
+
+func _ensure_exec_overlay() -> void:
+	if _exec_overlay != null and is_instance_valid(_exec_overlay):
+		return
+	var host := get_tree().current_scene if is_inside_tree() and get_tree() != null else null
+	if host == null:
+		return
+	_exec_overlay = Control.new()
+	_exec_overlay.name = "ExecutionCinematicOverlay"
+	_exec_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_exec_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_exec_overlay.visible = false
+	_exec_overlay.z_index = 200
+	_exec_overlay.draw.connect(_draw_execution_overlay)
+	host.add_child(_exec_overlay)
 
 
 func _spawn_burst(pos: Vector2i, count: int, color: Color, speed: float, life: float) -> void:
@@ -393,6 +518,27 @@ func _process(delta: float) -> void:
 	_time += delta
 	_shake = move_toward(_shake, 0.0, delta * 42.0)
 
+	# Cinematic Execution Finisher progression (~2.60s)
+	if _exec_active:
+		_exec_t += delta
+		if _exec_t >= 0.28 and not _exec_cleave_shook:
+			_exec_cleave_shook = true
+			shake(28.0)
+		if _exec_t >= 0.52:
+			for sh: Dictionary in _exec_shards:
+				sh["x"] = float(sh["x"]) + float(sh["vx"]) * delta
+				sh["y"] = float(sh["y"]) + float(sh["vy"]) * delta
+				sh["vx"] = float(sh["vx"]) * maxf(0.0, 1.0 - delta * 1.1)
+				sh["vy"] = float(sh["vy"]) * maxf(0.0, 1.0 - delta * 1.1) + 210.0 * delta
+				sh["rot"] = float(sh["rot"]) + float(sh["vrot"]) * delta
+		if _exec_overlay != null and is_instance_valid(_exec_overlay):
+			_exec_overlay.queue_redraw()
+		if _exec_t >= _exec_duration:
+			_exec_active = false
+			if _exec_overlay != null and is_instance_valid(_exec_overlay):
+				_exec_overlay.visible = false
+			execution_finished.emit()
+
 	# Mobile long-press to flag (0.42s hold)
 	if _long_press_active and not _long_press_fired:
 		_long_press_elapsed += delta
@@ -431,13 +577,30 @@ func _process(delta: float) -> void:
 	for k in done_keys:
 		_reveal_anim.erase(k)
 
-	queue_redraw()
+	var has_active_fx := (
+		_shake > 0.01
+		or not _floats.is_empty()
+		or not _particles.is_empty()
+		or not _rings.is_empty()
+		or not _reveal_anim.is_empty()
+		or _long_press_active
+		or _exec_active
+	)
+	if not eco_mode or has_active_fx:
+		_eco_redraw_accum = 0.0
+		queue_redraw()
+	else:
+		_eco_redraw_accum += delta
+		if _eco_redraw_accum >= ECO_IDLE_INTERVAL:
+			_eco_redraw_accum = 0.0
+			queue_redraw()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_MOUSE_EXIT:
 		hover = Vector2i(-1, -1)
 		cell_hovered.emit(hover)
+		queue_redraw()
 	elif what == NOTIFICATION_RESIZED:
 		var b := _active_board()
 		if b != null:
@@ -483,9 +646,12 @@ func _emit_tap(p: Vector2i) -> void:
 		return
 	if flag_mode:
 		var c := b.get_cell(p)
-		# In Flag Mode, tapping unrevealed/flagged tiles toggles flags, while tapping
-		# enemies, locked vaults, or revealed numbers/traces still interacts naturally!
-		if not c.revealed and not c.is_living_enemy() and c.kind != Cell.Kind.LOCKED:
+		# In Flag Mode, tapping unrevealed tiles OR revealed safe clearable tiles toggles flags
+		# (unrevealed hazard flag or cleared-tile tactical marker flag!), while tapping bosses,
+		# anchors, enemies, or vaults still interacts naturally!
+		if c.is_boss() or c.is_boss_anchor() or c.is_living_enemy() or c.kind == Cell.Kind.LOCKED or c.is_soul_vault():
+			_emit_cell_action(p, MOUSE_BUTTON_LEFT)
+		elif not c.revealed or c.is_clearable():
 			_emit_cell_action(p, MOUSE_BUTTON_RIGHT)
 		else:
 			_emit_cell_action(p, MOUSE_BUTTON_LEFT)
@@ -611,6 +777,7 @@ func _gui_input(event: InputEvent) -> void:
 		if next != hover:
 			hover = next
 			cell_hovered.emit(hover)
+			queue_redraw()
 	elif event is InputEventMouseButton:
 		if event.device == InputEvent.DEVICE_ID_EMULATION:
 			return
@@ -721,12 +888,22 @@ func _draw() -> void:
 			var r := _cell_rect(p, off)
 			_draw_cell(b, b.get_cell(p), p, r, show_all)
 
+	# Boss zones, telegraphs, shrouds, mirror rings, tethers & boss sprites!
+	if b.is_boss_floor():
+		_draw_boss_zones(b, off)
+		_draw_boss_tethers(b, off)
+		_draw_boss_entities(b, off)
+
 	_draw_symbiosis_tethers(b, off)
 	_draw_preview(b, off)
 	_draw_long_press_arc(b, off)
 	_draw_rings(off)
 	_draw_particles(off)
 	_draw_floats(off)
+
+	# Fallback execution drawing if BoardView is rendered standalone without full-screen overlay host
+	if _exec_active and (_exec_overlay == null or not is_instance_valid(_exec_overlay)):
+		_draw_execution_canvas(self, size)
 
 
 func _draw_long_press_arc(b: Board, off: Vector2) -> void:
@@ -735,15 +912,18 @@ func _draw_long_press_arc(b: Board, off: Vector2) -> void:
 	if not b.in_bounds(_long_press_cell):
 		return
 	var c := b.get_cell(_long_press_cell)
-	if c.revealed or c.is_living_enemy() or c.kind == Cell.Kind.LOCKED:
+	if c.is_boss() or c.is_boss_anchor() or c.is_living_enemy() or c.kind == Cell.Kind.LOCKED or c.is_soul_vault():
+		return
+	if c.revealed and not c.is_clearable():
 		return
 	var prog := clampf((_long_press_elapsed - 0.07) / (LONG_PRESS_DURATION - 0.07), 0.0, 1.0)
 	var r := _cell_rect(_long_press_cell, off)
 	var center := r.get_center()
 	var rad := _cell * 0.42
 	var width := maxf(2.5, _cell * 0.09)
-	draw_arc(center, rad, 0.0, TAU, 28, Color(C_BRASS, 0.30), width)
-	draw_arc(center, rad, -PI * 0.5, -PI * 0.5 + TAU * prog, 28, C_BRASS_HI, width)
+	var arc_col := Color("7fd6ff") if c.revealed else C_BRASS_HI
+	draw_arc(center, rad, 0.0, TAU, 28, Color(arc_col, 0.30), width)
+	draw_arc(center, rad, -PI * 0.5, -PI * 0.5 + TAU * prog, 28, arc_col, width)
 
 
 func _draw_board_frame(b: Board, off: Vector2) -> void:
@@ -751,10 +931,11 @@ func _draw_board_frame(b: Board, off: Vector2) -> void:
 	var pos := _origin + off
 	var pad_outer := 10.0
 	var pad_mid := 8.0
+	var bevel_col := Color("c78cff") if b.boss_id == "sovereign" else (Color("f5c542") if b.boss_id == "kragmora" else (Color("b86eff") if b.boss_id == "vaelkor" else C_FRAME_BEVEL))
 	draw_rect(Rect2(pos - Vector2(8, 6) + Vector2(0, 8), board_size + Vector2(16, 18)), Color(0, 0, 0, 0.48))
 	draw_rect(Rect2(pos - Vector2(pad_outer, pad_outer), board_size + Vector2(pad_outer * 2.0, pad_outer * 2.0)), C_FRAME_OUTER)
 	draw_rect(Rect2(pos - Vector2(pad_mid, pad_mid), board_size + Vector2(pad_mid * 2.0, pad_mid * 2.0)), C_FRAME_MID)
-	draw_rect(Rect2(pos - Vector2(pad_mid, pad_mid), board_size + Vector2(pad_mid * 2.0, pad_mid * 2.0)), C_FRAME_BEVEL, false, 2.0)
+	draw_rect(Rect2(pos - Vector2(pad_mid, pad_mid), board_size + Vector2(pad_mid * 2.0, pad_mid * 2.0)), bevel_col, false, 2.0)
 	draw_rect(Rect2(pos - Vector2(3, 3), board_size + Vector2(6, 6)), C_FRAME_OUTER)
 	var corners := [
 		pos - Vector2(5, 5),
@@ -775,6 +956,30 @@ func _draw_cell(b: Board, c: Cell, p: Vector2i, r: Rect2, show_all: bool) -> voi
 	var anim_t := 1.0
 	if _reveal_anim.has(p):
 		anim_t = float(_reveal_anim[p])
+
+	# Boss tiles: draw obsidian floor beneath; full boss artwork renders in _draw_boss_entities()
+	if c.is_boss():
+		_draw_floor_tile(r, variant)
+		draw_rect(r.grow(-1.0), Color("160926", 0.52))
+		return
+
+	# Vaelkor Dwarven Anchor Pylon
+	if c.is_boss_anchor():
+		_draw_floor_tile(r, variant)
+		_draw_boss_anchor(r, hovered)
+		return
+
+	# Sovereign Violet Soul-Vault (sealed relic / flag cache!)
+	if c.is_soul_vault():
+		_draw_floor_tile(r, variant)
+		_draw_soul_vault(c, r, hovered)
+		return
+
+	# Special Boss-Floor Enemies (Shardling, Eclipse Marshal, M.E.G.A., Corrupted Vanguard Echoes)
+	if c.is_special_enemy():
+		_draw_floor_tile(r, variant)
+		_draw_special_enemy(b, c, p, r, hovered)
+		return
 
 	if c.is_slime():
 		_draw_floor_tile(r, variant)
@@ -822,7 +1027,7 @@ func _draw_cell(b: Board, c: Cell, p: Vector2i, r: Rect2, show_all: bool) -> voi
 		draw_rect(pop_rect.grow(-1.0), C_DEFUSED)
 	else:
 		_draw_floor_tile(pop_rect, variant)
-		if hovered and (c.adjacent > 0 or c.trace_id != ""):
+		if hovered and (c.adjacent > 0 or c.trace_id != "" or c.cleared_flagged):
 			draw_rect(pop_rect.grow(-1.5), Color(1, 1, 1, 0.09))
 
 	if c.is_danger():
@@ -832,10 +1037,81 @@ func _draw_cell(b: Board, c: Cell, p: Vector2i, r: Rect2, show_all: bool) -> voi
 	else:
 		if c.trace_id != "" and Lore.TRACES.has(c.trace_id):
 			_draw_trace_pip(c.trace_id, pop_rect, c.adjacent > 0)
-		if b.is_tile_spored(p):
+		var disp := b.displayed_adjacent(p)
+		var dkind := String(disp.get("kind", ""))
+		var dtext := String(disp.get("text", ""))
+		var has_glyph := false
+		if dkind == "spore":
 			_draw_spore_mask(pop_rect)
+			has_glyph = true
+		elif dkind == "shroud":
+			_draw_shroud_glyph(pop_rect)
+			has_glyph = true
+		elif dkind == "mirage":
+			_draw_mirage_number(dtext, pop_rect)
+			has_glyph = true
+		elif dkind == "parity":
+			_draw_parity_badge(dtext, pop_rect)
+			has_glyph = true
 		elif c.adjacent > 0:
 			_draw_number(c.adjacent, pop_rect)
+			has_glyph = true
+
+		# Cleared-Tile Tactical Marker Flag (crisp silver-cyan flag!)
+		if c.cleared_flagged:
+			_draw_cleared_flag(pop_rect, has_glyph)
+
+
+func _draw_cleared_flag(r: Rect2, has_glyph: bool) -> void:
+	draw_rect(r.grow(-1.5), Color("7fd6ff", 0.22))
+	draw_rect(r.grow(-1.5), Color("7fd6ff", 0.78), false, 1.5)
+	if has_glyph:
+		var sz := r.size.x * 0.48
+		var fr := Rect2(Vector2(r.end.x - sz - 1.5, r.position.y + 1.5), Vector2(sz, sz))
+		if _tex_flag_cleared != null:
+			draw_texture_rect(_tex_flag_cleared, fr, false)
+		else:
+			draw_circle(fr.get_center(), sz * 0.35, Color("7fd6ff"))
+	else:
+		var fr := r.grow(-r.size.x * 0.10)
+		if _tex_flag_cleared != null:
+			draw_texture_rect(_tex_flag_cleared, fr, false)
+		else:
+			draw_circle(fr.get_center(), r.size.x * 0.26, Color("7fd6ff"))
+
+
+func _draw_shroud_glyph(r: Rect2) -> void:
+	var pulse := 0.75 + 0.25 * sin(_time * 4.0)
+	draw_rect(r.grow(-1.0), Color("281145", 0.45 * pulse))
+	var fs := int(r.size.y * 0.62)
+	var baseline := r.get_center().y + (_font.get_ascent(fs) - _font.get_descent(fs)) * 0.5
+	var pos := Vector2(r.position.x, baseline)
+	draw_string_outline(_font, pos, "?", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, 5, Color("10051f"))
+	draw_string(_font, pos, "?", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, Color("d8a6ff", pulse))
+
+
+func _draw_mirage_number(txt: String, r: Rect2) -> void:
+	var pulse := 0.80 + 0.20 * sin(_time * 5.2)
+	draw_rect(r.grow(-1.0), Color("38b6ff", 0.12 * pulse))
+	var fs := int(r.size.y * 0.62)
+	var baseline := r.get_center().y + (_font.get_ascent(fs) - _font.get_descent(fs)) * 0.5
+	var pos := Vector2(r.position.x, baseline)
+	var col := Color("7fe8ff").lerp(Color("d599ff"), 0.5 + 0.5 * sin(_time * 4.2))
+	draw_string_outline(_font, pos + Vector2(0, 1.5), txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, 5, Color("0b0620"))
+	draw_string(_font, pos, txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, col)
+
+
+func _draw_parity_badge(txt: String, r: Rect2) -> void:
+	var short_txt := "ODD" if txt == "ODD" else "EVN"
+	var col := Color("ff70d9") if short_txt == "ODD" else Color("ffd166")
+	var pad := r.size.x * 0.08
+	var pill := Rect2(r.position + Vector2(pad, r.size.y * 0.22), Vector2(r.size.x - pad * 2.0, r.size.y * 0.56))
+	draw_rect(pill, Color("1a0a29", 0.86))
+	draw_rect(pill, col, false, 1.4)
+	var fs := maxi(9, int(r.size.y * 0.34))
+	var baseline := r.get_center().y + (_font.get_ascent(fs) - _font.get_descent(fs)) * 0.5
+	draw_string_outline(_font, Vector2(r.position.x, baseline), short_txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, 4, Color("0d0518"))
+	draw_string(_font, Vector2(r.position.x, baseline), short_txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, col)
 
 
 func _draw_spore_mask(r: Rect2) -> void:
@@ -900,6 +1176,502 @@ func _draw_cross(c: Vector2, s: float) -> void:
 	var k := s * 0.28
 	draw_line(c + Vector2(-k, -k), c + Vector2(k, k), Color("ff384c"), w)
 	draw_line(c + Vector2(k, -k), c + Vector2(-k, k), Color("ff384c"), w)
+
+
+# --- Boss Entities, Anchors, Soul-Vaults, Zones & Special Enemies ------------
+
+func _draw_boss_anchor(r: Rect2, hovered: bool) -> void:
+	var s := _cell
+	var pulse := 0.62 + 0.38 * sin(_time * 4.2)
+	draw_circle(r.get_center(), s * 0.44, Color("a84cff", 0.18 * pulse))
+	draw_arc(r.get_center(), s * 0.44, 0.0, TAU, 24, Color("d8a6ff", 0.85 * pulse), 2.0)
+	if hovered:
+		draw_rect(r.grow(-1.0), Color("f5c542", 0.9), false, 2.0)
+	var inset := r.grow(-s * 0.05)
+	if _tex_boss_anchor != null:
+		draw_texture_rect(_tex_boss_anchor, inset, false)
+	else:
+		draw_rect(r.grow(-s * 0.18), Color("c78cff"))
+
+
+func _draw_soul_vault(c: Cell, r: Rect2, hovered: bool) -> void:
+	var s := _cell
+	var pulse := 0.65 + 0.35 * sin(_time * 4.8)
+	draw_rect(r.grow(-1.5), Color("2b0d4a", 0.78))
+	# Inner silhouette of sealed Relic or Flag!
+	var inner := r.grow(-s * 0.18)
+	if c.vault_relic_id != "":
+		var rtex := _get_relic_tex(c.vault_relic_id)
+		if rtex != null:
+			draw_texture_rect(rtex, inner, false, Color(0.88, 0.72, 1.0, 0.90))
+	elif _tex_flag != null:
+		draw_texture_rect(_tex_flag, inner, false, Color(0.95, 0.78, 1.0, 0.88))
+
+	# Glowing Violet Containment Cage Bars!
+	var bar_col := Color("d580ff", 0.85 * pulse)
+	for i in 3:
+		var bx := r.position.x + s * (0.24 + float(i) * 0.26)
+		draw_line(Vector2(bx, r.position.y + 3.0), Vector2(bx, r.end.y - 3.0), bar_col, maxf(1.5, s * 0.055))
+	draw_rect(r.grow(-1.5), Color("f5c542") if hovered else Color("c78cff", 0.92), false, 2.2)
+
+	# Bottom-right payload badge (★ for relic, +⚑ for flags)
+	var fs := maxi(9, int(s * 0.26))
+	var badge := "★" if c.vault_relic_id != "" else "+%d⚑" % maxi(1, c.vault_flags)
+	var bpos := Vector2(r.position.x, r.end.y - s * 0.06)
+	draw_string_outline(_font, bpos, badge, HORIZONTAL_ALIGNMENT_RIGHT, s - s * 0.08, fs, 4, Color("0d051a"))
+	draw_string(_font, bpos, badge, HORIZONTAL_ALIGNMENT_RIGHT, s - s * 0.08, fs, Color("ffd166"))
+
+
+func _draw_special_enemy(_b: Board, c: Cell, p: Vector2i, r: Rect2, hovered: bool) -> void:
+	var s := _cell
+	var angry := c.enemy_awake and c.enemy_timer <= 2 and not c.enemy_locked
+	var tex: Texture2D = null
+	var accent := Color("ffd166")
+	match c.enemy_kind:
+		"shardling":
+			tex = _tex_enemy_shardling
+			accent = Color("7fd6ff") if c.enemy_locked else Color("ffd166")
+		"eclipse_marshal":
+			tex = _tex_enemy_marshal
+			accent = Color("b86eff")
+		"mega":
+			tex = _tex_enemy_mega
+			accent = Color("ff4477") if c.mega_overdrive else Color("ff9e42")
+		"echo_bren":
+			tex = _tex_echo_bren
+			accent = Color("c78cff")
+		"echo_mira":
+			tex = _tex_echo_mira
+			accent = Color("c78cff")
+		"echo_veyra":
+			tex = _tex_echo_veyra
+			accent = Color("c78cff")
+
+	# Aura rings per entity type!
+	if c.enemy_kind == "mega":
+		var pulse := 0.55 + 0.45 * sin(_time * (8.5 if c.mega_overdrive else 4.2))
+		var aura_col := Color("ff2e63", 0.90 * pulse) if c.mega_overdrive else Color("ff9e42", 0.65 * pulse)
+		draw_circle(r.get_center(), s * 0.46, Color(aura_col.r, aura_col.g, aura_col.b, 0.22 * pulse))
+		draw_arc(r.get_center(), s * 0.46, 0.0, TAU, 26, aura_col, 2.8 if c.mega_overdrive else 2.2)
+	elif c.enemy_kind == "eclipse_marshal":
+		var pulse := 0.60 + 0.40 * sin(_time * 5.0)
+		draw_circle(r.get_center(), s * 0.45, Color("8a3ffc", 0.20 * pulse))
+		draw_arc(r.get_center(), s * 0.45, 0.0, TAU, 24, Color("c78cff", 0.85 * pulse), 2.2)
+	elif c.enemy_kind.begins_with("echo_"):
+		var pulse := 0.55 + 0.45 * sin(_time * 3.8 + float(p.x + p.y))
+		draw_circle(r.get_center(), s * 0.44, Color("a855f7", 0.22 * pulse))
+		draw_arc(r.get_center(), s * 0.44, 0.0, TAU, 24, Color("d8b4fe", 0.75 * pulse), 2.0)
+		# Subtle non-spoiler corner shimmer hint!
+		var shimmer := 0.45 + 0.55 * sin(_time * 5.5)
+		var inset_c := s * 0.14
+		for cp: Vector2 in [
+			r.position + Vector2(inset_c, inset_c),
+			Vector2(r.end.x - inset_c, r.position.y + inset_c),
+			Vector2(r.position.x + inset_c, r.end.y - inset_c),
+			r.end - Vector2(inset_c, inset_c),
+		]:
+			draw_circle(cp, maxf(1.8, s * 0.055), Color("ffe680", 0.75 * shimmer))
+	elif c.enemy_kind == "shardling" and not c.enemy_locked and angry:
+		draw_arc(r.get_center(), s * 0.44, 0.0, TAU, 24, Color("ff4444", 0.85), 2.2)
+
+	if hovered:
+		draw_rect(r.grow(-1.0), accent, false, 2.2)
+
+	# Draw sprite with bob / lock dim
+	var bob := 0.0 if c.enemy_locked else absf(sin(_time * (6.2 if angry else 3.2) + float(p.x * 3 + p.y * 5))) * s * 0.05
+	var sr := r.grow(-s * 0.04)
+	sr.position.y -= bob
+	if tex != null:
+		var mod := Color(0.62, 0.78, 0.92, 0.85) if c.enemy_locked else Color.WHITE
+		draw_texture_rect(tex, sr, false, mod)
+	else:
+		draw_rect(r.grow(-s * 0.16), accent)
+
+	# HP pips + timer (or LOCKED ice chains for shut-down Shardlings!)
+	if c.enemy_kind == "shardling" and c.enemy_locked:
+		var ice := Color("7fd6ff", 0.92)
+		var ice_hi := Color("e6f8ff", 0.95)
+		draw_rect(r.grow(-2.0), Color("163854", 0.35))
+		draw_rect(r.grow(-2.0), ice, false, 2.0)
+		draw_line(r.position + Vector2(3, 3), r.end - Vector2(3, 3), ice, 2.4)
+		draw_line(Vector2(r.end.x - 3, r.position.y + 3), Vector2(r.position.x + 3, r.end.y - 3), ice, 2.4)
+		draw_circle(r.get_center(), maxf(3.0, s * 0.10), ice_hi)
+		var lfs := maxi(8, int(s * 0.22))
+		var lpos := Vector2(r.position.x, r.end.y - s * 0.07)
+		draw_string_outline(_font, lpos, "LOCKED", HORIZONTAL_ALIGNMENT_CENTER, s, lfs, 4, Color("071524"))
+		draw_string(_font, lpos, "LOCKED", HORIZONTAL_ALIGNMENT_CENTER, s, lfs, ice_hi)
+		return
+
+	# Standard enemy HP + timer overlay
+	_draw_enemy_overlay(c, r, angry)
+
+	# M.E.G.A. special HUD badges: heavy DMG badge + Armor Shield pips!
+	if c.enemy_kind == "mega":
+		var dmg_txt := "%dDMG" % c.enemy_damage
+		var fs := maxi(8, int(s * 0.22))
+		var dpos := Vector2(r.position.x + s * 0.04, r.end.y - s * 0.05)
+		draw_string_outline(_font, dpos, dmg_txt, HORIZONTAL_ALIGNMENT_LEFT, s, fs, 4, Color("0d0514"))
+		draw_string(_font, dpos, dmg_txt, HORIZONTAL_ALIGNMENT_LEFT, s, fs, Color("ff5a7a") if c.mega_overdrive else Color("ffb84d"))
+		if c.mega_armor > 0:
+			var atxt := "🛡%d" % c.mega_armor
+			var apos := Vector2(r.position.x + s * 0.04, r.position.y + s * 0.34)
+			draw_string_outline(_font, apos, atxt, HORIZONTAL_ALIGNMENT_LEFT, s, fs, 4, Color("0d0514"))
+			draw_string(_font, apos, atxt, HORIZONTAL_ALIGNMENT_LEFT, s, fs, Color("9ec5ff"))
+	elif c.enemy_kind == "shardling":
+		var fs := maxi(8, int(s * 0.22))
+		var dpos := Vector2(r.position.x + s * 0.05, r.end.y - s * 0.05)
+		draw_string_outline(_font, dpos, "4t!", HORIZONTAL_ALIGNMENT_LEFT, s, fs, 4, Color("0d0514"))
+		draw_string(_font, dpos, "4t!", HORIZONTAL_ALIGNMENT_LEFT, s, fs, Color("ff6b6b"))
+
+
+func _draw_boss_zones(b: Board, off: Vector2) -> void:
+	# 1. Vaelkor 3-Lane Amethyst Breath Telegraph!
+	if b.boss_id == "vaelkor" and not b.breath_lanes.is_empty():
+		var urgent := b.breath_timer <= 2
+		var pulse := 0.55 + 0.45 * sin(_time * (11.0 if urgent else 4.5))
+		var fill_a := (0.28 if urgent else 0.14) * pulse
+		var border_col := Color("ff55e0", 0.92 * pulse) if urgent else Color("b86eff", 0.72 * pulse)
+		for lane: int in b.breath_lanes:
+			var lr: Rect2
+			if b.breath_axis == "row":
+				if lane < 0 or lane >= b.height:
+					continue
+				lr = Rect2(_origin + off + Vector2(0.0, float(lane) * _cell), Vector2(float(b.width) * _cell, _cell))
+			else:
+				if lane < 0 or lane >= b.width:
+					continue
+				lr = Rect2(_origin + off + Vector2(float(lane) * _cell, 0.0), Vector2(_cell, float(b.height) * _cell))
+			draw_rect(lr, Color("a84cff", fill_a))
+			draw_rect(lr, border_col, false, 2.0 if urgent else 1.4)
+			# Directional arrowheads along the telegraphed corridor
+			var arrow_step := maxi(2, int(floor(float(b.width if b.breath_axis == "row" else b.height) / 4.0)))
+			var count := b.width if b.breath_axis == "row" else b.height
+			for idx in range(0, count, arrow_step):
+				var ap := Vector2i(idx, lane) if b.breath_axis == "row" else Vector2i(lane, idx)
+				if b.get_cell(ap).is_boss():
+					continue
+				var cr := _cell_rect(ap, off).get_center()
+				var d := _cell * 0.22
+				if b.breath_axis == "row":
+					var dir := -1.0 if idx < b.boss_origin.x else 1.0
+					draw_polyline(PackedVector2Array([
+						cr + Vector2(-d * dir, -d * 0.75),
+						cr + Vector2(d * 0.8 * dir, 0.0),
+						cr + Vector2(-d * dir, d * 0.75),
+					]), border_col, 2.2)
+				else:
+					var dir := -1.0 if idx < b.boss_origin.y else 1.0
+					draw_polyline(PackedVector2Array([
+						cr + Vector2(-d * 0.75, -d * dir),
+						cr + Vector2(0.0, d * 0.8 * dir),
+						cr + Vector2(d * 0.75, -d * dir),
+					]), border_col, 2.2)
+
+	# 2. Kragmora 5x5 Harmonic Crystal Zone!
+	if b.boss_id == "kragmora" and b.harmonic_zone.size.x > 0:
+		var hz := b.harmonic_zone
+		var hr := Rect2(
+			_origin + off + Vector2(hz.position) * _cell,
+			Vector2(hz.size) * _cell
+		)
+		var pulse := 0.65 + 0.35 * sin(_time * 4.0)
+		var amber := Color("f5c542", 0.90 * pulse)
+		var violet := Color("c78cff", 0.75 * pulse)
+		draw_rect(hr, Color("f5c542", 0.08 * pulse))
+		draw_rect(hr.grow(2.0), violet, false, 2.0)
+		draw_rect(hr, amber, false, 2.8)
+		# Corner runes
+		var crn := maxf(6.0, _cell * 0.22)
+		for cp: Vector2 in [hr.position, Vector2(hr.end.x, hr.position.y), Vector2(hr.position.x, hr.end.y), hr.end]:
+			draw_circle(cp, crn * 0.48, amber)
+			draw_circle(cp, crn * 0.24, Color("fff3c4"))
+		# Live Flag Counter Badge along top of 5x5 Zone!
+		var planted := 0
+		for y in range(hz.position.y, hz.end.y):
+			for x in range(hz.position.x, hz.end.x):
+				var qp := Vector2i(x, y)
+				if b.in_bounds(qp):
+					var qc := b.get_cell(qp)
+					if not qc.revealed and qc.flagged:
+						planted += 1
+		var badge_txt := "HARMONIC ZONE  •  ⚑ %d/3" % mini(planted, 3)
+		_draw_zone_pill(hr, badge_txt, Color("241538", 0.92), amber, Color("ffe89a"))
+
+	# 3. Sovereign Eclipse Shrouds!
+	for sh: Dictionary in b.boss_shrouds:
+		var rect: Rect2i = sh["rect"]
+		var turns_left := int(sh.get("turns", 1))
+		var sr := Rect2(_origin + off + Vector2(rect.position) * _cell, Vector2(rect.size) * _cell)
+		var pulse := 0.65 + 0.35 * sin(_time * 3.8)
+		draw_rect(sr, Color("1a0633", 0.36 * pulse))
+		draw_rect(sr, Color("9b5de5", 0.85 * pulse), false, 2.2)
+		_draw_zone_pill(sr, "ECLIPSE SHROUD (%dt)" % turns_left, Color("16072b", 0.92), Color("b86eff"), Color("e2c2ff"))
+
+	# 4. Sovereign Twin Mirror Rings!
+	for m: Dictionary in b.boss_mirrors:
+		if bool(m.get("shattered", false)):
+			continue
+		var rect: Rect2i = m["rect"]
+		var mkind := String(m.get("kind", "mirage"))
+		var mr := Rect2(_origin + off + Vector2(rect.position) * _cell, Vector2(rect.size) * _cell)
+		var pulse := 0.70 + 0.30 * sin(_time * 4.8)
+		if mkind == "mirage":
+			var bcol := Color("56e3ff").lerp(Color("c78cff"), 0.5 + 0.5 * sin(_time * 3.5))
+			draw_rect(mr, Color("38b6ff", 0.11 * pulse))
+			draw_rect(mr.grow(1.5), Color("c78cff", 0.65 * pulse), false, 2.0)
+			draw_rect(mr, bcol, false, 2.6)
+			_draw_zone_pill(mr, "UMBRAL MIRAGE (+1)", Color("0d1c33", 0.94), bcol, Color("aef4ff"))
+		else:
+			var bcol := Color("ff66cc").lerp(Color("ffd166"), 0.5 + 0.5 * sin(_time * 3.5))
+			draw_rect(mr, Color("ff66cc", 0.11 * pulse))
+			draw_rect(mr.grow(1.5), Color("ffd166", 0.65 * pulse), false, 2.0)
+			draw_rect(mr, bcol, false, 2.6)
+			_draw_zone_pill(mr, "FRACTURED PARITY (ODD/EVEN)", Color("280c2e", 0.94), bcol, Color("ffe399"))
+
+
+func _draw_zone_pill(zone_rect: Rect2, label: String, bg: Color, border: Color, text_col: Color) -> void:
+	var fs := maxi(10, int(clampf(_cell * 0.30, 10.0, 14.0)))
+	var tw := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 14.0
+	var th := float(fs) + 8.0
+	var cx := zone_rect.get_center().x
+	var pr := Rect2(cx - tw * 0.5, zone_rect.position.y - th * 0.55, tw, th)
+	draw_rect(pr, bg)
+	draw_rect(pr, border, false, 1.6)
+	var baseline := pr.get_center().y + (_font.get_ascent(fs) - _font.get_descent(fs)) * 0.5
+	draw_string(_font, Vector2(pr.position.x, baseline), label, HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, fs, text_col)
+
+
+func _draw_boss_tethers(b: Board, off: Vector2) -> void:
+	var lw := maxf(1.2, _zoom * 0.95)
+	# Vaelkor violet tether chains to every living Anchor Pylon!
+	if b.boss_id == "vaelkor" and b.boss_origin.x >= 0:
+		var center := _origin + off + (Vector2(b.boss_origin) + Vector2(1.0, 1.0)) * _cell
+		var pulse := 0.60 + 0.40 * sin(_time * 5.2)
+		for ap: Vector2i in b.boss_anchors():
+			var target := _origin + off + (Vector2(ap) + Vector2(0.5, 0.5)) * _cell
+			draw_line(center, target, Color("9b4dff", 0.38 * pulse), 7.0 * lw)
+			draw_line(center, target, Color("e6c2ff", 0.92 * pulse), 2.4 * lw)
+			for seg in 3:
+				var frac := fmod(_time * 0.65 + float(seg) * 0.333, 1.0)
+				draw_circle(target.lerp(center, frac), 3.6 * lw, Color("fff0ff", 0.95))
+
+	# Eclipse Marshal sinister wave-link glow to wave-spawned minions!
+	if b.boss_id == "sovereign":
+		var marshal_pos := Vector2i(-1, -1)
+		for p in b.living_enemies():
+			if b.get_cell(p).enemy_kind == "eclipse_marshal":
+				marshal_pos = p
+				break
+		if marshal_pos.x >= 0:
+			var m_pt := _origin + off + (Vector2(marshal_pos) + Vector2(0.5, 0.5)) * _cell
+			var pulse := 0.50 + 0.35 * sin(_time * 4.4)
+			for p in b.living_enemies():
+				if p == marshal_pos:
+					continue
+				if b.get_cell(p).wave_spawned:
+					var t_pt := _origin + off + (Vector2(p) + Vector2(0.5, 0.5)) * _cell
+					draw_line(m_pt, t_pt, Color("9b5de5", 0.32 * pulse), 3.5 * lw)
+					draw_line(m_pt, t_pt, Color("d8b4fe", 0.72 * pulse), 1.4 * lw)
+
+
+func _draw_boss_entities(b: Board, off: Vector2) -> void:
+	if b.boss_origin.x < 0 or b.boss_hp <= 0:
+		return
+	var s := _cell
+	match b.boss_id:
+		"vaelkor":
+			var br := Rect2(_origin + off + Vector2(b.boss_origin) * s, Vector2(s * 2.0, s * 2.0))
+			var hovered := b.boss_cells.has(hover) and (run == null or run.state == RunController.State.PLAYING)
+			var pulse := 0.65 + 0.35 * sin(_time * 4.4)
+			if b.boss_shields > 0:
+				draw_circle(br.get_center(), s * 1.12, Color("a84cff", 0.16 * pulse))
+				draw_arc(br.get_center(), s * 1.08, 0.0, TAU, 36, Color("d599ff", 0.88 * pulse), 3.0)
+			if hovered:
+				draw_rect(br.grow(-1.0), Color("f5c542"), false, 2.5)
+			var bob := sin(_time * 2.6) * s * 0.04
+			var sr := br.grow(-s * 0.05)
+			sr.position.y += bob
+			if _tex_boss_vaelkor != null:
+				draw_texture_rect(_tex_boss_vaelkor, sr, false)
+			else:
+				draw_rect(sr, Color("8a3ffc"))
+			_draw_boss_bar_and_badges(br, b.boss_hp, b.boss_max_hp, "🛡×%d" % b.boss_shields if b.boss_shields > 0 else "OPEN!", Color("d8a6ff") if b.boss_shields > 0 else Color("ffd166"), "💨%dt" % b.breath_timer, b.breath_timer <= 2)
+
+		"kragmora":
+			var br := _cell_rect(b.boss_origin, off)
+			var hovered := hover == b.boss_origin and (run == null or run.state == RunController.State.PLAYING)
+			var pulse := 0.65 + 0.35 * sin(_time * 5.2)
+			# Armored metallic sheen & unstoppable clockwork ring!
+			draw_circle(br.get_center(), s * 0.62, Color("f5c542", 0.16 * pulse))
+			draw_arc(br.get_center(), s * 0.60, 0.0, TAU, 30, Color("ff5a5a" if b.boss_timer <= 2 else "f5c542", 0.90), 2.8)
+			if hovered:
+				draw_rect(br.grow(-1.0), Color("ffd166"), false, 2.4)
+			var sr := br.grow(s * 0.10)
+			if _tex_boss_kragmora != null:
+				draw_texture_rect(_tex_boss_kragmora, sr, false)
+			else:
+				draw_rect(br.grow(-2.0), Color("d9a441"))
+			_draw_boss_bar_and_badges(br, b.boss_hp, b.boss_max_hp, "", Color("ffd166"), "⏰%dt" % b.boss_timer, b.boss_timer <= 2)
+
+		"sovereign":
+			var br := _cell_rect(b.boss_origin, off)
+			var hovered := hover == b.boss_origin and (run == null or run.state == RunController.State.PLAYING)
+			var pulse := 0.55 + 0.45 * sin(_time * (10.0 if b.boss_executable else 3.8))
+			var sr := br.grow(s * 0.14)
+			sr.position.y += sin(_time * 2.8) * s * 0.05
+			if b.boss_executable:
+				# BLAZING CRIMSON-GOLD EXECUTION TARGET RETICLE!
+				var c := br.get_center()
+				var rad := s * (0.85 + 0.12 * pulse)
+				draw_circle(c, rad * 1.05, Color("ff2e4c", 0.24 * pulse))
+				draw_arc(c, rad, 0.0, TAU, 36, Color("ffd166", 0.95), 3.4)
+				draw_arc(c, rad * 0.70, _time * 2.8, _time * 2.8 + PI * 1.4, 24, Color("ff3855", 0.95), 2.8)
+				for k in 4:
+					var ang := float(k) * (PI * 0.5) + _time * 1.2
+					var p1 := c + Vector2(cos(ang), sin(ang)) * (rad * 0.55)
+					var p2 := c + Vector2(cos(ang), sin(ang)) * (rad * 1.28)
+					draw_line(p1, p2, Color("fff0a6", 0.95), 2.6)
+				if _tex_boss_sovereign != null:
+					draw_texture_rect(_tex_boss_sovereign, sr, false, Color(1.25, 0.92, 0.92, 1.0))
+				else:
+					draw_rect(br, Color("ff3855"))
+				_draw_zone_pill(Rect2(br.position - Vector2(s * 0.8, s * 0.55), Vector2(s * 2.6, s * 0.5)), "⚔ EXECUTE! ⚔", Color("3d0814", 0.96), Color("ffd166"), Color("fff2a6"))
+			else:
+				draw_circle(br.get_center(), s * 0.68, Color("7b2cbf", 0.26 * pulse))
+				draw_arc(br.get_center(), s * 0.64, 0.0, TAU, 32, Color("c78cff", 0.85 * pulse), 2.4)
+				if hovered:
+					draw_rect(br.grow(-1.0), Color("fe5f55"), false, 2.2)
+				if _tex_boss_sovereign != null:
+					draw_texture_rect(_tex_boss_sovereign, sr, false)
+				else:
+					draw_rect(br, Color("6c2bd9"))
+				_draw_boss_bar_and_badges(br, b.boss_hp, b.boss_max_hp, "P%d" % b.boss_phase, Color("d8a6ff"), "⏰%dt" % b.boss_timer, b.boss_timer <= 2)
+
+
+func _draw_boss_bar_and_badges(r: Rect2, hp: int, max_hp: int, left_badge: String, left_col: Color, right_badge: String, urgent: bool) -> void:
+	var bar_w := maxf(r.size.x, _cell * 1.45)
+	var bar_h := maxf(6.0, _cell * 0.17)
+	var bx := r.get_center().x - bar_w * 0.5
+	var by := r.position.y - bar_h - 3.0
+	var bg_r := Rect2(bx, by, bar_w, bar_h)
+	draw_rect(bg_r.grow(1.2), Color("0d0717", 0.92))
+	var fill_ratio := clampf(float(hp) / float(maxi(1, max_hp)), 0.0, 1.0)
+	draw_rect(Rect2(bx, by, bar_w * fill_ratio, bar_h), Color("ff4466"))
+	draw_rect(bg_r, Color("f5c542", 0.8), false, 1.2)
+
+	var fs := maxi(9, int(clampf(_cell * 0.28, 9.0, 14.0)))
+	var y_bot := r.end.y + float(fs) * 0.25
+	draw_string_outline(_font, Vector2(bx, y_bot), left_badge, HORIZONTAL_ALIGNMENT_LEFT, bar_w, fs, 4, Color("0d0518"))
+	draw_string(_font, Vector2(bx, y_bot), left_badge, HORIZONTAL_ALIGNMENT_LEFT, bar_w, fs, left_col)
+	var rcol := Color("ff4c5b") if urgent else Color("ffe388")
+	draw_string_outline(_font, Vector2(bx, y_bot), right_badge, HORIZONTAL_ALIGNMENT_RIGHT, bar_w, fs, 4, Color("0d0518"))
+	draw_string(_font, Vector2(bx, y_bot), right_badge, HORIZONTAL_ALIGNMENT_RIGHT, bar_w, fs, rcol)
+
+
+# --- Cinematic Execution Finisher Renderer (Sekiro x DOOM x Trigger) ---------
+
+func _draw_execution_overlay() -> void:
+	if not _exec_active or _exec_overlay == null:
+		return
+	_draw_execution_canvas(_exec_overlay, _exec_overlay.size)
+
+
+func _draw_execution_canvas(canvas: CanvasItem, sz: Vector2) -> void:
+	if sz.x < 10.0 or sz.y < 10.0:
+		return
+	if _font == null:
+		_font = ThemeDB.fallback_font
+	var t := _exec_t
+	var center := sz * 0.5
+	var sh := Vector2(randf_range(-_shake, _shake), randf_range(-_shake, _shake)) if _shake > 0.2 else Vector2.ZERO
+
+	# Phase A (0.00 - 0.28s): Hitstop Zoom-Focus & Crimson-White Targeting Flash!
+	if t < 0.28:
+		var k := t / 0.28
+		canvas.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.08, 0.01, 0.03, 0.35 + k * 0.45))
+		var flash_a := (1.0 - k) * 0.75
+		canvas.draw_rect(Rect2(Vector2.ZERO, sz), Color(1.0, 0.25, 0.30, flash_a))
+		var rad := lerpf(minf(sz.x, sz.y) * 0.44, minf(sz.x, sz.y) * 0.14, k * k)
+		canvas.draw_arc(center + sh, rad, 0.0, TAU, 48, Color("ff3855", 0.95), 5.0)
+		canvas.draw_arc(center + sh, rad * 0.72, 0.0, TAU, 40, Color("ffd166", 0.95), 3.0)
+		for i in 4:
+			var ang := float(i) * PI * 0.5 + k * 0.8
+			var p1 := center + sh + Vector2(cos(ang), sin(ang)) * (rad * 0.45)
+			var p2 := center + sh + Vector2(cos(ang), sin(ang)) * (rad * 1.6)
+			canvas.draw_line(p1, p2, Color("fff3c4", 0.95), 4.0)
+		return
+
+	# Phase B (0.28 - 0.55s): Inverted Pitch-Black + Blinding Crimson-Gold Diagonal Anime Cleave!
+	if t < 0.55:
+		var k := (t - 0.28) / 0.27
+		canvas.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.02, 0.01, 0.04, 0.96))
+		# Studio Trigger radial speedlines
+		for i in 36:
+			var ang := float(i) * (TAU / 36.0)
+			var p1 := center + sh + Vector2(cos(ang), sin(ang)) * (minf(sz.x, sz.y) * 0.14)
+			var p2 := center + sh + Vector2(cos(ang), sin(ang)) * (maxf(sz.x, sz.y) * 0.95)
+			canvas.draw_line(p1, p2, Color("ff3855" if i % 2 == 0 else "ffd166", 0.42), 2.5)
+		# Blinding edge-to-edge diagonal anime blade cleave!
+		var slash_start := Vector2(-sz.x * 0.08, sz.y * 0.86) + sh
+		var slash_end := Vector2(sz.x * 1.08, sz.y * 0.14) + sh
+		var head := slash_start.lerp(slash_end, clampf(k * 1.55, 0.0, 1.0))
+		var width_boost := sin(clampf(k, 0.0, 1.0) * PI)
+		canvas.draw_line(slash_start, head, Color("ff1e42", 0.72), 68.0 * (0.45 + width_boost))
+		canvas.draw_line(slash_start, head, Color("ffd166", 0.95), 26.0 * (0.45 + width_boost))
+		canvas.draw_line(slash_start, head, Color.WHITE, 10.0 * (0.45 + width_boost))
+		if k < 0.35:
+			canvas.draw_rect(Rect2(Vector2.ZERO, sz), Color(1.0, 0.96, 0.85, (1.0 - k / 0.35) * 0.75))
+		return
+
+	# Phase C (0.55 - 2.60s): Exploding Eclipse Shards + Calligraphy Splash + Fade to Outro!
+	var c_prog := clampf((t - 0.55) / 1.20, 0.0, 1.0)
+	var fade_out := clampf((t - 1.75) / 0.85, 0.0, 1.0)
+	canvas.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.03, 0.01, 0.06, 0.92))
+
+	# Residual glowing cleave scar fading gently
+	var scar_a := maxf(0.0, (1.0 - c_prog * 1.15))
+	if scar_a > 0.01:
+		var s1 := Vector2(0.0, sz.y * 0.84) + sh
+		var s2 := Vector2(sz.x, sz.y * 0.16) + sh
+		canvas.draw_line(s1, s2, Color("ff2e55", scar_a * 0.65), 18.0 * scar_a)
+		canvas.draw_line(s1, s2, Color("fff0b5", scar_a * 0.92), 5.0 * scar_a)
+
+	# Exploding violet-and-gold eclipse crown shards!
+	var shard_a := clampf(1.0 - fade_out * 0.85, 0.0, 1.0)
+	for shard: Dictionary in _exec_shards:
+		var sp := center + Vector2(float(shard["x"]), float(shard["y"])) + sh
+		var sr := float(shard["sz"])
+		var rot := float(shard["rot"])
+		var poly := PackedVector2Array()
+		for v in 4:
+			var a := rot + float(v) * TAU / 4.0
+			var rad := sr * (1.35 if v % 2 == 0 else 0.55)
+			poly.append(sp + Vector2(cos(a), sin(a)) * rad)
+		var kind := int(shard["kind"])
+		var col := Color("ffd166", 0.92 * shard_a) if kind == 0 else (Color("b86eff", 0.90 * shard_a) if kind == 1 else Color("ff3855", 0.88 * shard_a))
+		canvas.draw_colored_polygon(poly, col)
+
+	# Bold Calligraphy Splash: ⚔ SOVEREIGN EXECUTED ⚔
+	var title_a := clampf(c_prog * 3.5, 0.0, 1.0) * (1.0 - fade_out * 0.90)
+	var title_fs := int(clampf(sz.x * 0.055, 26.0, 62.0))
+	var sub_fs := int(clampf(sz.x * 0.022, 14.0, 24.0))
+	var headline := "⚔  SOVEREIGN EXECUTED  ⚔"
+	var subline := _exec_boss_name.to_upper() if _exec_boss_name != "" else "THE HOLLOW SOVEREIGN"
+	var y_mid := center.y - 12.0 + sh.y * 0.35
+	# Dark crimson ribbon band behind splash
+	var band_h := float(title_fs) * 1.9
+	canvas.draw_rect(Rect2(0.0, y_mid - band_h * 0.62, sz.x, band_h), Color(0.18, 0.02, 0.08, 0.78 * title_a))
+	canvas.draw_line(Vector2(0.0, y_mid - band_h * 0.62), Vector2(sz.x, y_mid - band_h * 0.62), Color("ffd166", 0.88 * title_a), 2.5)
+	canvas.draw_line(Vector2(0.0, y_mid + band_h * 0.38), Vector2(sz.x, y_mid + band_h * 0.38), Color("ffd166", 0.88 * title_a), 2.5)
+
+	canvas.draw_string_outline(_font, Vector2(0.0, y_mid), headline, HORIZONTAL_ALIGNMENT_CENTER, sz.x, title_fs, 10, Color(0.12, 0.01, 0.05, title_a))
+	canvas.draw_string(_font, Vector2(0.0, y_mid), headline, HORIZONTAL_ALIGNMENT_CENTER, sz.x, title_fs, Color(1.0, 0.90, 0.56, title_a))
+	canvas.draw_string_outline(_font, Vector2(0.0, y_mid + float(sub_fs) * 1.75), subline + "  —  FELLED", HORIZONTAL_ALIGNMENT_CENTER, sz.x, sub_fs, 6, Color(0.06, 0.02, 0.10, title_a))
+	canvas.draw_string(_font, Vector2(0.0, y_mid + float(sub_fs) * 1.75), subline + "  —  FELLED", HORIZONTAL_ALIGNMENT_CENTER, sz.x, sub_fs, Color(0.95, 0.78, 1.0, title_a))
+
+	# Smooth fade into Anime Outro Cutscene!
+	if fade_out > 0.001:
+		canvas.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.02, 0.01, 0.04, fade_out))
 
 
 func _slime_texture(c: Cell, angry: bool) -> Texture2D:
@@ -1014,9 +1786,10 @@ func _draw_enemy_overlay(c: Cell, r: Rect2, angry: bool) -> void:
 	var s := _cell
 	var pip := maxf(4.0, s * 0.11)
 	var gap := pip * 0.45
-	var total := c.enemy_max_hp * pip + (c.enemy_max_hp - 1) * gap
+	var max_pips := mini(c.enemy_max_hp, 6)
+	var total := max_pips * pip + maxi(0, max_pips - 1) * gap
 	var x0 := r.get_center().x - total * 0.5
-	for i in c.enemy_max_hp:
+	for i in max_pips:
 		var pr := Rect2(x0 + i * (pip + gap), r.position.y + s * 0.05, pip, pip)
 		draw_rect(pr.grow(1.0), Color("120d1a"))
 		draw_rect(pr, Color("fe5f55") if i < c.enemy_hp else Color("3a3344"))

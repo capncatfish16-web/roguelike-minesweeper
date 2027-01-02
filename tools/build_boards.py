@@ -8,8 +8,8 @@ Re-run this script anytime new sprites, concept art, anime keyframes, journal
 illustrations, BGM tracks, or SFX files are added to refresh all boards cleanly.
 - `docs/*.html` (GitHub Pages) use clean relative `../assets/...` and `./concept_art/...` paths.
 - `<Artifact Dir>/*.html` (Antigravity sandboxed Preview) are 100% self-contained with
-  all images (lossless PNG pixel art + 720px Q75 JPEG concept art) and all 55 audio tracks
-  (universal MP3 via PyAV/ffmpeg) embedded inline as base64 data URIs.
+  all images (lossless PNG pixel art + 720px Q75 JPEG concept art) and all 70 audio tracks
+  (compact 56 kbps universal MP3 via PyAV/ffmpeg) embedded inline as base64 data URIs.
 """
 
 from __future__ import annotations
@@ -126,31 +126,31 @@ CONCEPT_ART_META: dict[str, dict[str, str]] = {
 ANIME_SLOT_META: list[dict[str, Any]] = [
     {
         "id": "anime_01_vanguard",
-        "prefixes": ("anime_01_vanguard", "anime_act1_vanguard", "anime_v2_01"),
+        "prefixes": ("anime_01_vanguard", "anime_act1_vanguard", "anime_v2_01", "anime_v3_01"),
         "act": "SHOT 01 • ACT 1 DESCENT",
         "title": "Anime Keyframe 01 — The Ironclad Vanguard March",
         "accent": "#a675f5",
-        "desc": "2D cel-shaded Japanese anime keyframe of the four-hero party marching down torchlit amethyst steps.",
+        "desc": "2D cel-shaded Japanese anime keyframe of helmeted Sir Aldric, Mira, Bren, and Captain Veyra descending torchlit amethyst steps.",
     },
     {
         "id": "anime_02_wyrm_clash",
-        "prefixes": ("anime_02_wyrm", "anime_act2_wyrm_clash", "anime_v2_02"),
+        "prefixes": ("anime_02_wyrm", "anime_act2_wyrm_clash", "anime_v2_02", "anime_v3_02"),
         "act": "SHOT 02 • ACT 2 BOSS CLASH",
         "title": "Anime Keyframe 02 — Vaelkor the Crystal Wyrm Leap",
         "accent": "#f5c542",
-        "desc": "Dynamic 2D cel-shaded sakuga leap against Vaelkor beneath the vaulted crypt dome.",
+        "desc": "Dynamic 2D cel-shaded sakuga leap by the helmeted knight against Vaelkor beneath the vaulted crypt dome.",
     },
     {
         "id": "anime_03_slash_impact",
-        "prefixes": ("anime_03_wyrm_slash", "anime_act2b_slash_impact", "anime_v2_03"),
+        "prefixes": ("anime_03_wyrm_slash", "anime_act2b_slash_impact", "anime_v2_03", "anime_v3_03"),
         "act": "SHOT 03 • ACT 2B IMPACT FRAME",
         "title": "Anime Keyframe 03 — The Final Greatsword Impact",
         "accent": "#ff9e42",
-        "desc": "Explosive Studio-Trigger/MAPPA sakuga impact frame shattering Vaelkor's amethyst crest.",
+        "desc": "Explosive Studio-Trigger/MAPPA sakuga impact frame with helmeted Sir Aldric shattering Vaelkor's amethyst crest.",
     },
     {
         "id": "anime_04_sovereign_ambush",
-        "prefixes": ("anime_04_sovereign", "anime_act3_sovereign_ambush", "anime_v2_04"),
+        "prefixes": ("anime_04_sovereign", "anime_act3_sovereign_ambush", "anime_v2_04", "anime_v3_04"),
         "act": "SHOT 04 • ACT 3 AMBUSH",
         "title": "Anime Keyframe 04 — The Hollow Sovereign Descends",
         "accent": "#fe5f55",
@@ -158,21 +158,128 @@ ANIME_SLOT_META: list[dict[str, Any]] = [
     },
     {
         "id": "anime_05_sovereign_eyes",
-        "prefixes": ("anime_05_sovereign_eyes", "anime_act3b_sovereign_eyes", "anime_v2_05"),
+        "prefixes": ("anime_05_sovereign_eyes", "anime_act3b_sovereign_eyes", "anime_v2_05", "anime_v3_05"),
         "act": "SHOT 05 • ACT 3B POV CLOSE-UP",
-        "title": "Anime Keyframe 05 — Twin Pale Eyes in the Dark",
+        "title": "Anime Keyframe 05 — Overlord Sovereign & Twin Pale Eyes",
         "accent": "#d580ff",
-        "desc": "Sukuna-tier close-up horror frame of twin glowing violet-white eyes and horizontal slash streak.",
+        "desc": "Menacing close-up horror frame of the Overlord Hollow Sovereign's horned helm, twin glowing violet-white eyes, and eclipse slash.",
     },
     {
         "id": "anime_06_awakening",
-        "prefixes": ("anime_06_crypt_awakening", "anime_act4_awakening", "anime_v2_06"),
+        "prefixes": ("anime_06_crypt_awakening", "anime_act4_awakening", "anime_v2_06", "anime_v3_06"),
         "act": "SHOT 06 • ACT 4 AWAKENING",
         "title": "Anime Keyframe 06 — Awakening Alone in the Crypt",
         "accent": "#50d890",
-        "desc": "Quiet Frieren/Castlevania-style 2D anime wide shot of Aldric rising beside a lantern and crimson ribbon.",
+        "desc": "Quiet Frieren/Castlevania-style 2D anime wide shot of helmeted Sir Aldric rising beside a lantern and crimson ribbon.",
     },
 ]
+
+ANIME_OUTRO_SLOT_META: list[dict[str, Any]] = [
+    {
+        "id": "outro_01_execution_cleave",
+        "prefixes": ("outro_01_execution", "anime_outro_01"),
+        "act": "OUTRO 01 • ACT I EXECUTION",
+        "title": "Anime Outro 01 — Shattering the Eclipse",
+        "accent": "#ffd166",
+        "desc": "Steel sang one final time — blinding golden Execution Finisher cleave splitting the Hollow Sovereign's horned helm.",
+    },
+    {
+        "id": "outro_02_vanguard_freed",
+        "prefixes": ("outro_02_vanguard", "anime_outro_02"),
+        "act": "OUTRO 02 • ACT II VANGUARD AT REST",
+        "title": "Anime Outro 02 — The Vanguard Freed",
+        "accent": "#c78cff",
+        "desc": "As violet chains dissolve into warm sunlight, Bren Ironbeard, Archmage Mira, and Captain Veyra bow in quiet farewell.",
+    },
+    {
+        "id": "outro_03_dawn_return",
+        "prefixes": ("outro_03_dawn", "anime_outro_03"),
+        "act": "OUTRO 03 • EPILOGUE DAWN",
+        "title": "Anime Outro 03 — Return to the Dawn",
+        "accent": "#50d890",
+        "desc": "Carrying Warden Kael's lantern and Veyra's crimson ribbon, the helmeted lone knight steps back into the morning sun.",
+    },
+]
+
+BOSS_SPRITE_META: dict[str, dict[str, str]] = {
+    "boss_vaelkor.png": {
+        "name": "Vaelkor, the Chained Colossus",
+        "variant": "FLOOR 4 • BOSS 1 (2×2)",
+        "color": "#c78cff",
+        "stats": "6 HP • 3 Chain Shields • 3-Lane Breath (2 DMG)",
+        "ability": "2×2 amethyst geode wyrm bolted to 3 Anchor Pylons; invulnerable until all 3 chains snap!",
+    },
+    "boss_anchor.png": {
+        "name": "Dwarven Anchor Pylon",
+        "variant": "FLOOR 4 • BOSS TETHER",
+        "color": "#a675f5",
+        "stats": "3 Pylons • Corner to Snap Chain",
+        "ability": "Surround orthogonally via Minesweeper logic to snap Vaelkor's chain & trigger a 3×3 safe reveal.",
+    },
+    "boss_kragmora.png": {
+        "name": "Kragmora, the Pyrite Maw",
+        "variant": "FLOOR 8 • BOSS 2",
+        "color": "#f5c542",
+        "stats": "8 HP • Unstoppable 9t Maw • Melee Immune",
+        "ability": "Flag 3 true mines inside its 5×5 Harmonic Crystal Zone to trigger Harmonic Shatter (-2 HP).",
+    },
+    "enemy_shardling.png": {
+        "name": "Pyrite Shardling",
+        "variant": "FLOOR 8 • BOSS MINION",
+        "color": "#ffd166",
+        "stats": "2 HP • 4t Fast! • 1 DMG • Flag-Lockable",
+        "ability": "Corner-immune; melee killing accelerates Kragmora (-3t). Surround with 4 flags to lock permanently!",
+    },
+    "boss_sovereign.png": {
+        "name": "The Hollow Sovereign",
+        "variant": "FLOOR 12 • FINAL BOSS",
+        "color": "#b892ff",
+        "stats": "12 HP • 3 Phases • Shrouds, Mirrors & Execution",
+        "ability": "Collector of unfinished heroes — breaks across 3 crucibles before the final Execution Finisher!",
+    },
+    "enemy_marshal.png": {
+        "name": "Eclipse Marshal",
+        "variant": "FLOOR 12 • WAVE CAPTAIN",
+        "color": "#9b5de5",
+        "stats": "3 HP • 7t • 2 DMG • 10t Respawn",
+        "ability": "Leads Phase 2 monster waves; slaying it wipes every wave minion (+20g/+2 Flags) but enrages Sovereign (-2t).",
+    },
+    "enemy_mega.png": {
+        "name": "M.E.G.A. Automaton",
+        "variant": "FLOOR 12 • TWIN JUGGERNAUT",
+        "color": "#ff9e42",
+        "stats": "5 HP • 9t • 3 DMG • 2 DMG Cap & 5×5 Leap",
+        "ability": "3+ raw DMG triggers Adaptive Override (+1 Armor); every surviving hit launches a 5×5 Kinetic Leap!",
+    },
+    "echo_bren.png": {
+        "name": "Corrupted Echo: Bren",
+        "variant": "FLOOR 12 • VANGUARD ECHO",
+        "color": "#58c4ff",
+        "stats": "2 HP • 8t • 1 DMG • Corner to FREE!",
+        "ability": "Corner-freeing Bren Ironbeard grants +2 Barrier & refills your entire Flag Quiver (melee inflicts Guilt Curse).",
+    },
+    "echo_mira.png": {
+        "name": "Corrupted Echo: Mira",
+        "variant": "FLOOR 12 • VANGUARD ECHO",
+        "color": "#c78cff",
+        "stats": "2 HP • 8t • 1 DMG • Corner to FREE!",
+        "ability": "Corner-freeing Archmage Mira dispels ALL Shrouds & Mirror Rings and unlocks ALL Sealed Relics!",
+    },
+    "echo_veyra.png": {
+        "name": "Corrupted Echo: Veyra",
+        "variant": "FLOOR 12 • VANGUARD ECHO",
+        "color": "#fe5f55",
+        "stats": "2 HP • 8t • 1 DMG • Corner to FREE!",
+        "ability": "Corner-freeing Captain Veyra heals +2 HP and grants +1 permanent Sword DMG for the final crucible!",
+    },
+    "flag_cleared.png": {
+        "name": "Cleared-Tile Tactical Flag",
+        "variant": "v2.0 • BOSS LOCK MARKER",
+        "color": "#38b6ff",
+        "stats": "Right-Click Cleared Tile • Distinct Chime",
+        "ability": "Tactical gold/cyan pennant placed on already-revealed tiles — essential for flag-locking Kragmora's Shardlings!",
+    },
+}
 
 SLIME_SPRITE_META: dict[str, dict[str, str]] = {
     "slime_awake.png": {
@@ -250,14 +357,14 @@ GOBLIN_SPRITE_META: dict[str, dict[str, str]] = {
     },
     "goblin_raider.png": {
         "name": "Goblin Raider Pack",
-        "variant": "Floors 3–8 Packs",
+        "variant": "Floors 3–11 Packs",
         "color": "#f5c542",
         "stats": "2 HP • 9t • 5g+12% → 13g+24%",
         "ability": "Wakes packmates together; Pack Ambush (-5g, -1 HP) on melee until lone.",
     },
     "goblin_tamer.png": {
         "name": "Goblin Slime-Tamer",
-        "variant": "Symbiosis • Floors 4/6/8",
+        "variant": "Symbiosis • Floors 5/7/10/11",
         "color": "#4be89c",
         "stats": "2 HP • 9t • Emerald Tether",
         "ability": "Bonded Slime shields Tamer from melee; cornering Tamer stuns Slime (+4t).",
@@ -283,7 +390,7 @@ WORLD_SPRITE_META: dict[str, tuple[str, str, str]] = {
     "mine.png": ("Black-Iron Mine", "Hazards & Overlays", "1 HP blast hazard • hidden under stone"),
     "trap.png": ("Alarm Spike Trap", "Hazards & Overlays", "Enrages all monsters (-4t) or deals 1 DMG"),
     "vault.png": ("Gilded Dungeon Vault", "Hazards & Overlays", "Requires 1 Key • awards a free Relic"),
-    "flag.png": ("Iron Marker Flag", "Hazards & Overlays", "Finite quiver tactical danger marker"),
+    "flag.png": ("Iron Marker Flag", "Hazards & Overlays", "Finite quiver tactical danger marker (tap to unflag & reveal!)"),
     "overlay_frost.png": ("Permafrost Ice Overlay", "Hazards & Overlays", "Frost Slime refrozen flagstone glaze"),
     "overlay_spore.png": ("Venom Spore Mist", "Hazards & Overlays", "Venom Slime toxic '?' number mask"),
     "tile_stone_0.png": ("Covered Stone Variant 0", "Dungeon Tiles", "Unrevealed dungeon flagstone (base)"),
@@ -339,53 +446,93 @@ FLOOR_BIOMES: list[dict[str, Any]] = [
     },
     {
         "floor": 4,
+        "name": "Shattered Vault of Chains (BOSS 1)",
+        "grid": "13×13",
+        "palette": ["#381030", "#6e1c4a", "#110514"],
+        "accent": "#c78cff",
+        "mood": "Wing 1 Boss Arena — broken amethyst vault lit by imperial magenta crystal ribs and taut dwarven mooring chains.",
+        "enemies": "BOSS 1: Vaelkor, the Chained Colossus + 3 Dwarven Anchors",
+        "ost": "D Minor / Phrygian • 132 BPM (Boss 1: Vaelkor OST)",
+    },
+    {
+        "floor": 5,
         "name": "Fungal Warren",
-        "grid": "12×11",
+        "grid": "11×11",
         "palette": ["#1e2c1a", "#4c2f59", "#09100a"],
         "accent": "#c466ff",
         "mood": "Bioluminescent mushroom tunnels blending toxic amethyst spores with dark forest humus.",
         "enemies": "Venom Slime + Symbiotic Tamer + Burrow Slink",
-        "ost": "F# Lydian-Quirk • 120 BPM (Deku Palace Bounce)",
-    },
-    {
-        "floor": 5,
-        "name": "Cinder Forge",
-        "grid": "13×12",
-        "palette": ["#3b161b", "#69271e", "#140709"],
-        "accent": "#ff7b29",
-        "mood": "Molten dwarven foundry halls; crimson embers, slag iron, and furnace-hot crimson.",
-        "enemies": "Cinder Slimes + Raiders + Gilded Herald",
-        "ost": "E Phrygian • 122 BPM (Fierce Fire Temple)",
+        "ost": "E Phrygian / Warren • 120 BPM (Spore Bounce)",
     },
     {
         "floor": 6,
-        "name": "Sunken Ossuary",
-        "grid": "14×12",
-        "palette": ["#26232e", "#474038", "#0b0a0e"],
-        "accent": "#c8c2d6",
-        "mood": "Bleached-bone crypts of fallen knights; cold slate ash, aged bronze, and weathered iron.",
-        "enemies": "Bone Slimes + Symbiotic Pair + Burrow Slink",
-        "ost": "B Harmonic Minor • 96 BPM (Gothic Shadow Temple)",
+        "name": "Cinder Forge",
+        "grid": "12×12",
+        "palette": ["#3b161b", "#69271e", "#140709"],
+        "accent": "#ff7b29",
+        "mood": "Molten dwarven foundry halls; crimson embers, slag iron, and furnace-hot crimson.",
+        "enemies": "Cinder & Gilded Mimic Slimes + Raiders + Gilded Herald",
+        "ost": "E Phrygian • 122 BPM (Fierce Fire Temple)",
     },
     {
         "floor": 7,
-        "name": "Eclipse Gallery",
-        "grid": "15×13",
-        "palette": ["#201038", "#5c1f7a", "#090412"],
-        "accent": "#e066ff",
-        "mood": "Otherworldly twilit trophy hall lined with vanished vanguard banners and ultraviolet haze.",
-        "enemies": "3 Mixed Slimes + Pack + Burrow Slink + Herald",
-        "ost": "C# Phrygian Dominant • 126 BPM (Twilit Palace)",
+        "name": "Sunken Ossuary",
+        "grid": "13×13",
+        "palette": ["#26232e", "#474038", "#0b0a0e"],
+        "accent": "#c8c2d6",
+        "mood": "Bleached-bone crypts of fallen knights; cold slate ash, aged bronze, and weathered iron.",
+        "enemies": "Bone & Frost Slimes + Symbiotic Pair + Burrow Slink",
+        "ost": "B Harmonic Minor • 96 BPM (Gothic Shadow Temple)",
     },
     {
         "floor": 8,
-        "name": "Hollow Sanctum",
-        "grid": "16×14",
-        "palette": ["#1d142b", "#4f3618", "#07050c"],
+        "name": "The Harmonic Quarry (BOSS 2)",
+        "grid": "14×14",
+        "palette": ["#3b2410", "#784414", "#140a05"],
         "accent": "#f5c542",
-        "mood": "Climax obsidian altar lit by antique sovereign gold against pitch-black eclipse void.",
-        "enemies": "3 Slimes + 2 Symbiotic Pairs + Special Goblins",
-        "ost": "D Dorian Climax • 132 BPM (Heroic Finale)",
+        "mood": "Wing 2 Boss Arena — golden pyrite veins pulsing in 9-turn seismic resonance inside a subterranean quarry pit.",
+        "enemies": "BOSS 2: Kragmora, the Pyrite Maw + Flag-Lockable Shardlings",
+        "ost": "E Phrygian Dom • 126 BPM (Boss 2: Kragmora OST)",
+    },
+    {
+        "floor": 9,
+        "name": "Eclipse Gallery",
+        "grid": "13×13",
+        "palette": ["#201038", "#5c1f7a", "#090412"],
+        "accent": "#e066ff",
+        "mood": "Otherworldly twilit trophy hall lined with vanished vanguard banners and ultraviolet haze.",
+        "enemies": "Cinder, Venom & Gilded Slimes + Raiders + Gilded Herald",
+        "ost": "G Minor 3/4 • 108 BPM (Celestial Harp Waltz)",
+    },
+    {
+        "floor": 10,
+        "name": "Shattered Bastion",
+        "grid": "14×14",
+        "palette": ["#2b182e", "#572638", "#0e0712"],
+        "accent": "#fe5f55",
+        "mood": "Broken war-fortress steeped in burgundy twilight, fractured battlements, and distant march drums.",
+        "enemies": "Bone, Cinder & Frost Slimes + Symbiotic Pair + Special Goblins",
+        "ost": "B Minor • 116 BPM (Martial Bastion March)",
+    },
+    {
+        "floor": 11,
+        "name": "Threshold of the Hollow",
+        "grid": "14×14",
+        "palette": ["#171130", "#3d1b5c", "#06040f"],
+        "accent": "#b892ff",
+        "mood": "Hushed obsidian antechamber trembling with cathedral bells and whispered choir right before the throne.",
+        "enemies": "Bone, Cinder & Venom Slimes + 2 Symbiotic Pairs + Special Goblins",
+        "ost": "F# Phrygian • 98 BPM (Cathedral Dread)",
+    },
+    {
+        "floor": 12,
+        "name": "The Hollow Sanctum (FINAL BOSS)",
+        "grid": "15×15",
+        "palette": ["#2a0b24", "#611430", "#08030c"],
+        "accent": "#ffd166",
+        "mood": "Climax abyssal cathedral drenched in crimson-violet eclipse fire and sovereign gold — the final crucible.",
+        "enemies": "FINAL BOSS: 3-Phase Hollow Sovereign + Marshal + Twin M.E.G.A.s + Vanguard Echoes",
+        "ost": "C# Minor • 138 BPM (Final Boss: Sovereign OST)",
     },
 ]
 
@@ -407,6 +554,30 @@ EXTRA_PALETTES: list[dict[str, Any]] = [
 ]
 
 BGM_META: dict[str, dict[str, str]] = {
+    "bgm_boss_vaelkor.ogg": {
+        "title": "Boss 1 (Floor 4) — Vaelkor, the Chained Colossus",
+        "tag": "BOSS 1 • D MINOR / PHRYGIAN • 132 BPM",
+        "color": "#c78cff",
+        "desc": "Heroic Zelda/Castlevania dragon-slayer duel: urgent low-string ostinato, war-timpani, soaring brass, amethyst harp arpeggios & iron chain accents.",
+    },
+    "bgm_boss_kragmora.ogg": {
+        "title": "Boss 2 (Floor 8) — Kragmora, the Pyrite Maw",
+        "tag": "BOSS 2 • E PHRYGIAN DOM • 126 BPM",
+        "color": "#f5c542",
+        "desc": "Relentless unstoppable ticking-clock quarry behemoth: rhythmic anvil pulse, clockwork clicks, brooding low brass & crystalline pyrite bells.",
+    },
+    "bgm_boss_sovereign.ogg": {
+        "title": "Final Boss (Floor 12) — The Hollow Sovereign",
+        "tag": "FINAL BOSS • C# MINOR • 138 BPM",
+        "color": "#fe5f55",
+        "desc": "Monumental cathedral climax: towering dark pipe-organ chords, haunted spectral choir, driving frantic string arpeggios & crushing war drums.",
+    },
+    "bgm_ending.ogg": {
+        "title": "Game Ending Theme — Return to the Dawn",
+        "tag": "ENDING • D MAJOR • 88 BPM",
+        "color": "#50d890",
+        "desc": "Emotional triumphant anime outro credits score: warm Celtic harp, soaring legato cello & violin resolution, French horn swells & sunlit shimmer.",
+    },
     "bgm_floor_1.ogg": {
         "title": "Floor 1 — Amethyst Crypt",
         "tag": "FLOOR 1 • D DORIAN • 104 BPM",
@@ -426,34 +597,52 @@ BGM_META: dict[str, dict[str, str]] = {
         "desc": "Shimmering water-temple harp cascades and crystal bell harmonics with lush reverb.",
     },
     "bgm_floor_4.ogg": {
-        "title": "Floor 4 — Fungal Warren",
-        "tag": "FLOOR 4 • F# LYDIAN-QUIRK • 120 BPM",
+        "title": "Floor 4 (Standard) — Fungal Warren Theme",
+        "tag": "FLOOR 4/5 • F# LYDIAN-QUIRK • 120 BPM",
         "color": "#c466ff",
         "desc": "Bouncy eccentric warren rhythm echoing Deku Palace intrigue and spore mischief.",
     },
     "bgm_floor_5.ogg": {
-        "title": "Floor 5 — Cinder Forge",
+        "title": "Floor 5 — Cinder Forge / Warren Wing 2",
         "tag": "FLOOR 5 • E PHRYGIAN • 122 BPM",
         "color": "#ff7b29",
         "desc": "Fierce fire-temple drive with metallic anvil percussion and tense half-step motifs.",
     },
     "bgm_floor_6.ogg": {
-        "title": "Floor 6 — Sunken Ossuary",
+        "title": "Floor 6 — Cinder & Ossuary Descent",
         "tag": "FLOOR 6 • B HARMONIC MINOR • 96 BPM",
         "color": "#c8c2d6",
         "desc": "Gothic shadow-temple atmosphere — haunting minor phrasing over hollow crypt acoustics.",
     },
     "bgm_floor_7.ogg": {
-        "title": "Floor 7 — Eclipse Gallery",
+        "title": "Floor 7 — Sunken Ossuary / Twilight Approach",
         "tag": "FLOOR 7 • C# PHRYGIAN DOM • 126 BPM",
         "color": "#e066ff",
-        "desc": "Otherworldly twilit palace tension as the Hollow Sovereign's presence closes in.",
+        "desc": "Otherworldly twilit palace tension as the deeper bosses close in.",
     },
     "bgm_floor_8.ogg": {
-        "title": "Floor 8 — Hollow Sanctum",
+        "title": "Floor 8 (Standard) — Heroic Dorian Surge",
         "tag": "FLOOR 8 • D DORIAN CLIMAX • 132 BPM",
         "color": "#f5c542",
-        "desc": "Driving heroic climax returning to Floor 1's D Dorian root at full endgame intensity.",
+        "desc": "Driving heroic reprise returning to Floor 1's D Dorian root at full mid-campaign intensity.",
+    },
+    "bgm_floor_9.ogg": {
+        "title": "Floor 9 — Eclipse Gallery",
+        "tag": "FLOOR 9 • G MINOR 3/4 • 108 BPM",
+        "color": "#e066ff",
+        "desc": "Mysterious celestial harp & glassy celesta floating in 3/4 waltz over velvety G-minor strings.",
+    },
+    "bgm_floor_10.ogg": {
+        "title": "Floor 10 — Shattered Bastion",
+        "tag": "FLOOR 10 • B MINOR • 116 BPM",
+        "color": "#fe5f55",
+        "desc": "Martial somber lute, velvety low strings, distant bastion march drums & solemn horn lament.",
+    },
+    "bgm_floor_11.ogg": {
+        "title": "Floor 11 — Threshold of the Hollow",
+        "tag": "FLOOR 11 • F# PHRYGIAN • 98 BPM",
+        "color": "#b892ff",
+        "desc": "Ominous quiet tension, pulsing sub-strings, echoing cathedral bells & whispered choir before Floor 12.",
     },
     "bgm_shop.ogg": {
         "title": "Peddler's Camp Shop",
@@ -477,14 +666,29 @@ BGM_META: dict[str, dict[str, str]] = {
 
 SFX_GROUPS: list[tuple[str, str, str, list[tuple[str, str, str]]]] = [
     (
+        "boss_fx",
+        "Boss & Execution FX",
+        "👑",
+        [
+            ("sfx_boss_alert.wav", "Boss Floor Entry Horn", "Dramatic brass war-horn & cathedral warning bell on entering Floors 4, 8, or 12"),
+            ("sfx_boss_spell.wav", "Boss Dark Spell Cast", "Menacing eclipse chime for Sovereign Shrouds, Mirror Rings, and Quiver Tithe"),
+            ("sfx_boss_defeat.wav", "Boss Slain Celebration", "Grand multi-layered triumphant Boss-Slain celebration & crystal shatter"),
+            ("sfx_boss_execute.wav", "Execution Finisher!", "Sekiro / DOOM Eternal-inspired climactic greatsword execution cleave on the Sovereign"),
+            ("sfx_mega_adapt.wav", "M.E.G.A. Adaptive Override", "Heavy metallic armored surge when a 3+ DMG blow triggers permanent armor adaptation"),
+            ("sfx_mega_leap.wav", "M.E.G.A. Kinetic Leap", "Colossal armored jump whoosh & earth-shattering 5×5 tile-scramble slam"),
+        ],
+    ),
+    (
         "tiles_flags",
         "Tiles & Flags",
         "🧱",
         [
             ("sfx_tile_reveal.wav", "Tile Reveal", "Crisp flagstone tap (pitch-escalates along D Dorian reveal streaks)"),
             ("sfx_cascade_pop.wav", "Cascade Flood Pop", "Staggered melodic pop played during 0-tile flood-fill openings"),
-            ("sfx_flag_place.wav", "Flag Place", "Iron stake thud when placing a tactical danger marker"),
-            ("sfx_flag_remove.wav", "Flag Remove", "Quick metallic pull when reclaiming a flag back to quiver"),
+            ("sfx_flag_place.wav", "Flag Place (Covered Tile)", "Iron stake thud when placing a tactical danger marker on an unrevealed stone"),
+            ("sfx_flag_remove.wav", "Flag Remove (Covered Tile)", "Quick metallic pull when reclaiming a flag (or tapping to unflag & reveal)"),
+            ("sfx_flag_cleared_place.wav", "Cleared-Tile Flag Place", "Distinct crisp bright chime when placing a gold/cyan marker flag on an already-cleared tile (Shardling lock!)"),
+            ("sfx_flag_cleared_remove.wav", "Cleared-Tile Flag Remove", "Distinct light metallic pluck when picking up a marker flag from a cleared tile"),
             ("sfx_flag_empty.wav", "Flag Quiver Empty", "Hollow clack warning when attempting to place with 0 flags left"),
             ("sfx_mine_boom.wav", "Black-Iron Mine Boom", "Heavy detonation blast when triggering an unflagged mine"),
             ("sfx_trap_alarm.wav", "Alarm Spike Trap", "Tritone clamor-bell chime that enrages every monster (-4t)"),
@@ -517,7 +721,7 @@ SFX_GROUPS: list[tuple[str, str, str, list[tuple[str, str, str]]]] = [
         [
             ("sfx_goblin_wake.wav", "Goblin Alert / Pack Wake", "Mischievous cackle-chirp when waking a goblin or entire pack"),
             ("sfx_goblin_steal.wav", "Goblin Gold Heist", "Snatched coin-pouch rattle as a goblin executes an escalating raid"),
-            ("sfx_goblin_die.wav", "Goblin Slain & Bounty Drop", "Defeat yelp + loot sack spill returning 100% stolen gold"),
+            ("sfx_goblin_die.wav", "Goblin Slain & Bounty Drop (v2.0 Crisp)", "Refreshed non-farty crisp comic goblin 'yek!' + bouncing loot-sack coin spill returning 100% stolen gold"),
             ("sfx_goblin_burrow.wav", "Burrow Slink Tunnel Escape", "Earth-crumble dig-away as Burrow Slink permanently vanishes on Raid 3"),
             ("sfx_goblin_bribe.wav", "Gilded Herald Greed Horn", "Tarnished brass horn blast waking sleepers & slashing Slimes -2t"),
             ("sfx_relic_pilfer.wav", "Relic Pilfered!", "Alarming snatch sting when an ignored goblin steals an owned Relic"),
@@ -535,7 +739,7 @@ SFX_GROUPS: list[tuple[str, str, str, list[tuple[str, str, str]]]] = [
             ("sfx_reroll.wav", "Shop Reroll", "Crisp wooden dice/stock shuffle when refreshing shop shelves"),
             ("sfx_shop_nope.wav", "Insufficient Gold / Nope", "Soft low buzzer when clicking an item you cannot afford"),
             ("sfx_anvil_forge.wav", "Merchant Anvil Forge (+1)", "Ringing blacksmith hammer-on-anvil strike upgrading to Masterwork +1"),
-            ("sfx_legendary_buy.wav", "Black Market Legendary Buy", "Mythic chord shimmer when claiming a Floor 5–8 Legendary Relic"),
+            ("sfx_legendary_buy.wav", "Black Market Legendary Buy", "Mythic chord shimmer when claiming a Floor 5–12 Legendary Relic"),
             ("sfx_relic_pop.wav", "Relic Trigger Pop", "Snappy Balatro-style trigger pop (pitch-escalates on chained triggers)"),
         ],
     ),
@@ -547,11 +751,11 @@ SFX_GROUPS: list[tuple[str, str, str, list[tuple[str, str, str]]]] = [
             ("sfx_ui_hover.wav", "UI Hover Tick", "Subtle soft tick when hovering buttons or shop cards"),
             ("sfx_ui_click.wav", "UI Click", "Tactile stone/parchment click on button activation"),
             ("sfx_trace_found.wav", "Lore Trace Discovered", "Atmospheric harp whisper when uncovering a dungeon journal fragment"),
-            ("sfx_typewriter_tick.wav", "Cutscene Typewriter Tick", "Crisp narration character tick during intro cutscene dialogue"),
+            ("sfx_typewriter_tick.wav", "Cutscene Typewriter Tick", "Crisp narration character tick during intro & outro cutscene dialogue"),
             ("sfx_cutscene_ambush.wav", "Cutscene Eclipse Ambush", "Violent violet thunder crack & sub-bass drop in Intro Shot 03"),
             ("sfx_cutscene_heartbeat.wav", "Cutscene Slow Heartbeat", "Deep cinematic double-thump during fallen POV blackout"),
             ("sfx_floor_clear.wav", "Floor Cleared Fanfare", "Triumphant ascending modal flourish upon clearing every safe tile"),
-            ("sfx_victory.wav", "Run Victory Fanfare", "Grand 8-floor conquest fanfare after conquering Hollow Sanctum"),
+            ("sfx_victory.wav", "Run Victory Fanfare", "Grand 12-floor conquest fanfare after executing the Hollow Sovereign"),
             ("sfx_gameover.wav", "Game Over Dirge", "Somber descending cadence when Sir Aldric falls in the crypt"),
         ],
     ),
@@ -724,14 +928,14 @@ def encode_audio_mp3_data_uri(path: Path, kind: str) -> str:
     """Transcodes audio in memory to universal MP3 (audio/mpeg) for self-contained artifact playback.
 
     NEVER modifies source files in assets/audio/.
-    - BGM: 64 kbps stereo 44.1 kHz MP3
-    - SFX: 96 kbps original channel layout 44.1 kHz MP3
+    - BGM: 56 kbps stereo 44.1 kHz MP3
+    - SFX: 80 kbps original channel layout 44.1 kHz MP3
     """
     key = (f"mp3:{kind}", str(path.resolve()))
     if key in _DATA_URI_CACHE:
         return _DATA_URI_CACHE[key]
 
-    bitrate = 64000 if kind == "bgm" else 96000
+    bitrate = 56000 if kind == "bgm" else 80000
     rate = 44100
 
     if av is not None:
@@ -763,7 +967,7 @@ def encode_audio_mp3_data_uri(path: Path, kind: str) -> str:
     # Fallback: ffmpeg CLI if present
     if shutil.which("ffmpeg"):
         channels = "2" if kind == "bgm" else "1"
-        br = "64k" if kind == "bgm" else "96k"
+        br = "56k" if kind == "bgm" else "80k"
         res = subprocess.run(
             ["ffmpeg", "-v", "error", "-i", str(path), "-vn", "-ar", str(rate), "-ac", channels, "-b:a", br, "-f", "mp3", "pipe:1"],
             capture_output=True,
@@ -828,6 +1032,8 @@ def pretty_name(filename: str, strip_prefix: str = "") -> str:
 
 def infer_sfx_group(filename: str) -> str:
     low = filename.lower()
+    if any(k in low for k in ("boss", "mega", "execute")):
+        return "boss_fx"
     if any(k in low for k in ("tile", "cascade", "flag", "mine", "trap", "scan", "defuse", "vault")):
         return "tiles_flags"
     if any(k in low for k in ("slime", "frost", "cinder", "venom", "bone", "mimic", "shield", "heal")):
@@ -1016,7 +1222,10 @@ def collect_art_data(
     concept_dir = repo_dir / "docs" / "concept_art"
     concept_files = sorted(
         f for f in concept_dir.iterdir()
-        if f.is_file() and f.suffix.lower() in IMAGE_EXTS and not f.name.startswith("anime_")
+        if f.is_file()
+        and f.suffix.lower() in IMAGE_EXTS
+        and not f.name.startswith("anime_")
+        and not f.name.startswith("outro_")
     )
     order_keys = list(CONCEPT_ART_META.keys())
     concept_files.sort(key=lambda p: (order_keys.index(p.name) if p.name in order_keys else 999, p.name))
@@ -1037,16 +1246,26 @@ def collect_art_data(
             "exists": True,
         })
 
-    # 1b. Anime Keyframes (prefer repo docs/concept_art/, fallback to artifact_dir in artifact mode)
+    # 1b. Anime Intro Keyframes (prefer repo docs/concept_art/, fallback to artifact_dir in artifact mode; ignore raw anime_outro_*)
     repo_anime: dict[str, Path] = {}
     art_anime: dict[str, Path] = {}
     if concept_dir.exists():
         for p in sorted(concept_dir.iterdir()):
-            if p.is_file() and p.suffix.lower() in IMAGE_EXTS and p.name.startswith("anime_"):
+            if (
+                p.is_file()
+                and p.suffix.lower() in IMAGE_EXTS
+                and p.name.startswith("anime_")
+                and not p.name.startswith("anime_outro_")
+            ):
                 repo_anime[p.name] = p
     if mode == "artifact" and artifact_dir and artifact_dir.exists():
         for p in sorted(artifact_dir.iterdir()):
-            if p.is_file() and p.suffix.lower() in IMAGE_EXTS and p.name.startswith("anime_"):
+            if (
+                p.is_file()
+                and p.suffix.lower() in IMAGE_EXTS
+                and p.name.startswith("anime_")
+                and not p.name.startswith("anime_outro_")
+            ):
                 art_anime[p.name] = p
 
     all_found_anime: dict[str, Path] = {**art_anime, **repo_anime}
@@ -1090,7 +1309,7 @@ def collect_art_data(
                 "exists": False,
             })
 
-    # Any extra anime_* files beyond the known 6 slots
+    # Any extra anime_* files beyond the known 6 slots (excluding raw anime_outro_*)
     for name, p in sorted(all_found_anime.items()):
         if name not in used_anime_files:
             anime_frames.append({
@@ -1106,14 +1325,55 @@ def collect_art_data(
                 "exists": True,
             })
 
+    # 1c. Anime Outro Cutscene Keyframes (3 / 3 Active — sourced cleanly from docs/concept_art/outro_*.jpg)
+    repo_outro: dict[str, Path] = {}
+    if concept_dir.exists():
+        for p in sorted(concept_dir.iterdir()):
+            if p.is_file() and p.suffix.lower() in IMAGE_EXTS and p.name.startswith("outro_"):
+                repo_outro[p.name] = p
+
+    outro_frames: list[dict[str, Any]] = []
+    for slot in ANIME_OUTRO_SLOT_META:
+        prefixes = slot["prefixes"]
+        repo_matches = [p for name, p in sorted(repo_outro.items()) if any(name.startswith(px) for px in prefixes)]
+        chosen = repo_matches[-1] if repo_matches else None
+        if chosen is not None:
+            outro_frames.append({
+                "id": f"outro:{slot['id']}",
+                "filename": chosen.name,
+                "src": concept_src(chosen),
+                "title": slot["title"],
+                "tag": slot["act"],
+                "accent": slot["accent"],
+                "desc": slot["desc"],
+                "size": get_image_size(chosen),
+                "kb": round(chosen.stat().st_size / 1024),
+                "exists": True,
+            })
+        else:
+            outro_frames.append({
+                "id": f"outro:{slot['id']}",
+                "filename": f"{prefixes[0]}*.jpg",
+                "src": "",
+                "title": slot["title"],
+                "tag": slot["act"],
+                "accent": slot["accent"],
+                "desc": slot["desc"],
+                "size": "Hook Ready",
+                "kb": 0,
+                "exists": False,
+            })
+
     # 2. Sprites (assets/sprites/*.png)
     sprites_dir = repo_dir / "assets" / "sprites"
     all_sprites = sorted(f for f in sprites_dir.iterdir() if f.is_file() and f.suffix.lower() == ".png")
 
+    boss_order = list(BOSS_SPRITE_META.keys())
     slime_order = list(SLIME_SPRITE_META.keys())
     goblin_order = list(GOBLIN_SPRITE_META.keys())
     world_order = list(WORLD_SPRITE_META.keys())
 
+    bosses: list[dict[str, Any]] = []
     slimes: list[dict[str, Any]] = []
     goblins: list[dict[str, Any]] = []
     world_sprites: list[dict[str, Any]] = []
@@ -1124,7 +1384,20 @@ def collect_art_data(
         name = f.name
         size = get_image_size(f)
         src = sprite_src(f)
-        if name.startswith("slime_"):
+        if name in BOSS_SPRITE_META or name.startswith(("boss_", "enemy_", "echo_")):
+            m = BOSS_SPRITE_META.get(name, {})
+            bosses.append({
+                "id": f"sprite:{name}",
+                "filename": name,
+                "src": src,
+                "name": m.get("name", pretty_name(name)),
+                "variant": m.get("variant", "Boss / Crucible Sprite"),
+                "color": m.get("color", "#c78cff"),
+                "stats": m.get("stats", "Boss Expansion Sprite"),
+                "ability": m.get("ability", "v2.0 Boss Expansion pixel-art sprite."),
+                "size": size,
+            })
+        elif name.startswith("slime_"):
             m = SLIME_SPRITE_META.get(name, {})
             slimes.append({
                 "id": f"sprite:{name}",
@@ -1157,11 +1430,12 @@ def collect_art_data(
             is_leg = bool(d.get("legendary", False))
             is_cons = bool(d.get("consumable", False))
             group = "legendary" if is_leg else ("instant" if is_cons else "standard")
+            relic_name = "Aegis Greatshield" if name == "relic_aegis_buckler.png" else d.get("name", pretty_name(name, "relic_"))
             relics.append({
                 "id": f"relic:{name}",
                 "filename": name,
                 "src": src,
-                "name": d.get("name", pretty_name(name, "relic_")),
+                "name": relic_name,
                 "rarity": rarity,
                 "group": group,
                 "cost": d.get("cost", 30),
@@ -1200,6 +1474,7 @@ def collect_art_data(
                 "size": size,
             })
 
+    bosses.sort(key=lambda x: (boss_order.index(x["filename"]) if x["filename"] in boss_order else 999, x["filename"]))
     slimes.sort(key=lambda x: (slime_order.index(x["filename"]) if x["filename"] in slime_order else 999, x["filename"]))
     goblins.sort(key=lambda x: (goblin_order.index(x["filename"]) if x["filename"] in goblin_order else 999, x["filename"]))
     world_sprites.sort(key=lambda x: (world_order.index(x["filename"]) if x["filename"] in world_order else 999, x["filename"]))
@@ -1234,6 +1509,8 @@ def collect_art_data(
         "mode": mode,
         "concepts": concepts,
         "anime_frames": anime_frames,
+        "outro_frames": outro_frames,
+        "bosses": bosses,
         "slimes": slimes,
         "goblins": goblins,
         "world_sprites": world_sprites,
@@ -1246,6 +1523,9 @@ def collect_art_data(
             "concepts": len(concepts),
             "anime_live": sum(1 for a in anime_frames if a["exists"]),
             "anime_total": len(anime_frames),
+            "outro_live": sum(1 for a in outro_frames if a["exists"]),
+            "outro_total": len(outro_frames),
+            "bosses": len(bosses),
             "slimes": len(slimes),
             "goblins": len(goblins),
             "world_sprites": len(world_sprites),
@@ -1377,9 +1657,9 @@ def render_art_board(data: dict[str, Any]) -> str:
     built_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     data_json = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
 
-    total_wired = c["concepts"] + c["anime_live"] + c["sprites_total"] + c["journal"]
+    total_wired = c["concepts"] + c["anime_live"] + c["outro_live"] + c["sprites_total"] + c["journal"]
     anime_badge = (
-        f'{c["anime_live"]} Live Anime Keyframes'
+        f'{c["anime_live"]} Intro + {c["outro_live"]} Outro Keyframes'
         if c["anime_live"] > 0
         else f'{c["anime_total"]} Anime Hooks Ready'
     )
@@ -1403,13 +1683,13 @@ def render_art_board(data: dict[str, Any]) -> str:
     <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
       <div class="space-y-1.5">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--border)] text-[var(--muted-foreground)]">DELVESWEEPER • ART DIRECTION WALL</span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--border)] text-[var(--muted-foreground)]">DELVESWEEPER • ART DIRECTION WALL • v2.0</span>
           <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--primary)] text-[var(--primary)]">{html.escape(anime_badge)}</span>
           <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--success)] text-[var(--success)]">{total_wired} ASSETS WIRED</span>
         </div>
         <h1 class="text-2xl font-bold tracking-tight">Delvesweeper — Studio Art Board &amp; Asset Gallery</h1>
         <p class="text-sm text-[var(--muted-foreground)]">
-          Concept art &amp; anime intro keyframes, crisp pixel-art enemy &amp; tile spritesheets, all {c["relics"]} relics + {c["supplies"]} supplies, {c["journal"]} parchment journal illustrations, and 8-floor biome palettes. Click any image to inspect full-size.
+          Concept art, 6 helmeted/Overlord anime intro keyframes + 3-shot anime victory outro, {c["bosses"]} Boss/M.E.G.A./Echo sprites, Slimes, Goblins, tiles, all {c["relics"]} relics + {c["supplies"]} supplies, {c["journal"]} journal illustrations, and 12-floor biome palettes. Click any image to inspect full-size.
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2 shrink-0 text-xs">
@@ -1434,7 +1714,7 @@ def render_art_board(data: dict[str, Any]) -> str:
       <span class="text-[var(--muted-foreground)] font-semibold uppercase tracking-wider">Studio Boards:</span>
       <a href="./design_board.html" class="px-3 py-1 rounded-full border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] transition">📐 Design Board →</a>
       <span class="px-3 py-1 rounded-full border border-[var(--primary)] bg-[var(--card)] font-bold text-[var(--primary)]">🎨 Art Direction Board (Current)</span>
-      <a href="./sound_board.html" class="px-3 py-1 rounded-full border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] transition">🎵 Sound Design Board (55 Tracks) →</a>
+      <a href="./sound_board.html" class="px-3 py-1 rounded-full border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] transition">🎵 Sound Design Board (70 Tracks) →</a>
     </div>""" if data["mode"] == "repo" else "")}
 
     <!-- Copy Toast & Fallback Drawer -->
@@ -1450,10 +1730,10 @@ def render_art_board(data: dict[str, Any]) -> str:
     <div class="tab-list" role="tablist" focusgroup="tablist nomemory" aria-label="Art board sections">
       <button type="button" role="tab" id="tab-concepts" aria-selected="true" focusgroupstart
               class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer"
-              data-tab="concepts">🎨 1. Concept Art &amp; Keyframes ({c["concepts"] + c["anime_live"]})</button>
+              data-tab="concepts">🎨 1. Concept Art &amp; Keyframes ({c["concepts"] + c["anime_live"] + c["outro_live"]})</button>
       <button type="button" role="tab" id="tab-enemies" aria-selected="false"
               class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer"
-              data-tab="enemies">👾 2. Enemies, Hazards &amp; Tiles ({c["slimes"] + c["goblins"] + c["world_sprites"]})</button>
+              data-tab="enemies">👾 2. Bosses, Enemies &amp; Tiles ({c["bosses"] + c["slimes"] + c["goblins"] + c["world_sprites"]})</button>
       <button type="button" role="tab" id="tab-relics" aria-selected="false"
               class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer"
               data-tab="relics">🗡️ 3. Relics &amp; Supplies ({c["relics"] + c["supplies"]})</button>
@@ -1462,18 +1742,18 @@ def render_art_board(data: dict[str, Any]) -> str:
               data-tab="journal">📜 4. Field Journal ({c["journal"]})</button>
       <button type="button" role="tab" id="tab-biomes" aria-selected="false"
               class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer"
-              data-tab="biomes">🌈 5. 8-Floor Biomes &amp; Palettes ({c["biomes"]})</button>
+              data-tab="biomes">🌈 5. 12-Floor Biomes &amp; Palettes ({c["biomes"]})</button>
     </div>
 
     <!-- PANEL 1: CONCEPT ART & KEYFRAMES -->
     <section id="panel-concepts" role="tabpanel" aria-labelledby="tab-concepts">
       <div class="space-y-6">
-        <!-- Anime Keyframes -->
+        <!-- Anime Intro Keyframes -->
         <div class="bg-[var(--card)] border border-[var(--primary)]/50 rounded-xl p-5 space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
-              <span class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">ANIME INTRO CUTSCENE • KEYFRAME SEQUENCE</span>
-              <h2 class="text-lg font-bold mt-0.5">Anime Cutscene Keyframes (Act 1 – Act 4)</h2>
+              <span class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">ANIME INTRO CUTSCENE • HELMETED KNIGHT &amp; OVERLORD SOVEREIGN</span>
+              <h2 class="text-lg font-bold mt-0.5">Anime Intro Keyframes (Act 1 – Act 4)</h2>
               <p class="text-sm text-[var(--muted-foreground)]">
                 Auto-discovered by <code>tools/build_boards.py</code>. Click any keyframe for full-screen Lightbox inspection and leave shot-specific art direction notes below.
               </p>
@@ -1481,6 +1761,21 @@ def render_art_board(data: dict[str, Any]) -> str:
             <span class="px-2.5 py-1 rounded-full text-xs font-semibold border border-[var(--primary)] text-[var(--primary)] shrink-0">{c["anime_live"]} / {c["anime_total"]} Active</span>
           </div>
           <div id="anime-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+
+        <!-- Anime Outro Cutscene Keyframes -->
+        <div class="bg-[var(--card)] border border-[var(--warning)]/50 rounded-xl p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-[var(--warning)]">ANIME VICTORY OUTRO CUTSCENE • v2.0 FINALE SEQUENCE</span>
+              <h2 class="text-lg font-bold mt-0.5">Anime Outro Cutscene Keyframes (Execution → Vanguard Freed → Dawn)</h2>
+              <p class="text-sm text-[var(--muted-foreground)]">
+                Climactic 3-shot cel-shaded victory sequence played after executing the Hollow Sovereign on Floor 12, scored by <code>bgm_ending.ogg</code>.
+              </p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-semibold border border-[var(--warning)] text-[var(--warning)] shrink-0">{c["outro_live"]} / {c["outro_total"]} Active</span>
+          </div>
+          <div id="outro-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
         </div>
 
         <!-- Core Concept Art & Storyboards -->
@@ -1501,9 +1796,23 @@ def render_art_board(data: dict[str, Any]) -> str:
       </div>
     </section>
 
-    <!-- PANEL 2: ENEMY SPRITESHEET SHOWCASE -->
+    <!-- PANEL 2: BOSSES, ENEMIES & TILES SHOWCASE -->
     <section id="panel-enemies" role="tabpanel" aria-labelledby="tab-enemies" hidden="until-found">
       <div class="space-y-6">
+        <div class="bg-[var(--card)] border border-[var(--primary)]/60 rounded-xl p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">v2.0 BOSS EXPANSION • {c["bosses"]} PIXEL-ART SPRITES</span>
+              <h2 class="text-lg font-bold mt-0.5">👑 Bosses, M.E.G.A. &amp; Vanguard Echoes ({c["bosses"]})</h2>
+              <p class="text-sm text-[var(--muted-foreground)]">
+                Floors 4, 8 &amp; 12 Boss spritesheets: Vaelkor (64×64) &amp; Anchor Pylons, Kragmora (48×48) &amp; Shardlings, Hollow Sovereign (48×48), Eclipse Marshal, M.E.G.A. Automaton (48×48), Corrupted Vanguard Echoes (Bren, Mira, Veyra), and the Cleared-Tile Tactical Flag!
+              </p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-semibold border border-[var(--success)] text-[var(--success)] shrink-0">NEW IN v2.0</span>
+          </div>
+          <div id="boss-sprite-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </div>
+
         <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
@@ -1590,15 +1899,15 @@ def render_art_board(data: dict[str, Any]) -> str:
       </div>
     </section>
 
-    <!-- PANEL 5: 8-FLOOR BIOME PALETTES -->
+    <!-- PANEL 5: 12-FLOOR BIOME PALETTES -->
     <section id="panel-biomes" role="tabpanel" aria-labelledby="tab-biomes" hidden="until-found">
       <div class="space-y-5">
         <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
           <div>
-            <span class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">SWIRL SHADER &amp; ATMOSPHERIC PROGRESSION</span>
-            <h2 class="text-lg font-bold mt-0.5">8-Floor Biome Palettes &amp; Visual Direction</h2>
+            <span class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">SWIRL SHADER &amp; ATMOSPHERIC PROGRESSION • 3 WINGS + 3 BOSS ARENAS</span>
+            <h2 class="text-lg font-bold mt-0.5">12-Floor Biome Palettes &amp; Visual Direction</h2>
             <p class="text-sm text-[var(--muted-foreground)]">
-              Exact 3-stop shader palettes from <code>scripts/main.gd</code> (Primary Swirl, Secondary Glow, Deep Void). Click any color chip to copy its <code>#HEX</code> code!
+              Exact 3-stop shader palettes from <code>scripts/main.gd</code> (Primary Swirl, Secondary Glow, Deep Void) across all 12 campaign floors. Click any color chip to copy its <code>#HEX</code> code!
             </p>
           </div>
           <div id="biome-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
@@ -1868,20 +2177,26 @@ def render_art_board(data: dict[str, Any]) -> str:
 
     const animeGrid = document.getElementById('anime-grid');
     ART_DATA.anime_frames.forEach(item => animeGrid.appendChild(renderConceptCard(item)));
+    const outroGrid = document.getElementById('outro-grid');
+    if (outroGrid && Array.isArray(ART_DATA.outro_frames)) {{
+      ART_DATA.outro_frames.forEach(item => outroGrid.appendChild(renderConceptCard(item)));
+    }}
     const conceptGrid = document.getElementById('concept-grid');
     ART_DATA.concepts.forEach(item => conceptGrid.appendChild(renderConceptCard(item)));
-    renderSectionNote('section-note-concepts', 'concepts', 'Concept Art & Keyframes');
+    renderSectionNote('section-note-concepts', 'concepts', 'Concept Art, Intro & Outro Keyframes');
 
-    // 2. Render Enemy & World Sprites
+    // 2. Render Boss, Enemy & World Sprites
     function renderEnemyCard(item) {{
       const card = document.createElement('article');
       card.className = 'art-card rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 flex flex-col space-y-3';
       card.style.borderTopColor = item.color;
       card.style.borderTopWidth = '3px';
+      const isLarge = item.size && (item.size.startsWith('64') || item.size.startsWith('48'));
+      const pxBase = item.size && item.size.startsWith('64') ? 42 : (item.size && item.size.startsWith('48') ? 36 : 32);
       card.innerHTML = `
         <div class="flex items-start gap-3.5">
-          <button type="button" class="lb-trigger sprite-stage rounded-xl border border-[var(--border)] p-3 flex items-center justify-center shrink-0 cursor-zoom-in" style="min-width:104px;min-height:104px;">
-            <img src="${{esc(item.src)}}" alt="${{esc(item.name)}}" data-pixel-base="32" class="pixel-art" style="width:96px;height:96px;" />
+          <button type="button" class="lb-trigger sprite-stage rounded-xl border border-[var(--border)] p-3 flex items-center justify-center shrink-0 cursor-zoom-in" style="min-width:${{isLarge ? 112 : 104}}px;min-height:${{isLarge ? 112 : 104}}px;">
+            <img src="${{esc(item.src)}}" alt="${{esc(item.name)}}" data-pixel-base="${{pxBase}}" class="pixel-art" style="width:${{isLarge ? 104 : 96}}px;height:${{isLarge ? 104 : 96}}px;" />
           </button>
           <div class="min-w-0 space-y-1">
             <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border" style="border-color:${{esc(item.color)}};color:${{esc(item.color)}}">${{esc(item.variant)}}</span>
@@ -1901,6 +2216,10 @@ def render_art_board(data: dict[str, Any]) -> str:
       return card;
     }}
 
+    const bossGrid = document.getElementById('boss-sprite-grid');
+    if (bossGrid && Array.isArray(ART_DATA.bosses)) {{
+      ART_DATA.bosses.forEach(b => bossGrid.appendChild(renderEnemyCard(b)));
+    }}
     const slimeGrid = document.getElementById('slime-sprite-grid');
     ART_DATA.slimes.forEach(s => slimeGrid.appendChild(renderEnemyCard(s)));
     const goblinGrid = document.getElementById('goblin-sprite-grid');
@@ -2121,7 +2440,7 @@ def render_art_board(data: dict[str, Any]) -> str:
         showToast(`Copied color swatch ${{hex.toUpperCase()}} to clipboard!`, '');
       }});
     }});
-    renderSectionNote('section-note-biomes', 'biomes', '8-Floor Biome Palettes & Visual Direction');
+    renderSectionNote('section-note-biomes', 'biomes', '12-Floor Biome Palettes & Visual Direction');
 
     // Copy Art Notes for Chat
     const toast = document.getElementById('art-copy-toast');
@@ -2158,11 +2477,11 @@ def render_art_board(data: dict[str, Any]) -> str:
         itemLines.push(`- ${{tag}} **${{label}}**${{n ? ': ' + n : ''}}`);
       }}
       const secNames = {{
-        concepts: 'Concept Art & Keyframes',
-        enemies: 'Enemies, Hazards & Tiles',
+        concepts: 'Concept Art, Intro & Outro Keyframes',
+        enemies: 'Bosses, Enemies, Hazards & Tiles',
         relics: 'Items, Relics & Supplies',
         journal: 'Field Journal Illustrations',
-        biomes: '8-Floor Biome Palettes',
+        biomes: '12-Floor Biome Palettes',
       }};
       const secLines = [];
       for (const [k, v] of Object.entries(state.sectionNotes)) {{
@@ -2320,7 +2639,7 @@ def render_sound_board(data: dict[str, Any]) -> str:
             <span class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">OST • {c["bgm"]} SEAMLESS BGM LOOPS</span>
             <h2 class="text-lg font-bold mt-0.5">🎵 Background Music Soundtrack</h2>
             <p class="text-sm text-[var(--muted-foreground)]">
-              8 unique per-floor modal themes (Floors 1–8), Peddler's Shop waltz, peaceful Journal/Bestiary solo harp, and orchestral Intro Cutscene score. Loop is ON by default for BGM.
+              3 bespoke Boss OSTs (Vaelkor F4, Kragmora F8, Hollow Sovereign F12), emotional Game Ending Theme, 11 per-floor dungeon themes (Floors 1–11), Peddler's Shop waltz, peaceful Journal/Bestiary solo harp, and Intro Cutscene score. Loop is ON by default for BGM.
             </p>
           </div>
         </div>
