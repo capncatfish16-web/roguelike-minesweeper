@@ -1187,15 +1187,15 @@ func test_hidden_bestiary_changelog_and_eco() -> void:
 		check(String(shown_e.get("tips", "")) == String(Bestiary.ENTRIES[bid]["tips"]),
 				"%s reveals full tactical tips once defeated" % bid)
 
-	# 2. ChangelogData v2.0.0 & SaveManager meta profile roundtrip
-	check(ChangelogData.CURRENT_VERSION == "2.0.0", "ChangelogData.CURRENT_VERSION is 2.0.0")
-	check(ChangelogData.has_unseen_update("1.4.0"), "1.4.0 detects unseen 2.0.0 update")
-	check(not ChangelogData.has_unseen_update("2.0.0"), "2.0.0 has no unseen update")
+	# 2. ChangelogData v2.0.1 & SaveManager meta profile roundtrip
+	check(ChangelogData.CURRENT_VERSION == "2.0.1", "ChangelogData.CURRENT_VERSION is 2.0.1")
+	check(ChangelogData.has_unseen_update("2.0.0"), "2.0.0 detects unseen 2.0.1 update")
+	check(not ChangelogData.has_unseen_update("2.0.1"), "2.0.1 has no unseen update")
 	var tmp_meta := "user://test_meta_v2_roundtrip.json"
 	SaveManager.clear_save(tmp_meta)
 	check(SaveManager.get_last_seen_changelog(tmp_meta) == "", "fresh meta has empty last_seen_changelog")
-	check(SaveManager.mark_changelog_seen("2.0.0", tmp_meta), "mark_changelog_seen succeeds")
-	check(SaveManager.get_last_seen_changelog(tmp_meta) == "2.0.0", "changelog version roundtrips")
+	check(SaveManager.mark_changelog_seen("2.0.1", tmp_meta), "mark_changelog_seen succeeds")
+	check(SaveManager.get_last_seen_changelog(tmp_meta) == "2.0.1", "changelog version roundtrips")
 	check(SaveManager.mark_boss_defeated("vaelkor", tmp_meta), "mark_boss_defeated(vaelkor) succeeds")
 	check(SaveManager.mark_boss_defeated("kragmora", tmp_meta), "mark_boss_defeated(kragmora) succeeds")
 	check(SaveManager.is_boss_defeated("vaelkor", tmp_meta) and SaveManager.is_boss_defeated("kragmora", tmp_meta),

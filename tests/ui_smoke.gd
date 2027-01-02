@@ -219,9 +219,52 @@ func _process(_delta: float) -> bool:
 		92:
 			_shot("21_outro_cutscene")
 			main.outro.stop_and_finish()
+			# 13. v2.0.1 Desktop Starting Relic horizontal 3-card row (1280x720)!
+			root.size = Vector2i(1280, 720)
+			main._apply_responsive_layout()
+			run.start_run()
+			main._refresh()
+		98:
+			_shot("22_desktop_pick_fixed")
+			# 14. v2.0.1 Desktop Floor 1 Spoils on tighter 1280x680 browser height!
+			root.size = Vector2i(1280, 680)
+			main._apply_responsive_layout()
+			run.relics = ["scanner"]
+			run.floor_index = 0
+			run.gold = 50
+			run.last_cashout = {"base": 10, "interest": 6, "flag_bonus": 0, "total": 16}
+			run.choices.assign(["warhammer", "aegis_buckler", "bandage"])
+			run._set_state(RunController.State.REWARD)
+			main._refresh()
+		104:
+			_shot("23_desktop_spoils_fixed")
+			# 15. v2.0.1 Mobile 360x780 Intro Cutscene (exact 16:9 uncropped + zero clipped text/Skip)!
+			root.size = Vector2i(360, 780)
+			main._apply_responsive_layout()
+			main.overlay.visible = false
+			main.intro.play(main.audio)
+			main.intro.jump_to_shot(1, 0.55)
+		110:
+			_shot("24_mobile_intro_360x780")
+			main.intro.stop_and_finish()
+			# 16. v2.0.1 Mobile 360x780 Floor 4 Vaelkor Boss (compact 2-row HUD + compact Boss bar + spacious board)!
+			run.relics = ["heart_locket", "scanner", "healing_herb", "merchant_ledger", "lantern_echoes", "bomb_suit", "aegis_buckler"]
+			run.upgraded_relics["scanner"] = true
+			run.gold = 26
+			run.keys = 3
+			run.floor_index = 3
+			run.start_floor()
+			run.primary_action(Vector2i(1, 1))
+			_clear_banners()
+			main._apply_responsive_layout()
+			main._refresh()
+			main.board_view.queue_redraw()
+		116:
+			_shot("25_mobile_boss_vaelkor_360x780")
+			root.size = Vector2i(1280, 720)
 			SaveManager.clear_save()
 			_restore_meta()
-			print("UI smoke (v2.0 Intro + Save + Codex + Mobile + Changelog + 3 Bosses + Shop/Inspector + Anime Outro) OK")
+			print("UI smoke (v2.0.1 Desktop Pick/Spoils + Mobile 360x780 Intro & Boss + All v2.0 Screens) OK")
 			return true
 	return false
 

@@ -1214,9 +1214,9 @@ func _draw_soul_vault(c: Cell, r: Rect2, hovered: bool) -> void:
 		draw_line(Vector2(bx, r.position.y + 3.0), Vector2(bx, r.end.y - 3.0), bar_col, maxf(1.5, s * 0.055))
 	draw_rect(r.grow(-1.5), Color("f5c542") if hovered else Color("c78cff", 0.92), false, 2.2)
 
-	# Bottom-right payload badge (★ for relic, +⚑ for flags)
-	var fs := maxi(9, int(s * 0.26))
-	var badge := "★" if c.vault_relic_id != "" else "+%d⚑" % maxi(1, c.vault_flags)
+	# Bottom-right payload badge (REL for relic, +F for flags)
+	var fs := maxi(9, int(s * 0.24))
+	var badge := "REL" if c.vault_relic_id != "" else "+%dF" % maxi(1, c.vault_flags)
 	var bpos := Vector2(r.position.x, r.end.y - s * 0.06)
 	draw_string_outline(_font, bpos, badge, HORIZONTAL_ALIGNMENT_RIGHT, s - s * 0.08, fs, 4, Color("0d051a"))
 	draw_string(_font, bpos, badge, HORIZONTAL_ALIGNMENT_RIGHT, s - s * 0.08, fs, Color("ffd166"))
@@ -1313,7 +1313,7 @@ func _draw_special_enemy(_b: Board, c: Cell, p: Vector2i, r: Rect2, hovered: boo
 		draw_string_outline(_font, dpos, dmg_txt, HORIZONTAL_ALIGNMENT_LEFT, s, fs, 4, Color("0d0514"))
 		draw_string(_font, dpos, dmg_txt, HORIZONTAL_ALIGNMENT_LEFT, s, fs, Color("ff5a7a") if c.mega_overdrive else Color("ffb84d"))
 		if c.mega_armor > 0:
-			var atxt := "🛡%d" % c.mega_armor
+			var atxt := "SH%d" % c.mega_armor
 			var apos := Vector2(r.position.x + s * 0.04, r.position.y + s * 0.34)
 			draw_string_outline(_font, apos, atxt, HORIZONTAL_ALIGNMENT_LEFT, s, fs, 4, Color("0d0514"))
 			draw_string(_font, apos, atxt, HORIZONTAL_ALIGNMENT_LEFT, s, fs, Color("9ec5ff"))
@@ -1394,7 +1394,7 @@ func _draw_boss_zones(b: Board, off: Vector2) -> void:
 					var qc := b.get_cell(qp)
 					if not qc.revealed and qc.flagged:
 						planted += 1
-		var badge_txt := "HARMONIC ZONE  •  ⚑ %d/3" % mini(planted, 3)
+		var badge_txt := "HARMONIC ZONE  •  FLAGS %d/3" % mini(planted, 3)
 		_draw_zone_pill(hr, badge_txt, Color("241538", 0.92), amber, Color("ffe89a"))
 
 	# 3. Sovereign Eclipse Shrouds!
@@ -1495,7 +1495,7 @@ func _draw_boss_entities(b: Board, off: Vector2) -> void:
 				draw_texture_rect(_tex_boss_vaelkor, sr, false)
 			else:
 				draw_rect(sr, Color("8a3ffc"))
-			_draw_boss_bar_and_badges(br, b.boss_hp, b.boss_max_hp, "🛡×%d" % b.boss_shields if b.boss_shields > 0 else "OPEN!", Color("d8a6ff") if b.boss_shields > 0 else Color("ffd166"), "💨%dt" % b.breath_timer, b.breath_timer <= 2)
+			_draw_boss_bar_and_badges(br, b.boss_hp, b.boss_max_hp, "SH×%d" % b.boss_shields if b.boss_shields > 0 else "OPEN!", Color("d8a6ff") if b.boss_shields > 0 else Color("ffd166"), "B:%dt" % b.breath_timer, b.breath_timer <= 2)
 
 		"kragmora":
 			var br := _cell_rect(b.boss_origin, off)
@@ -1511,7 +1511,7 @@ func _draw_boss_entities(b: Board, off: Vector2) -> void:
 				draw_texture_rect(_tex_boss_kragmora, sr, false)
 			else:
 				draw_rect(br.grow(-2.0), Color("d9a441"))
-			_draw_boss_bar_and_badges(br, b.boss_hp, b.boss_max_hp, "", Color("ffd166"), "⏰%dt" % b.boss_timer, b.boss_timer <= 2)
+			_draw_boss_bar_and_badges(br, b.boss_hp, b.boss_max_hp, "", Color("ffd166"), "%dt" % b.boss_timer, b.boss_timer <= 2)
 
 		"sovereign":
 			var br := _cell_rect(b.boss_origin, off)
@@ -1535,7 +1535,7 @@ func _draw_boss_entities(b: Board, off: Vector2) -> void:
 					draw_texture_rect(_tex_boss_sovereign, sr, false, Color(1.25, 0.92, 0.92, 1.0))
 				else:
 					draw_rect(br, Color("ff3855"))
-				_draw_zone_pill(Rect2(br.position - Vector2(s * 0.8, s * 0.55), Vector2(s * 2.6, s * 0.5)), "⚔ EXECUTE! ⚔", Color("3d0814", 0.96), Color("ffd166"), Color("fff2a6"))
+				_draw_zone_pill(Rect2(br.position - Vector2(s * 0.8, s * 0.55), Vector2(s * 2.6, s * 0.5)), "!! EXECUTE !!", Color("3d0814", 0.96), Color("ffd166"), Color("fff2a6"))
 			else:
 				draw_circle(br.get_center(), s * 0.68, Color("7b2cbf", 0.26 * pulse))
 				draw_arc(br.get_center(), s * 0.64, 0.0, TAU, 32, Color("c78cff", 0.85 * pulse), 2.4)
@@ -1545,7 +1545,7 @@ func _draw_boss_entities(b: Board, off: Vector2) -> void:
 					draw_texture_rect(_tex_boss_sovereign, sr, false)
 				else:
 					draw_rect(br, Color("6c2bd9"))
-				_draw_boss_bar_and_badges(br, b.boss_hp, b.boss_max_hp, "P%d" % b.boss_phase, Color("d8a6ff"), "⏰%dt" % b.boss_timer, b.boss_timer <= 2)
+				_draw_boss_bar_and_badges(br, b.boss_hp, b.boss_max_hp, "P%d" % b.boss_phase, Color("d8a6ff"), "%dt" % b.boss_timer, b.boss_timer <= 2)
 
 
 func _draw_boss_bar_and_badges(r: Rect2, hp: int, max_hp: int, left_badge: String, left_col: Color, right_badge: String, urgent: bool) -> void:
@@ -1651,11 +1651,11 @@ func _draw_execution_canvas(canvas: CanvasItem, sz: Vector2) -> void:
 		var col := Color("ffd166", 0.92 * shard_a) if kind == 0 else (Color("b86eff", 0.90 * shard_a) if kind == 1 else Color("ff3855", 0.88 * shard_a))
 		canvas.draw_colored_polygon(poly, col)
 
-	# Bold Calligraphy Splash: ⚔ SOVEREIGN EXECUTED ⚔
+	# Bold Calligraphy Splash: -- SOVEREIGN EXECUTED --
 	var title_a := clampf(c_prog * 3.5, 0.0, 1.0) * (1.0 - fade_out * 0.90)
 	var title_fs := int(clampf(sz.x * 0.055, 26.0, 62.0))
 	var sub_fs := int(clampf(sz.x * 0.022, 14.0, 24.0))
-	var headline := "⚔  SOVEREIGN EXECUTED  ⚔"
+	var headline := "--  SOVEREIGN EXECUTED  --"
 	var subline := _exec_boss_name.to_upper() if _exec_boss_name != "" else "THE HOLLOW SOVEREIGN"
 	var y_mid := center.y - 12.0 + sh.y * 0.35
 	# Dark crimson ribbon band behind splash
@@ -1770,7 +1770,7 @@ func _draw_goblin(b: Board, c: Cell, p: Vector2i, r: Rect2, hovered: bool) -> vo
 		b_txt = "ESC!"
 		b_col = Color("ff5a5a")
 	elif c.stolen_relic != "":
-		b_txt = "★"
+		b_txt = "REL!"
 		b_col = Color("ff80ff")
 	elif c.goblin_raids > 0:
 		b_txt = "R%d" % c.goblin_raids

@@ -43,8 +43,8 @@ const HOW_TO := [
 	"Left-click: reveal a tile, attack an enemy, open a vault, chord a number, or tap a flag to unflag & reveal.",
 	"Right-click: flag mines OR place tactical marker flags on cleared tiles.  [F] flag  [J] journal  [B] almanac  [I] items.",
 	"12 Floors with 3 punishing Boss Arenas (Floors 4, 8, 12), 6 Slime variants & 5 Goblin archetypes.",
-	"Hover any card or relic for auto-keyword popovers; Right-click (or tap ℹ) to inspect Masterwork +1 & Lore!",
-	"Toggle 🔋 Eco anytime for cool, battery-friendly mobile play  •  [M] music  [C] CRT  [Esc] cancel.",
+	"Hover any card or relic for auto-keyword popovers; Right-click (or tap [i]) to inspect Masterwork +1 & Lore!",
+	"Toggle ECO 30 anytime for cool, battery-friendly mobile play  •  [M] music  [C] CRT  [Esc] cancel.",
 ]
 
 const OutroCutsceneScript := preload("res://scripts/outro_cutscene.gd")
@@ -58,13 +58,23 @@ var swirl_rect: ColorRect
 var crt_rect: ColorRect
 var board_view: BoardView
 var hearts: HeartsBar
+var compact_hp_row: HBoxContainer
+var compact_hp_label: Label
 var barrier_badge: Label
+var hp_pill: PanelContainer
+var floor_pill: PanelContainer
+var mine_pill: PanelContainer
+var key_pill: PanelContainer
 var floor_label: Label
 var mines_label: Label
 var keys_label: Label
 var gold_label: Label
 var interest_label: Label
 var gold_pill: PanelContainer
+var status_pill: PanelContainer
+var bottom_panel: PanelContainer
+var relic_scroll: ScrollContainer
+var relics_title_label: Label
 var message_label: Label
 var flag_button: Button
 var mobile_flag_button: Button
@@ -74,6 +84,13 @@ var zoom_in_button: Button
 var zoom_hint_label: Label
 var zoom_bar_panel: PanelContainer
 var root_margin: MarginContainer
+var root_vbox: VBoxContainer
+var top_flow: HFlowContainer
+var mobile_row2: HBoxContainer
+var mobile_ability_scroll: ScrollContainer
+var mobile_ability_box: HBoxContainer
+var mobile_floor_name_label: Label
+var mobile_menu_button: Button
 var overlay_panel: PanelContainer
 var overlay_scroll: ScrollContainer
 var codex_panel: PanelContainer
@@ -89,6 +106,7 @@ var relic_box: HBoxContainer
 var flash: ColorRect
 var overlay: Control
 var overlay_box: VBoxContainer
+var _overlay_mode := "title"
 var trace_toast: PanelContainer
 var trace_toast_thumb: TextureRect
 var trace_toast_title: Label
@@ -96,16 +114,24 @@ var trace_toast_body: Label
 
 # Boss HUD Strip & Dramatic Boss/Spell/Defeat Banner
 var boss_hud_panel: PanelContainer
+var boss_hud_top_row: HBoxContainer
 var boss_hud_name: Label
 var boss_hud_phase: Label
+var boss_hp_wrap: Control
 var boss_hud_hp_bar: ProgressBar
 var boss_hud_hp_text: Label
-var boss_hud_meta: HFlowContainer
+var boss_hud_meta_inline: HBoxContainer
+var boss_hud_meta_row: HBoxContainer
 var boss_banner: PanelContainer
 var boss_banner_tag: Label
 var boss_banner_title: Label
 var boss_banner_sub: Label
 var _boss_banner_timer := 0.0
+
+# Mobile Quick-Menu Modal
+var mobile_menu_overlay: Control
+var mobile_menu_panel: PanelContainer
+var mobile_menu_box: VBoxContainer
 
 # UI-2 Floating Hover Popover + Expanded Item Inspector Modal
 var hover_popover: PanelContainer
@@ -256,8 +282,7 @@ func _apply_eco_mode(enabled: bool, sync_crt: bool = false) -> void:
 		_sync_crt_visuals()
 	if eco_button != null:
 		eco_button.set_pressed_no_signal(eco_mode)
-		var narrow := _is_narrow()
-		eco_button.text = ("🔋" if eco_mode else "⚡") if narrow else ("🔋 Eco" if eco_mode else "⚡ 60")
+		eco_button.text = "ECO 30" if eco_mode else "60 FPS"
 		eco_button.add_theme_color_override("font_color", EMERALD if eco_mode else GOLD)
 		eco_button.tooltip_text = "Thermal Eco Mode: %s\nON: 30 FPS cap, 12Hz idle board redraws, low-ALU backdrop & CRT off by default.\nOFF: Full 60 FPS fluid swirl." % ("ON (Cool & Battery Saver)" if eco_mode else "OFF (Full 60 FPS)")
 
@@ -355,7 +380,7 @@ func _sync_mobile_scale() -> void:
 	var css_w := float(win_sz.x) / dpr
 	var css_h := float(win_sz.y) / dpr
 	var target: Vector2i
-	if css_w < 760.0 or css_h < 600.0:
+	if css_w < 720.0 or css_h < 600.0:
 		target = Vector2i(maxi(320, int(round(css_w))), maxi(320, int(round(css_h))))
 	else:
 		target = Vector2i(1280, 800)
@@ -367,38 +392,209 @@ func _is_narrow() -> bool:
 	var w := size.x
 	if w <= 0.0 and get_viewport() != null:
 		w = get_viewport().get_visible_rect().size.x
-	return w > 0.0 and w < 760.0
+	return w > 0.0 and w < 720.0
+
+
+func _viewport_size() -> Vector2:
+	var vw := size.x
+	var vh := size.y
+	if (vw <= 0.0 or vh <= 0.0) and get_viewport() != null:
+		var vr := get_viewport().get_visible_rect().size
+		if vw <= 0.0:
+			vw = vr.x
+		if vh <= 0.0:
+			vh = vr.y
+	return Vector2(vw if vw > 0.0 else 1280.0, vh if vh > 0.0 else 800.0)
+
+
+func _overlay_target_width(mode: String, vw: float, narrow: bool) -> float:
+	if narrow:
+		return maxf(290.0, vw - 20.0)
+	var avail := maxf(360.0, vw - 32.0)
+	match mode:
+		"pick":
+			return minf(920.0, avail)
+		"shop":
+			return minf(980.0, avail)
+		"end":
+			return minf(680.0, avail)
+		"title":
+			return minf(760.0, avail)
+		_:
+			return minf(840.0, avail)
+
+
+func _fit_overlay_panel() -> void:
+	if overlay_panel == null or overlay_scroll == null or overlay_box == null:
+		return
+	var vsz := _viewport_size()
+	var vw := vsz.x
+	var vh := vsz.y
+	var narrow := _is_narrow()
+	var dock_reserve := 50.0 if narrow else 62.0
+	if overlay != null:
+		overlay.offset_bottom = -dock_reserve
+
+	var pad_x := 12 if narrow else 22
+	var pad_y := 10 if narrow else 16
+	overlay_panel.add_theme_stylebox_override("panel", _box(PANEL_BG, GOLD.darkened(0.25), 3, 14 if narrow else 16, pad_x, pad_y))
+
+	var panel_w := _overlay_target_width(_overlay_mode, vw, narrow)
+	var inner_w := maxf(240.0, panel_w - float(pad_x * 2) - 4.0)
+	overlay_box.custom_minimum_size = Vector2(inner_w, 0.0)
+
+	# Strictly clamp overlay height inside the visible area above the Relic Dock (<= vh - 72px)!
+	var max_panel_h := maxf(220.0, minf(vh - 56.0, vh - dock_reserve - 20.0))
+	var max_scroll_h := maxf(160.0, max_panel_h - float(pad_y * 2))
+	var natural_h := overlay_box.get_combined_minimum_size().y + 8.0
+	var scroll_h := minf(maxf(natural_h, 120.0), max_scroll_h)
+
+	overlay_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	overlay_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	overlay_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	overlay_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	overlay_scroll.custom_minimum_size = Vector2(inner_w, scroll_h)
+	overlay_panel.custom_minimum_size = Vector2(panel_w, scroll_h + float(pad_y * 2))
+	overlay_panel.reset_size()
 
 
 func _apply_responsive_layout() -> void:
 	_sync_mobile_scale()
 	if root_margin == null:
 		return
-	var vw := size.x if size.x > 0.0 else 1280.0
-	var vh := size.y if size.y > 0.0 else 800.0
+	var vsz := _viewport_size()
+	var vw := vsz.x
+	var vh := vsz.y
 	var narrow := _is_narrow()
-	var pad := 6 if narrow else 12
+	var pad := 4 if narrow else 12
 	for side: String in ["left", "right", "top", "bottom"]:
 		root_margin.add_theme_constant_override("margin_" + side, pad)
+	if root_vbox != null:
+		root_vbox.add_theme_constant_override("separation", 3 if narrow else 6)
 
 	# Auto-enable Eco Mode on narrow/mobile resize if user hasn't forced a preference
 	if _eco_pref == -1 and narrow and not eco_mode:
 		_apply_eco_mode(true, true)
 
+	# Compact 2-row Mobile Top HUD vs Full Rich Desktop Top HUD
+	if top_flow != null:
+		top_flow.add_theme_constant_override("h_separation", 4 if narrow else 6)
+		top_flow.add_theme_constant_override("v_separation", 3 if narrow else 5)
+	if hearts != null:
+		hearts.visible = not narrow
+	if compact_hp_row != null:
+		compact_hp_row.visible = narrow
+	if interest_label != null:
+		interest_label.visible = not narrow
+	if hp_pill != null:
+		hp_pill.add_theme_stylebox_override("panel", _box(PILL_BG, RUBY.darkened(0.35), 2, 7 if narrow else 9, 6 if narrow else 8, 2 if narrow else 4))
+	if floor_pill != null:
+		floor_pill.add_theme_stylebox_override("panel", _box(PILL_BG, ACCENT.darkened(0.35), 2, 7 if narrow else 9, 6 if narrow else 8, 2 if narrow else 4))
+	if mine_pill != null:
+		mine_pill.add_theme_stylebox_override("panel", _box(PILL_BG, RUBY.darkened(0.35), 2, 7 if narrow else 9, 6 if narrow else 8, 2 if narrow else 4))
+	if key_pill != null:
+		key_pill.add_theme_stylebox_override("panel", _box(PILL_BG, GOLD.darkened(0.35), 2, 7 if narrow else 9, 6 if narrow else 8, 2 if narrow else 4))
+	if gold_pill != null:
+		gold_pill.add_theme_stylebox_override("panel", _box(PILL_BG, GOLD.darkened(0.2), 2, 7 if narrow else 9, 6 if narrow else 8, 2 if narrow else 4))
+	if floor_label != null:
+		floor_label.add_theme_font_size_override("font_size", 12 if narrow else 14)
+	if mines_label != null:
+		mines_label.add_theme_font_size_override("font_size", 13 if narrow else 15)
+	if keys_label != null:
+		keys_label.add_theme_font_size_override("font_size", 13 if narrow else 15)
+	if gold_label != null:
+		gold_label.add_theme_font_size_override("font_size", 13 if narrow else 16)
+
+	# On narrow phones, move secondary buttons into Mobile Quick-Menu so Top HUD is strictly 2 sleek rows!
+	if ability_box != null:
+		ability_box.visible = not narrow
+	if flag_button != null:
+		flag_button.visible = not narrow
+	if journal_button != null:
+		journal_button.visible = not narrow
+	if bestiary_button != null:
+		bestiary_button.visible = not narrow
+	if items_button != null:
+		items_button.visible = not narrow
+	if save_button != null:
+		save_button.visible = not narrow
+	if eco_button != null:
+		eco_button.visible = not narrow
+		eco_button.text = "ECO 30" if eco_mode else "60 FPS"
+	if music_button != null and audio != null:
+		music_button.visible = not narrow
+		var on := not music_button.button_pressed
+		music_button.text = "BGM [M]" if on else "MUTE [M]"
+	if crt_button != null:
+		crt_button.visible = not narrow
+		crt_button.text = "CRT [C]"
+	if mobile_row2 != null:
+		mobile_row2.visible = narrow
+
+	# Tighten Boss HUD Strip on Mobile (2 tight lines ~48px tall instead of 145px!)
+	if boss_hud_panel != null:
+		boss_hud_panel.add_theme_stylebox_override("panel", _box(Color("1c0b29", 0.94), RUBY.darkened(0.1), 2, 8 if narrow else 10, 8 if narrow else 12, 3 if narrow else 6))
+	if boss_hud_phase != null:
+		boss_hud_phase.visible = not narrow
+	if boss_hud_meta_inline != null:
+		boss_hud_meta_inline.visible = not narrow
+	if boss_hud_meta_row != null:
+		boss_hud_meta_row.visible = narrow
+	if boss_hud_name != null:
+		boss_hud_name.add_theme_font_size_override("font_size", 13 if narrow else 15)
+		boss_hud_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL if narrow else Control.SIZE_SHRINK_CENTER
+		boss_hud_name.clip_text = narrow
+		boss_hud_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if narrow else TextServer.OVERRUN_NO_TRIMMING
+	if boss_hp_wrap != null:
+		boss_hp_wrap.custom_minimum_size = Vector2(114, 18) if narrow else Vector2(180, 22)
+	if boss_hud_hp_text != null:
+		boss_hud_hp_text.add_theme_font_size_override("font_size", 11 if narrow else 12)
+
+	# Tighten Mobile Bottom Bars (hide zoom hint, slim buttons & status strip, 34x34 relic dock!)
+	if zoom_bar_panel != null:
+		zoom_bar_panel.add_theme_stylebox_override("panel", _box(PILL_BG, ACCENT.darkened(0.45), 1, 7 if narrow else 9, 6 if narrow else 8, 2 if narrow else 4))
+	if zoom_hint_label != null:
+		zoom_hint_label.visible = not narrow
+		zoom_hint_label.text = "Pinch or +/- to zoom • Hold tile or FLAG to flag"
+		zoom_hint_label.add_theme_font_size_override("font_size", 12)
+	var btn_h := 30 if narrow else 36
+	if mobile_flag_button != null:
+		mobile_flag_button.custom_minimum_size = Vector2(110 if narrow else 122, btn_h)
+		mobile_flag_button.add_theme_font_size_override("font_size", 13 if narrow else 14)
+	if zoom_out_button != null:
+		zoom_out_button.custom_minimum_size = Vector2(34 if narrow else 38, btn_h)
+	if zoom_reset_button != null:
+		zoom_reset_button.custom_minimum_size = Vector2(56 if narrow else 64, btn_h)
+	if zoom_in_button != null:
+		zoom_in_button.custom_minimum_size = Vector2(34 if narrow else 38, btn_h)
+	if status_pill != null:
+		status_pill.add_theme_stylebox_override("panel", _box(PILL_BG, ACCENT.darkened(0.55), 1, 6 if narrow else 7, 8 if narrow else 10, 2 if narrow else 4))
+	if message_label != null:
+		message_label.add_theme_font_size_override("font_size", 12 if narrow else 13)
+	if bottom_panel != null:
+		bottom_panel.add_theme_stylebox_override("panel", _box(PILL_BG, ACCENT.darkened(0.45), 2, 7 if narrow else 9, 6 if narrow else 10, 2 if narrow else 4))
+	if relic_scroll != null:
+		relic_scroll.custom_minimum_size = Vector2(0, 38 if narrow else 46)
+	if relic_box != null:
+		relic_box.add_theme_constant_override("separation", 4 if narrow else 6)
+	if relics_title_label != null:
+		relics_title_label.text = "RLC:" if narrow else "RELICS:"
+		relics_title_label.add_theme_font_size_override("font_size", 11 if narrow else 12)
+
 	# Keep toast & boss banner inside viewport on phones
 	if trace_toast != null:
-		var tw := minf(700.0, maxf(260.0, vw - 24.0))
+		var tw := minf(700.0, maxf(260.0, vw - 20.0))
 		trace_toast.offset_left = -tw * 0.5
 		trace_toast.offset_right = tw * 0.5
-		trace_toast.offset_top = 48.0 if narrow else 60.0
+		trace_toast.offset_top = 42.0 if narrow else 60.0
 
 	if boss_banner != null:
-		var bw := minf(740.0, maxf(280.0, vw - 24.0))
+		var bw := minf(740.0, maxf(280.0, vw - 20.0))
 		boss_banner.offset_left = -bw * 0.5
 		boss_banner.offset_right = bw * 0.5
-		boss_banner.offset_top = 64.0 if narrow else 78.0
+		boss_banner.offset_top = 56.0 if narrow else 78.0
 
-	# Keep Codex, Inspector & Changelog modals bounded cleanly inside viewport
+	# Keep Codex, Inspector, Changelog & Mobile Menu modals bounded cleanly inside viewport
 	if codex_panel != null:
 		var cw := minf(840.0, maxf(280.0, vw - 20.0))
 		var ch := minf(580.0, maxf(260.0, vh - 28.0))
@@ -414,41 +610,22 @@ func _apply_responsive_layout() -> void:
 		var lh := minf(560.0, maxf(280.0, vh - 36.0))
 		changelog_panel.custom_minimum_size = Vector2(lw, lh)
 
-	# Keep Primary Overlay (Title / Reward / Shop / End) bounded & scrollable on mobile
-	if overlay_panel != null and overlay_scroll != null:
-		var max_w := minf(1040.0, maxf(300.0, vw - 20.0))
-		var max_h := maxf(240.0, vh - (88.0 if narrow else 110.0))
-		var pad_x := 14 if narrow else 24
-		var pad_y := 12 if narrow else 18
-		overlay_panel.add_theme_stylebox_override("panel", _box(PANEL_BG, GOLD.darkened(0.25), 3, 14 if narrow else 16, pad_x, pad_y))
-		if narrow or vh < 620.0:
-			overlay_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-			overlay_scroll.custom_minimum_size = Vector2(max_w - float(pad_x * 2), minf(max_h, 660.0) - float(pad_y * 2))
-			overlay_panel.custom_minimum_size = Vector2(max_w, minf(max_h, 660.0))
-		else:
-			overlay_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-			overlay_scroll.custom_minimum_size = Vector2(0.0, 0.0)
-			overlay_panel.custom_minimum_size = Vector2(0.0, 0.0)
+	if mobile_menu_panel != null:
+		var mw := minf(360.0, maxf(270.0, vw - 28.0))
+		var mh := minf(440.0, maxf(240.0, vh - 48.0))
+		mobile_menu_panel.custom_minimum_size = Vector2(mw, mh)
 
-	# Compact top HUD labels on narrow screens; hide duplicate Flag button (mobile toolbar has ⛏ Dig / 🚩 Flag!)
-	if flag_button != null:
-		flag_button.visible = not narrow
-	if eco_button != null:
-		eco_button.text = ("🔋" if eco_mode else "⚡") if narrow else ("🔋 Eco" if eco_mode else "⚡ 60")
-	if music_button != null and audio != null:
-		var on := not music_button.button_pressed
-		music_button.text = ("♪" if on else "✕") if narrow else ("♪ [M]" if on else "✕ [M]")
-	if crt_button != null:
-		crt_button.text = "CRT" if narrow else "CRT [C]"
-	if zoom_hint_label != null:
-		zoom_hint_label.text = "Pinch or +/− zoom • Hold or 🚩 flag" if narrow else "Pinch or +/− to zoom • Hold tile or 🚩 to flag"
-		zoom_hint_label.add_theme_font_size_override("font_size", 11 if narrow else 12)
-
+	_fit_overlay_panel()
 	_update_codex_buttons()
 	_update_flag_buttons()
 
 	if narrow != _last_narrow:
 		_last_narrow = narrow
+		if not narrow and mobile_menu_overlay != null:
+			mobile_menu_overlay.visible = false
+		_rebuild_abilities()
+		_rebuild_relics()
+		_update_boss_hud()
 		if codex_overlay != null and codex_overlay.visible:
 			_rebuild_codex()
 		if overlay != null and overlay.visible:
@@ -465,6 +642,113 @@ func _apply_responsive_layout() -> void:
 					_show_end(false)
 				RunController.State.VICTORY:
 					_show_end(true)
+
+
+func _open_mobile_menu() -> void:
+	if mobile_menu_overlay == null:
+		return
+	_hide_hover_popover()
+	audio.play_ui_click()
+	_rebuild_mobile_menu()
+	mobile_menu_overlay.visible = true
+
+
+func _close_mobile_menu() -> void:
+	if mobile_menu_overlay != null and mobile_menu_overlay.visible:
+		audio.play_ui_click()
+		mobile_menu_overlay.visible = false
+
+
+func _rebuild_mobile_menu() -> void:
+	if mobile_menu_box == null:
+		return
+	for ch in mobile_menu_box.get_children():
+		ch.queue_free()
+
+	mobile_menu_box.add_child(_label("QUICK MENU", 18, GOLD, true))
+	var fl_info := "Floor %d/%d — %s" % [run.floor_index + 1, run.floor_count(), run.floor_name()]
+	var fl_lbl := _label(fl_info, 13, ACCENT.lightened(0.2), true)
+	fl_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mobile_menu_box.add_child(fl_lbl)
+	var gold_info := "Gold: %dg  •  Next Interest: +%dg" % [run.gold, run.interest_preview()]
+	mobile_menu_box.add_child(_label(gold_info, 12, GOLD, true))
+
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mobile_menu_box.add_child(grid)
+
+	var b_j := _button("Journal (%d)" % run.discovered_traces.size(), GOLD, 13)
+	b_j.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_j.pressed.connect(func() -> void:
+		mobile_menu_overlay.visible = false
+		_open_codex("journal")
+	)
+	grid.add_child(b_j)
+
+	var b_b := _button("Almanac (%d)" % _bestiary_stats.size(), EMERALD, 13)
+	b_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_b.pressed.connect(func() -> void:
+		mobile_menu_overlay.visible = false
+		_open_codex("bestiary")
+	)
+	grid.add_child(b_b)
+
+	var b_i := _button("Items (%d)" % _item_stats.size(), CYAN, 13)
+	b_i.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_i.pressed.connect(func() -> void:
+		mobile_menu_overlay.visible = false
+		_open_codex("items")
+	)
+	grid.add_child(b_i)
+
+	var b_save := _button("Save Run", EMERALD, 13)
+	b_save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_save.pressed.connect(func() -> void:
+		_autosave_if_active(true)
+		b_save.text = "Saved!"
+	)
+	grid.add_child(b_save)
+
+	var b_eco := _button("ECO 30" if eco_mode else "60 FPS", EMERALD if eco_mode else GOLD, 13)
+	b_eco.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_eco.pressed.connect(func() -> void:
+		_toggle_eco_mode()
+		_rebuild_mobile_menu()
+	)
+	grid.add_child(b_eco)
+
+	var bgm_on := music_button != null and not music_button.button_pressed
+	var b_bgm := _button("BGM: ON" if bgm_on else "BGM: OFF", ACCENT, 13)
+	b_bgm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_bgm.pressed.connect(func() -> void:
+		_toggle_music()
+		_rebuild_mobile_menu()
+	)
+	grid.add_child(b_bgm)
+
+	var b_crt := _button("CRT: ON" if crt_enabled else "CRT: OFF", CYAN, 13)
+	b_crt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_crt.pressed.connect(func() -> void:
+		_toggle_crt()
+		_rebuild_mobile_menu()
+	)
+	grid.add_child(b_crt)
+
+	var b_cl := _button("v%s Notes" % ChangelogScript.CURRENT_VERSION, CYAN, 13)
+	b_cl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_cl.pressed.connect(func() -> void:
+		mobile_menu_overlay.visible = false
+		_show_changelog()
+	)
+	grid.add_child(b_cl)
+
+	var close_btn := _button("Close Menu", RUBY, 14)
+	close_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	close_btn.pressed.connect(_close_mobile_menu)
+	mobile_menu_box.add_child(close_btn)
 
 
 func _set_flag_mode(enabled: bool, play_sfx: bool = false) -> void:
@@ -484,6 +768,8 @@ func _update_flag_buttons() -> void:
 	var is_flag := board_view != null and board_view.flag_mode
 	var rem := run.flags_remaining() if in_run else 0
 	var cap := run.flag_cap() if in_run else 0
+	var narrow := _is_narrow()
+	var py := 3 if narrow else 6
 
 	if flag_button != null:
 		if in_run:
@@ -498,18 +784,18 @@ func _update_flag_buttons() -> void:
 	if mobile_flag_button != null:
 		var suffix := " (%d/%d)" % [rem, cap] if in_run else ""
 		if is_flag:
-			mobile_flag_button.text = "🚩 Flag" + suffix
+			mobile_flag_button.text = "FLAG" + suffix
 			mobile_flag_button.add_theme_color_override("font_color", Color("fff2b2"))
-			mobile_flag_button.add_theme_stylebox_override("normal", _box(Color("4c3515"), GOLD, 2, 8, 12, 6))
-			mobile_flag_button.add_theme_stylebox_override("hover", _box(Color("5d421b"), GOLD.lightened(0.15), 2, 8, 12, 6))
-			mobile_flag_button.add_theme_stylebox_override("pressed", _box(Color("4c3515"), GOLD, 2, 8, 12, 6))
+			mobile_flag_button.add_theme_stylebox_override("normal", _box(Color("4c3515"), GOLD, 2, 8, 10, py))
+			mobile_flag_button.add_theme_stylebox_override("hover", _box(Color("5d421b"), GOLD.lightened(0.15), 2, 8, 10, py))
+			mobile_flag_button.add_theme_stylebox_override("pressed", _box(Color("4c3515"), GOLD, 2, 8, 10, py))
 		else:
-			mobile_flag_button.text = "⛏ Dig" + suffix
+			mobile_flag_button.text = "DIG" + suffix
 			var dcol := RUBY if (in_run and rem == 0) else TEXT
 			mobile_flag_button.add_theme_color_override("font_color", dcol)
-			mobile_flag_button.add_theme_stylebox_override("normal", _box(CARD_BG, ACCENT.darkened(0.25), 2, 8, 12, 6))
-			mobile_flag_button.add_theme_stylebox_override("hover", _box(CARD_BG.lightened(0.1), ACCENT, 2, 8, 12, 6))
-			mobile_flag_button.add_theme_stylebox_override("pressed", _box(Color("4c3515"), GOLD, 2, 8, 12, 6))
+			mobile_flag_button.add_theme_stylebox_override("normal", _box(CARD_BG, ACCENT.darkened(0.25), 2, 8, 10, py))
+			mobile_flag_button.add_theme_stylebox_override("hover", _box(CARD_BG.lightened(0.1), ACCENT, 2, 8, 10, py))
+			mobile_flag_button.add_theme_stylebox_override("pressed", _box(Color("4c3515"), GOLD, 2, 8, 10, py))
 		if in_run:
 			mobile_flag_button.tooltip_text = "Tap mode: %s • Quiver: %d/%d flags left" % ["FLAG (tap to flag tiles)" if is_flag else "DIG (tap to reveal tiles)", rem, cap]
 
@@ -529,7 +815,7 @@ func _autosave_if_active(manual: bool = false) -> void:
 	if run.state in [RunController.State.PLAYING, RunController.State.REWARD, RunController.State.SHOP, RunController.State.PICK_START]:
 		if SaveManager.save_run(run):
 			if save_button != null:
-				save_button.text = "Saved ✓"
+				save_button.text = "Saved!"
 				_save_flash_timer = 1.6
 			if manual:
 				audio.play_ui_click()
@@ -569,6 +855,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
+			if mobile_menu_overlay != null and mobile_menu_overlay.visible:
+				_close_mobile_menu()
+				return
 			if inspector_overlay != null and inspector_overlay.visible:
 				_close_inspector()
 				return
@@ -581,7 +870,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			selected_ability = ""
 			_refresh()
 			return
-		if (inspector_overlay != null and inspector_overlay.visible) or (changelog_overlay != null and changelog_overlay.visible):
+		if (inspector_overlay != null and inspector_overlay.visible) or (changelog_overlay != null and changelog_overlay.visible) or (mobile_menu_overlay != null and mobile_menu_overlay.visible):
 			return
 		match event.keycode:
 			KEY_F:
@@ -657,6 +946,8 @@ func _on_outro_finished() -> void:
 func _on_cell_pressed(p: Vector2i, button: int) -> void:
 	if codex_overlay.visible or _execution_playing:
 		return
+	if mobile_menu_overlay != null and mobile_menu_overlay.visible:
+		return
 	if inspector_overlay != null and inspector_overlay.visible:
 		return
 	if changelog_overlay != null and changelog_overlay.visible:
@@ -700,7 +991,7 @@ func _on_cell_hovered(p: Vector2i) -> void:
 				_set_message("%s [%d/%d HP • Unstoppable Maw %dt • Armored Hide]" % [b.boss_name, b.boss_hp, b.boss_max_hp, b.boss_timer], GOLD)
 			"sovereign":
 				if b.boss_executable:
-					_set_message("⚔ %s BROKEN — CLICK TO EXECUTE! ⚔" % b.boss_name.to_upper(), GOLD)
+					_set_message("!! %s BROKEN — CLICK TO EXECUTE! !!" % b.boss_name.to_upper(), GOLD)
 				else:
 					_set_message("%s [Phase %d/3 • %d/%d HP • Wrath %dt]" % [b.boss_name, b.boss_phase, b.boss_hp, b.boss_max_hp, b.boss_timer], ACCENT.lightened(0.2))
 	elif c.is_boss_anchor():
@@ -793,7 +1084,7 @@ func _on_ability_pressed(id: String) -> void:
 
 func _toggle_music() -> void:
 	var on := audio.toggle_music()
-	music_button.text = ("♪" if on else "✕") if _is_narrow() else ("♪ [M]" if on else "✕ [M]")
+	music_button.text = "BGM [M]" if on else "MUTE [M]"
 	music_button.button_pressed = not on
 	audio.play_ui_click()
 
@@ -973,7 +1264,7 @@ func _build_items_view() -> void:
 		var col := Relics.color_of(_expanded_item_id)
 		var st: Dictionary = _item_stats.get(_expanded_item_id, {})
 
-		var back := _button("← Back to Item Vault", MUTED, 14)
+		var back := _button("< Back to Item Vault", MUTED, 14)
 		back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		back.pressed.connect(func() -> void:
 			audio.play_ui_click()
@@ -1004,7 +1295,7 @@ func _build_items_view() -> void:
 		left.add_child(_label(rarity, 12, col, true))
 		left.add_child(_label("Base Price: %dg" % Relics.base_cost(_expanded_item_id), 13, GOLD, true))
 		if not is_sup:
-			var forged_txt := "Masterwork +1 Forged: %s" % ("YES ★" if int(st.get("forged", 0)) > 0 else "Not yet")
+			var forged_txt := "Masterwork +1 Forged: %s" % ("YES (+1)" if int(st.get("forged", 0)) > 0 else "Not yet")
 			left.add_child(_label(forged_txt, 12, EMERALD if int(st.get("forged", 0)) > 0 else MUTED, true))
 
 		var right := VBoxContainer.new()
@@ -1025,7 +1316,7 @@ func _build_items_view() -> void:
 			up_box.add_theme_stylebox_override("panel", _box(PILL_BG, GOLD.darkened(0.30), 2, 8, 12, 8))
 			var uv := VBoxContainer.new()
 			uv.add_theme_constant_override("separation", 3)
-			var up_title := _label("⚒ MERCHANT'S ANVIL — MASTERWORK +1 (%dg base)" % Relics.anvil_base_cost(_expanded_item_id), 11, GOLD)
+			var up_title := _label("[ANVIL] MERCHANT'S ANVIL — MASTERWORK +1 (%dg base)" % Relics.anvil_base_cost(_expanded_item_id), 11, GOLD)
 			up_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			uv.add_child(up_title)
 			var ul := _label(String(def["up_desc"]), 14, Color("ffeeb5"))
@@ -1100,7 +1391,7 @@ func _build_items_view() -> void:
 		row.add_child(vb)
 		var tag := "SUPPLY" if is_sup else String(def.get("rarity", "Relic")).to_upper()
 		if known:
-			vb.add_child(_label("%s  •  %dg%s" % [tag, Relics.base_cost(iid), "  •  ★ +1" if forged else ""], 11, GOLD if forged else col))
+			vb.add_child(_label("%s  •  %dg%s" % [tag, Relics.base_cost(iid), "  •  [+1]" if forged else ""], 11, GOLD if forged else col))
 			vb.add_child(_label(String(def["name"]), 15, TEXT))
 			var dl := _label(String(def["desc"]), 12, MUTED)
 			dl.clip_text = true
@@ -1150,7 +1441,7 @@ func _build_journal_view() -> void:
 		var f: Dictionary = Lore.FACTIONS[String(t["faction"])]
 		var col := Color.html(String(f["color"]))
 
-		var back := _button("← Back to Field Notes", MUTED, 14)
+		var back := _button("< Back to Field Notes", MUTED, 14)
 		back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		back.pressed.connect(func() -> void:
 			audio.play_ui_click()
@@ -1267,7 +1558,7 @@ func _build_journal_view() -> void:
 		txt.add_child(teas)
 
 		if not narrow:
-			row.add_child(_label("Read →", 13, GOLD))
+			row.add_child(_label("Read >", 13, GOLD))
 		codex_content.add_child(btn)
 
 
@@ -1286,7 +1577,7 @@ func _build_bestiary_view() -> void:
 		var col := Bestiary.color_of(_expanded_bestiary_id)
 		var st: Dictionary = _bestiary_stats.get(_expanded_bestiary_id, {})
 
-		var back := _button("← Back to Almanac", MUTED, 14)
+		var back := _button("< Back to Almanac", MUTED, 14)
 		back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		back.pressed.connect(func() -> void:
 			audio.play_ui_click()
@@ -1339,7 +1630,7 @@ func _build_bestiary_view() -> void:
 			lock_box.add_theme_stylebox_override("panel", _box(Color("1c102b"), ACCENT.darkened(0.15), 2, 10, 14, 12))
 			var lv := VBoxContainer.new()
 			lv.add_theme_constant_override("separation", 4)
-			var lt := _label("🔒 Defeat this Boss to unlock tactical weaknesses", 15, GOLD)
+			var lt := _label("[SEALED] Defeat this Boss to unlock tactical weaknesses", 15, GOLD)
 			lt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			lv.add_child(lt)
 			var lsub := _label("Full stats, phase mechanics, and field notes are recorded in the Almanac once this Boss has fallen.", 13, MUTED)
@@ -1420,7 +1711,7 @@ func _build_bestiary_view() -> void:
 		vb.add_theme_constant_override("separation", 2)
 		row.add_child(vb)
 		if known:
-			var lock_tag := "  •  🔒 SEALED" if hidden_mech else ("  •  Slain: %d" % int(st.get("slain", 0)))
+			var lock_tag := "  •  [SEALED]" if hidden_mech else ("  •  Slain: %d" % int(st.get("slain", 0)))
 			vb.add_child(_label("%s%s" % [String(e["category"]), lock_tag], 11, col))
 			vb.add_child(_label(String(e["name"]), 16, TEXT))
 			var sl := _label(String(e["stats"]), 12, MUTED)
@@ -1457,7 +1748,7 @@ func _on_boss_floor_entered(boss_id: String, boss_name: String, subtitle: String
 	# Strictly ominous Boss Entry splash — ZERO strategy or how-to-beat text!
 	var floor_num := run.floor_index + 1
 	_show_boss_banner(
-		"⚠  BOSS FLOOR  •  FLOOR %d  ⚠" % floor_num,
+		"!!  BOSS FLOOR  •  FLOOR %d  !!" % floor_num,
 		boss_name.to_upper(),
 		subtitle,
 		RUBY,
@@ -1470,12 +1761,12 @@ func _on_boss_floor_entered(boss_id: String, boss_name: String, subtitle: String
 
 
 func _on_boss_spell_cast(spell_name: String, subtitle: String, accent: Color) -> void:
-	_show_boss_banner("✦  BOSS ABILITY  ✦", spell_name.to_upper(), subtitle, accent, 3.2)
+	_show_boss_banner("--  BOSS ABILITY  --", spell_name.to_upper(), subtitle, accent, 3.2)
 	_react_bg(accent, 0.85, 0.92, -0.75)
 
 
 func _on_boss_defeated(_boss_id: String, boss_name: String) -> void:
-	_show_boss_banner("✦  BOSS FELLED  ✦", boss_name.to_upper() + " DEFEATED!", "Almanac records unlocked!", GOLD, 3.8)
+	_show_boss_banner("--  BOSS FELLED  --", boss_name.to_upper() + " DEFEATED!", "Almanac records unlocked!", GOLD, 3.8)
 	_react_bg(GOLD, 1.0, 1.0, 1.0)
 	if audio != null:
 		audio.play_sfx("boss_defeat")
@@ -1667,10 +1958,18 @@ func _apply_palette(pal: Array, instant: bool) -> void:
 # --- HUD ---------------------------------------------------------------------
 
 func _refresh() -> void:
+	var narrow := _is_narrow()
 	hearts.set_values(run.hp, run.max_hp)
+	if compact_hp_label != null:
+		compact_hp_label.text = "%d/%d" % [run.hp, run.max_hp]
 	barrier_badge.visible = run.aegis_barrier
 	var in_run := run.board != null
-	floor_label.text = "F%d/%d %s" % [run.floor_index + 1, run.floor_count(), run.floor_name()]
+	if narrow:
+		floor_label.text = "F%d/%d" % [run.floor_index + 1, run.floor_count()]
+	else:
+		floor_label.text = "F%d/%d %s" % [run.floor_index + 1, run.floor_count(), run.floor_name()]
+	if mobile_floor_name_label != null:
+		mobile_floor_name_label.text = run.floor_name()
 	mines_label.text = "%d" % (run.board.dangers_left() if in_run else 0)
 	keys_label.text = "%d" % run.keys
 	_update_flag_buttons()
@@ -1705,6 +2004,7 @@ func _update_boss_hud() -> void:
 		boss_hud_panel.visible = false
 		return
 
+	var narrow := _is_narrow()
 	var bid := String(info.get("boss_id", ""))
 	var bname := String(info.get("name", "BOSS"))
 	var hp := int(info.get("hp", 0))
@@ -1712,11 +2012,12 @@ func _update_boss_hud() -> void:
 	var phase := int(info.get("phase", 1))
 	var executable := bool(info.get("executable", false))
 
-	boss_hud_name.text = "☠ " + bname.to_upper()
+	var short_boss := bname.split(",")[0].to_upper()
+	boss_hud_name.text = short_boss if narrow else bname.to_upper()
 	boss_hud_name.add_theme_color_override("font_color", GOLD if executable else Color("ffe6f0"))
 	boss_hud_hp_bar.max_value = float(max_hp)
 	boss_hud_hp_bar.value = float(hp)
-	boss_hud_hp_text.text = "EXECUTION READY!" if executable else "HP  %d / %d" % [hp, max_hp]
+	boss_hud_hp_text.text = ("EXECUTE!" if narrow else "EXECUTION READY!") if executable else ("HP %d/%d" % [hp, max_hp] if narrow else "HP  %d / %d" % [hp, max_hp])
 
 	if bid == "sovereign":
 		boss_hud_phase.text = "PHASE %d/3" % phase
@@ -1728,63 +2029,77 @@ func _update_boss_hud() -> void:
 		boss_hud_phase.text = "FLOOR 8 BOSS"
 		boss_hud_phase.add_theme_color_override("font_color", GOLD)
 
-	for ch in boss_hud_meta.get_children():
+	for ch in boss_hud_meta_inline.get_children():
+		ch.queue_free()
+	for ch in boss_hud_meta_row.get_children():
 		ch.queue_free()
 
+	var target_meta: HBoxContainer = boss_hud_meta_row if narrow else boss_hud_meta_inline
+
 	if executable:
-		boss_hud_meta.add_child(_boss_badge("⚔ CLICK BOSS TO EXECUTE! ⚔", Color("4d0b1a"), GOLD, Color("fff3a8")))
+		target_meta.add_child(_boss_badge("CLICK BOSS TO EXECUTE!", Color("4d0b1a"), GOLD, Color("fff3a8"), narrow))
 		return
 
 	match bid:
 		"vaelkor":
 			var sh := int(info.get("shields", 0))
 			if sh > 0:
-				boss_hud_meta.add_child(_boss_badge("🛡 Chains: %d/3" % sh, PILL_BG, ACCENT, Color("e2c2ff")))
+				target_meta.add_child(_boss_badge(("Chains %d/3" if narrow else "Chains: %d/3") % sh, PILL_BG, ACCENT, Color("e2c2ff"), narrow))
 			else:
-				boss_hud_meta.add_child(_boss_badge("⚡ UNCHAINED!", Color("362208"), GOLD, Color("fff0a6")))
+				target_meta.add_child(_boss_badge("UNCHAINED!", Color("362208"), GOLD, Color("fff0a6"), narrow))
 			var bt := int(info.get("breath_timer", 0))
-			boss_hud_meta.add_child(_boss_badge("💨 Breath: %dt" % bt, Color("380c1e") if bt <= 2 else PILL_BG, RUBY if bt <= 2 else ACCENT, RUBY.lightened(0.2) if bt <= 2 else TEXT))
+			target_meta.add_child(_boss_badge(("Breath %dt" if narrow else "Breath: %dt") % bt, Color("380c1e") if bt <= 2 else PILL_BG, RUBY if bt <= 2 else ACCENT, RUBY.lightened(0.2) if bt <= 2 else TEXT, narrow))
 		"kragmora":
 			var kt := int(info.get("timer", 0))
-			boss_hud_meta.add_child(_boss_badge("⏰ Maw: %dt (Unstoppable)" % kt, Color("380c1e") if kt <= 2 else PILL_BG, RUBY if kt <= 2 else GOLD, RUBY.lightened(0.2) if kt <= 2 else Color("ffe699")))
+			target_meta.add_child(_boss_badge(("Maw %dt" if narrow else "Maw: %dt (Unstoppable)") % kt, Color("380c1e") if kt <= 2 else PILL_BG, RUBY if kt <= 2 else GOLD, RUBY.lightened(0.2) if kt <= 2 else Color("ffe699"), narrow))
 			var hf := int(info.get("harmonic_flags", 0))
-			boss_hud_meta.add_child(_boss_badge("⚑ Harmonic Zone: %d/3" % hf, PILL_BG, GOLD, GOLD))
+			target_meta.add_child(_boss_badge(("Zone %d/3" if narrow else "Harmonic Zone: %d/3") % hf, PILL_BG, GOLD, GOLD, narrow))
 		"sovereign":
+			if narrow:
+				target_meta.add_child(_boss_badge("P%d/3" % phase, PILL_BG, ACCENT, ACCENT.lightened(0.25), true))
 			var st := int(info.get("timer", 0))
-			boss_hud_meta.add_child(_boss_badge("⏰ Wrath: %dt" % st, Color("380c1e") if st <= 2 else PILL_BG, RUBY if st <= 2 else ACCENT, RUBY.lightened(0.2) if st <= 2 else TEXT))
-			var pct := int(info.get("clear_pct", 0))
-			boss_hud_meta.add_child(_boss_badge("🗺 Clear: %d%%" % pct, PILL_BG, CYAN, Color("aef4ff")))
-			var sv := int(info.get("sealed_vaults", 0))
-			if sv > 0:
-				boss_hud_meta.add_child(_boss_badge("🔮 Soul-Vaults: %d" % sv, PILL_BG, ACCENT, Color("e2c2ff")))
-			var mr := int(info.get("marshal_respawn_timer", 0))
-			if mr > 0:
-				boss_hud_meta.add_child(_boss_badge("⚔ Marshal: %dt" % mr, PILL_BG, ACCENT, Color("d8b4fe")))
+			target_meta.add_child(_boss_badge(("Wrath %dt" if narrow else "Wrath: %dt") % st, Color("380c1e") if st <= 2 else PILL_BG, RUBY if st <= 2 else ACCENT, RUBY.lightened(0.2) if st <= 2 else TEXT, narrow))
 			var mega := int(info.get("mega_remaining", 0))
 			if mega > 0:
-				boss_hud_meta.add_child(_boss_badge("🤖 M.E.G.A.: %d" % mega, Color("381a0a"), Color("ff9e42"), Color("ffd166")))
+				target_meta.add_child(_boss_badge(("MEGA %d" if narrow else "M.E.G.A.: %d") % mega, Color("381a0a"), Color("ff9e42"), Color("ffd166"), narrow))
+			else:
+				var pct := int(info.get("clear_pct", 0))
+				target_meta.add_child(_boss_badge(("Clr %d%%" if narrow else "Clear: %d%%") % pct, PILL_BG, CYAN, Color("aef4ff"), narrow))
+			var sv := int(info.get("sealed_vaults", 0))
+			if sv > 0:
+				target_meta.add_child(_boss_badge(("Vlt %d" if narrow else "Soul-Vaults: %d") % sv, PILL_BG, ACCENT, Color("e2c2ff"), narrow))
+			var mr := int(info.get("marshal_respawn_timer", 0))
+			if mr > 0 and not narrow:
+				target_meta.add_child(_boss_badge("Marshal: %dt" % mr, PILL_BG, ACCENT, Color("d8b4fe"), false))
 			var curses: Array = info.get("curses", [])
 			if not curses.is_empty():
-				boss_hud_meta.add_child(_boss_badge("☠ Guilt Curses: %d" % curses.size(), Color("3a0b14"), RUBY, RUBY.lightened(0.2)))
+				target_meta.add_child(_boss_badge(("Curse %d" if narrow else "Guilt Curses: %d") % curses.size(), Color("3a0b14"), RUBY, RUBY.lightened(0.2), narrow))
 
 
-func _boss_badge(text: String, bg: Color, border: Color, text_col: Color) -> PanelContainer:
+func _boss_badge(text: String, bg: Color, border: Color, text_col: Color, compact: bool = false) -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", _box(bg, border.darkened(0.15), 2, 7, 8, 2))
-	p.add_child(_label(text, 13, text_col))
+	p.add_theme_stylebox_override("panel", _box(bg, border.darkened(0.15), 1 if compact else 2, 5 if compact else 7, 5 if compact else 8, 1 if compact else 2))
+	p.add_child(_label(text, 11 if compact else 13, text_col))
 	return p
 
 
 func _rebuild_abilities() -> void:
 	for ch in ability_box.get_children():
 		ch.queue_free()
+	if mobile_ability_box != null:
+		for ch in mobile_ability_box.get_children():
+			ch.queue_free()
+	var active_count := 0
 	for id in run.relics:
 		if not Relics.is_active(id):
 			continue
+		active_count += 1
 		var n := int(run.charges.get(id, 0))
 		var short_name := String(Relics.DEFS[id]["name"]).split(" ")[0]
 		var plus := " +1" if run.is_upgraded(id) else ""
-		var b := _button("%s%s (%d)" % [short_name, plus, n], Relics.color_of(id), 13)
+		var col := Relics.color_of(id)
+
+		var b := _button("%s%s (%d)" % [short_name, plus, n], col, 13)
 		b.toggle_mode = not Relics.is_self_cast(id)
 		b.button_pressed = selected_ability == id
 		b.disabled = n <= 0 or run.state != RunController.State.PLAYING
@@ -1793,8 +2108,25 @@ func _rebuild_abilities() -> void:
 		b.mouse_exited.connect(_hide_hover_popover)
 		ability_box.add_child(b)
 
+		if mobile_ability_box != null:
+			var mb := _button("%s (%d)" % [short_name, n], col, 12)
+			mb.custom_minimum_size = Vector2(0, 28)
+			mb.add_theme_stylebox_override("normal", _box(CARD_BG, col.darkened(0.3), 2, 7, 7, 2))
+			mb.add_theme_stylebox_override("hover", _box(CARD_BG.lightened(0.1), col, 2, 7, 7, 2))
+			mb.add_theme_stylebox_override("pressed", _box(col.darkened(0.45), col, 2, 7, 7, 2))
+			mb.add_theme_stylebox_override("disabled", _box(CARD_BG.darkened(0.32), CARD_BG, 2, 7, 7, 2))
+			mb.toggle_mode = not Relics.is_self_cast(id)
+			mb.button_pressed = selected_ability == id
+			mb.disabled = n <= 0 or run.state != RunController.State.PLAYING
+			mb.pressed.connect(_on_ability_pressed.bind(id))
+			mobile_ability_box.add_child(mb)
 
-# --- UI-3: Compact 40x40 Framed Pixel-Icon Relic Dock ------------------------
+	if mobile_floor_name_label != null and mobile_ability_scroll != null:
+		mobile_floor_name_label.visible = active_count == 0
+		mobile_ability_scroll.visible = active_count > 0
+
+
+# --- UI-3: Compact 40x40 (34x34 mobile) Framed Pixel-Icon Relic Dock ---------
 
 func _rebuild_relics() -> void:
 	_relic_chips.clear()
@@ -1809,8 +2141,13 @@ func _rebuild_relics() -> void:
 			if vc.vault_relic_id != "" and Relics.DEFS.has(vc.vault_relic_id):
 				sealed_items.append({"id": vc.vault_relic_id, "upgraded": vc.vault_relic_upgraded})
 
+	var narrow := _is_narrow()
+	var slot_sz := 34 if narrow else 40
+	var icon_sz := 24 if narrow else 28
+	var half_ic := icon_sz / 2
+
 	if run.relics.is_empty() and sealed_items.is_empty():
-		relic_box.add_child(_label("none yet — hover or right-click relics to inspect!", 13, MUTED))
+		relic_box.add_child(_label("none yet — tap relics to inspect!" if narrow else "none yet — hover or right-click relics to inspect!", 12 if narrow else 13, MUTED))
 		return
 
 	var in_shop := run.state == RunController.State.SHOP
@@ -1823,25 +2160,25 @@ func _rebuild_relics() -> void:
 
 		var slot := Button.new()
 		slot.focus_mode = Control.FOCUS_NONE
-		slot.custom_minimum_size = Vector2(40, 40)
+		slot.custom_minimum_size = Vector2(slot_sz, slot_sz)
 		var border := GOLD if (in_shop or up) else col
 		var bg := Color("2d1e42") if (is_act and selected_ability == id) else CARD_BG
-		slot.add_theme_stylebox_override("normal", _box(bg, border.darkened(0.10), 2, 8, 2, 2))
-		slot.add_theme_stylebox_override("hover", _box(bg.lightened(0.14), GOLD if (in_shop or up) else col.lightened(0.25), 2, 8, 2, 2))
-		slot.add_theme_stylebox_override("pressed", _box(bg.darkened(0.10), GOLD, 2, 8, 2, 2))
+		slot.add_theme_stylebox_override("normal", _box(bg, border.darkened(0.10), 2, 7 if narrow else 8, 2, 2))
+		slot.add_theme_stylebox_override("hover", _box(bg.lightened(0.14), GOLD if (in_shop or up) else col.lightened(0.25), 2, 7 if narrow else 8, 2, 2))
+		slot.add_theme_stylebox_override("pressed", _box(bg.darkened(0.10), GOLD, 2, 7 if narrow else 8, 2, 2))
 
-		var icon := _sprite_rect("relic_" + id + ".png", 28)
+		var icon := _sprite_rect("relic_" + id + ".png", icon_sz)
 		if icon != null:
 			icon.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-			icon.offset_left = -14
-			icon.offset_right = 14
-			icon.offset_top = -14
-			icon.offset_bottom = 14
+			icon.offset_left = -half_ic
+			icon.offset_right = half_ic
+			icon.offset_top = -half_ic
+			icon.offset_bottom = half_ic
 			slot.add_child(icon)
 
 		# Gold +1 Masterwork corner badge
 		if up:
-			var plus_lbl := _label("+1", 10, GOLD)
+			var plus_lbl := _label("+1", 9 if narrow else 10, GOLD)
 			plus_lbl.anchor_left = 1.0
 			plus_lbl.anchor_right = 1.0
 			plus_lbl.offset_left = -18
@@ -1854,14 +2191,14 @@ func _rebuild_relics() -> void:
 
 		# Cyan Active Charge pip
 		if is_act:
-			var c_lbl := _label(str(chg), 11, CYAN if chg > 0 else MUTED)
+			var c_lbl := _label(str(chg), 10 if narrow else 11, CYAN if chg > 0 else MUTED)
 			c_lbl.anchor_left = 1.0
 			c_lbl.anchor_right = 1.0
 			c_lbl.anchor_top = 1.0
 			c_lbl.anchor_bottom = 1.0
 			c_lbl.offset_left = -14
 			c_lbl.offset_right = -2
-			c_lbl.offset_top = -15
+			c_lbl.offset_top = -14
 			c_lbl.offset_bottom = -1
 			c_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			c_lbl.add_theme_constant_override("outline_size", 4)
@@ -1870,9 +2207,9 @@ func _rebuild_relics() -> void:
 
 		# Shop sell indicator badge
 		if in_shop:
-			var s_lbl := _label("$", 11, GOLD)
+			var s_lbl := _label("$", 10 if narrow else 11, GOLD)
 			s_lbl.offset_left = 3
-			s_lbl.offset_top = 24
+			s_lbl.offset_top = 19 if narrow else 24
 			s_lbl.add_theme_constant_override("outline_size", 4)
 			s_lbl.add_theme_color_override("font_outline_color", Color("0d0914"))
 			slot.add_child(s_lbl)
@@ -1900,37 +2237,39 @@ func _rebuild_relics() -> void:
 		relic_box.add_child(slot)
 		_relic_chips[id] = slot
 
-	# Render sealed relics trapped in Sovereign Soul-Vaults (dimmed + purple lock badge!)
+	# Render sealed relics trapped in Sovereign Soul-Vaults (dimmed + purple LOCK badge!)
 	for si: Dictionary in sealed_items:
 		var sid := String(si["id"])
 		var sup := bool(si["upgraded"])
 		var sslot := Button.new()
 		sslot.focus_mode = Control.FOCUS_NONE
-		sslot.custom_minimum_size = Vector2(40, 40)
-		sslot.add_theme_stylebox_override("normal", _box(Color("1f0d33"), ACCENT, 2, 8, 2, 2))
-		sslot.add_theme_stylebox_override("hover", _box(Color("2b1347"), ACCENT.lightened(0.2), 2, 8, 2, 2))
-		sslot.add_theme_stylebox_override("pressed", _box(Color("1f0d33"), ACCENT, 2, 8, 2, 2))
+		sslot.custom_minimum_size = Vector2(slot_sz, slot_sz)
+		sslot.add_theme_stylebox_override("normal", _box(Color("1f0d33"), ACCENT, 2, 7 if narrow else 8, 2, 2))
+		sslot.add_theme_stylebox_override("hover", _box(Color("2b1347"), ACCENT.lightened(0.2), 2, 7 if narrow else 8, 2, 2))
+		sslot.add_theme_stylebox_override("pressed", _box(Color("1f0d33"), ACCENT, 2, 7 if narrow else 8, 2, 2))
 
-		var icon := _sprite_rect("relic_" + sid + ".png", 28)
+		var icon := _sprite_rect("relic_" + sid + ".png", icon_sz)
 		if icon != null:
 			icon.modulate = Color(0.55, 0.42, 0.72, 0.65)
 			icon.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-			icon.offset_left = -14
-			icon.offset_right = 14
-			icon.offset_top = -14
-			icon.offset_bottom = 14
+			icon.offset_left = -half_ic
+			icon.offset_right = half_ic
+			icon.offset_top = -half_ic
+			icon.offset_bottom = half_ic
 			sslot.add_child(icon)
-		var lock_l := _label("🔒", 12, Color("e8ccff"))
+		var lock_l := _label("LOCK", 8 if narrow else 9, Color("f0dcff"))
 		lock_l.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-		lock_l.offset_left = -10
-		lock_l.offset_right = 10
-		lock_l.offset_top = -9
-		lock_l.offset_bottom = 9
+		lock_l.offset_left = -16
+		lock_l.offset_right = 16
+		lock_l.offset_top = -7
+		lock_l.offset_bottom = 7
 		lock_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lock_l.add_theme_constant_override("outline_size", 4)
+		lock_l.add_theme_color_override("font_outline_color", Color("0d051a"))
 		sslot.add_child(lock_l)
 		sslot.mouse_entered.connect(func() -> void:
 			audio.play_ui_hover()
-			_show_hover_popover(sid, false, sup, -1, true, "🔒 SEALED in a Violet Soul-Vault on the board! Open the vault to recover it.")
+			_show_hover_popover(sid, false, sup, -1, true, "[SEALED] Trapped in a Violet Soul-Vault on the board! Open the vault to recover it.")
 		)
 		sslot.mouse_exited.connect(_hide_hover_popover)
 		sslot.pressed.connect(func() -> void:
@@ -1975,7 +2314,7 @@ func _show_hover_popover(id: String, is_supply: bool, upgraded: bool = false, pr
 	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hv.add_theme_constant_override("separation", 1)
-	var title_txt := ("🔒 " if sealed else ("★ " if upgraded else "")) + String(def["name"]) + (" +1" if upgraded else "")
+	var title_txt := ("[SEALED] " if sealed else ("[+1] " if upgraded else "")) + String(def["name"]) + (" +1" if upgraded else "")
 	hv.add_child(_label(title_txt, 16, col))
 	var tag := "SEALED IN SOUL-VAULT" if sealed else ("SUPPLY" if is_supply else String(def.get("rarity", "Relic")).to_upper())
 	if price >= 0:
@@ -1992,7 +2331,7 @@ func _show_hover_popover(id: String, is_supply: bool, upgraded: bool = false, pr
 
 	# Masterwork +1 preview when not yet upgraded
 	if not upgraded and def.has("up_desc"):
-		var upl := _label("⚒ Masterwork +1: " + String(def["up_desc"]), 13, Color("ffe399"))
+		var upl := _label("[ANVIL] Masterwork +1: " + String(def["up_desc"]), 13, Color("ffe399"))
 		upl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		hover_popover_box.add_child(upl)
 
@@ -2016,7 +2355,7 @@ func _show_hover_popover(id: String, is_supply: bool, upgraded: bool = false, pr
 			kw_panel.add_child(kw_box)
 			hover_popover_box.add_child(kw_panel)
 
-	var foot := footer_hint if footer_hint != "" else "Right-click (or tap ℹ) for Full Comparison & Lore"
+	var foot := footer_hint if footer_hint != "" else "Right-click (or tap [i]) for Full Comparison & Lore"
 	var fl := _label(foot, 12, CYAN if sealed else MUTED)
 	fl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hover_popover_box.add_child(fl)
@@ -2084,7 +2423,7 @@ func _open_inspector(id: String, is_supply: bool, upgraded: bool = false, sealed
 	var htxt := VBoxContainer.new()
 	htxt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	htxt.add_theme_constant_override("separation", 4)
-	var title_str := ("🔒 " if sealed else ("★ " if upgraded else "")) + String(def["name"]) + (" +1" if upgraded else "")
+	var title_str := ("[SEALED] " if sealed else ("[+1] " if upgraded else "")) + String(def["name"]) + (" +1" if upgraded else "")
 	var tl := _label(title_str, 20 if narrow else 24, col)
 	tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	htxt.add_child(tl)
@@ -2125,7 +2464,7 @@ func _open_inspector(id: String, is_supply: bool, upgraded: bool = false, sealed
 		up_card.add_theme_stylebox_override("panel", _box(Color("22182e"), GOLD if upgraded else GOLD.darkened(0.30), 2, 10, 12, 10))
 		var uv := VBoxContainer.new()
 		uv.add_theme_constant_override("separation", 5)
-		uv.add_child(_label("⚒ MASTERWORK +1  (%dg base)" % Relics.anvil_base_cost(id), 12, GOLD))
+		uv.add_child(_label("[ANVIL] MASTERWORK +1  (%dg base)" % Relics.anvil_base_cost(id), 12, GOLD))
 		for sline: String in Relics.get_short_lines(id, true):
 			var sl := _label(sline, 14, GOLD)
 			sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2213,8 +2552,7 @@ func _rebuild_changelog_content() -> void:
 		return
 
 	var ver := String(latest.get("version", ChangelogScript.CURRENT_VERSION))
-	var vshort := ver.substr(0, 3) if ver.length() >= 3 else ver
-	var head := _label("✦  WHAT'S NEW IN DELVESWEEPER v%s  ✦" % vshort, 20 if narrow else 26, GOLD, true)
+	var head := _label("WHAT'S NEW IN DELVESWEEPER v%s" % ver, 20 if narrow else 26, GOLD, true)
 	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	changelog_box.add_child(head)
 
@@ -2227,7 +2565,7 @@ func _rebuild_changelog_content() -> void:
 	var hv := VBoxContainer.new()
 	hv.add_theme_constant_override("separation", 7)
 	for h in latest.get("highlights", []):
-		var hl := _label("✦  " + String(h), 14, TEXT)
+		var hl := _label("•  " + String(h), 14, TEXT)
 		hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		hv.add_child(hl)
 	hi_panel.add_child(hv)
@@ -2235,7 +2573,7 @@ func _rebuild_changelog_content() -> void:
 
 	# Past Updates Accordion!
 	if ChangelogScript.ENTRIES.size() > 1:
-		var acc_btn := _button(("▾ Hide Past Updates (%d)" if _past_updates_expanded else "▸ Past Updates (%d earlier releases)") % (ChangelogScript.ENTRIES.size() - 1), ACCENT, 14)
+		var acc_btn := _button(("v Hide Past Updates (%d)" if _past_updates_expanded else "> Past Updates (%d earlier releases)") % (ChangelogScript.ENTRIES.size() - 1), ACCENT, 14)
 		acc_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		acc_btn.pressed.connect(func() -> void:
 			audio.play_ui_click()
@@ -2273,6 +2611,7 @@ func _rebuild_changelog_content() -> void:
 
 func _show_title() -> void:
 	_clear_overlay()
+	_overlay_mode = "title"
 	var narrow := _is_narrow()
 	var crest := HBoxContainer.new()
 	crest.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -2302,19 +2641,15 @@ func _show_title() -> void:
 	box.add_child(rules)
 	overlay_box.add_child(box)
 	overlay_box.add_child(_spacer(6))
-	var btn_row := HFlowContainer.new()
-	btn_row.alignment = FlowContainer.ALIGNMENT_CENTER
-	btn_row.add_theme_constant_override("h_separation", 12)
-	btn_row.add_theme_constant_override("v_separation", 10)
 
 	var save_sum := SaveManager.get_summary()
 	if not save_sum.is_empty():
-		var cont_txt := "▶ Continue — F%d • %d/%d HP • %dg" % [
+		var cont_txt := "> Continue — F%d • %d/%d HP • %dg" % [
 			int(save_sum["floor_index"]) + 1,
 			int(save_sum["hp"]),
 			int(save_sum["max_hp"]),
 			int(save_sum["gold"]),
-		] if narrow else "▶ Continue Run — F%d (%s) • %d/%d HP • %dg" % [
+		] if narrow else "> Continue Run — F%d (%s) • %d/%d HP • %dg" % [
 			int(save_sum["floor_index"]) + 1,
 			String(save_sum["floor_name"]),
 			int(save_sum["hp"]),
@@ -2322,8 +2657,8 @@ func _show_title() -> void:
 			int(save_sum["gold"]),
 		]
 		var cont := _button(cont_txt, EMERALD, 15 if narrow else 18)
-		cont.custom_minimum_size = Vector2(310 if narrow else 460, 48 if narrow else 52)
-		cont.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		cont.custom_minimum_size = Vector2(260 if narrow else 460, 46 if narrow else 52)
+		cont.size_flags_horizontal = Control.SIZE_EXPAND_FILL if narrow else Control.SIZE_SHRINK_CENTER
 		cont.pressed.connect(func() -> void:
 			audio.play_ui_click()
 			intro_played = true
@@ -2332,8 +2667,15 @@ func _show_title() -> void:
 		overlay_box.add_child(cont)
 		overlay_box.add_child(_spacer(4))
 
+	var btn_row: BoxContainer = VBoxContainer.new() if narrow else HBoxContainer.new()
+	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	btn_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_row.add_theme_constant_override("separation", 10 if narrow else 12)
+
 	var start := _button("New Delve" if not save_sum.is_empty() else "Descend Into the Crypt", GOLD, 17 if narrow else 20)
-	start.custom_minimum_size = Vector2(210 if narrow else 260, 46 if narrow else 50)
+	start.custom_minimum_size = Vector2(210 if narrow else 256, 46 if narrow else 50)
+	if narrow:
+		start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	start.pressed.connect(func() -> void:
 		audio.play_ui_click()
 		SaveManager.clear_save()
@@ -2341,30 +2683,39 @@ func _show_title() -> void:
 	)
 	btn_row.add_child(start)
 	var replay := _button("Watch Anime Intro", ACCENT, 15 if narrow else 16)
-	replay.custom_minimum_size = Vector2(175 if narrow else 198, 46 if narrow else 50)
+	replay.custom_minimum_size = Vector2(175 if narrow else 194, 44 if narrow else 50)
+	if narrow:
+		replay.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	replay.pressed.connect(func() -> void:
 		audio.play_ui_click()
 		_begin_with_intro(true)
 	)
 	btn_row.add_child(replay)
 
-	var clog_btn := _button("v2.0 Changelog", CYAN, 14 if narrow else 15)
-	clog_btn.custom_minimum_size = Vector2(150 if narrow else 170, 46 if narrow else 50)
+	var clog_btn := _button("v%s Changelog" % ChangelogScript.CURRENT_VERSION, CYAN, 14 if narrow else 15)
+	clog_btn.custom_minimum_size = Vector2(150 if narrow else 174, 44 if narrow else 50)
+	if narrow:
+		clog_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	clog_btn.pressed.connect(func() -> void:
 		audio.play_ui_click()
 		_show_changelog()
 	)
 	btn_row.add_child(clog_btn)
 	overlay_box.add_child(btn_row)
+	_fit_overlay_panel()
+	call_deferred("_fit_overlay_panel")
 
 
 func _show_pick(title: String, subtitle: String, show_cashout: bool) -> void:
 	_clear_overlay()
+	_overlay_mode = "pick"
 	var narrow := _is_narrow()
-	var tl := _label(title, 24 if narrow else 34, GOLD if show_cashout else ACCENT.lightened(0.15), true)
+	var vsz := _viewport_size()
+	var vw := vsz.x
+	var tl := _label(title, 22 if narrow else 32, GOLD if show_cashout else ACCENT.lightened(0.15), true)
 	tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	overlay_box.add_child(tl)
-	var sl := _label(subtitle, 14 if narrow else 15, MUTED, true)
+	var sl := _label(subtitle, 13 if narrow else 15, MUTED, true)
 	sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	overlay_box.add_child(sl)
 
@@ -2372,34 +2723,55 @@ func _show_pick(title: String, subtitle: String, show_cashout: bool) -> void:
 		var co := run.last_cashout
 		var pill := PanelContainer.new()
 		pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL if narrow else Control.SIZE_SHRINK_CENTER
-		pill.add_theme_stylebox_override("panel", _box(PILL_BG, GOLD.darkened(0.3), 2, 10, 12 if narrow else 18, 8))
+		pill.add_theme_stylebox_override("panel", _box(PILL_BG, GOLD.darkened(0.3), 2, 10, 10 if narrow else 18, 6 if narrow else 8))
 		var hbox := HFlowContainer.new()
 		hbox.alignment = FlowContainer.ALIGNMENT_CENTER
-		hbox.add_theme_constant_override("h_separation", 14)
+		hbox.add_theme_constant_override("h_separation", 12)
 		hbox.add_theme_constant_override("v_separation", 4)
-		hbox.add_child(_label("Floor Bonus: +%dg" % int(co["floor_bonus"]), 14 if narrow else 15, GOLD))
-		hbox.add_child(_label("Interest: +%dg" % int(co["interest"]), 14 if narrow else 15, EMERALD if int(co["interest"]) > 0 else MUTED))
+		hbox.add_child(_label("Floor Bonus: +%dg" % int(co["floor_bonus"]), 13 if narrow else 15, GOLD))
+		hbox.add_child(_label("Interest: +%dg" % int(co["interest"]), 13 if narrow else 15, EMERALD if int(co["interest"]) > 0 else MUTED))
 		if bool(co["flawless"]):
-			hbox.add_child(_label("Flawless! +%dg" % int(co["flawless_bonus"]), 14 if narrow else 15, CYAN))
-		hbox.add_child(_label("Total: +%dg" % int(co["total"]), 15 if narrow else 16, Color("fff3a8")))
+			hbox.add_child(_label("Flawless! +%dg" % int(co["flawless_bonus"]), 13 if narrow else 15, CYAN))
+		hbox.add_child(_label("Total: +%dg" % int(co["total"]), 14 if narrow else 16, Color("fff3a8")))
 		pill.add_child(hbox)
 		overlay_box.add_child(pill)
 
-	var row := HFlowContainer.new()
-	row.alignment = FlowContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("h_separation", 10 if narrow else 16)
-	row.add_theme_constant_override("v_separation", 10 if narrow else 14)
-	for i in run.reward_options.size():
-		row.add_child(_foil_card(run.reward_options[i], false, -1, false, func() -> void:
-			_hide_hover_popover()
-			audio.play_ui_click()
-			run.choose_reward(i)
-		, float(i) * 0.35))
-	overlay_box.add_child(row)
+	var card_count := maxi(1, run.reward_options.size())
+	if narrow:
+		var col_box := VBoxContainer.new()
+		col_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col_box.add_theme_constant_override("separation", 10)
+		var card_w := maxf(220.0, vw - 64.0)
+		for i in run.reward_options.size():
+			var cbtn := _foil_card(run.reward_options[i], false, -1, false, func() -> void:
+				_hide_hover_popover()
+				audio.play_ui_click()
+				run.choose_reward(i)
+			, float(i) * 0.35, card_w, 174.0)
+			cbtn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			col_box.add_child(cbtn)
+		overlay_box.add_child(col_box)
+	else:
+		var panel_w := _overlay_target_width("pick", vw, false)
+		var inner_w := maxf(320.0, panel_w - 48.0)
+		var sep := 14.0
+		var card_w := minf(240.0, floorf((inner_w - float(card_count - 1) * sep - 8.0) / float(card_count)))
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_theme_constant_override("separation", int(sep))
+		for i in run.reward_options.size():
+			row.add_child(_foil_card(run.reward_options[i], false, -1, false, func() -> void:
+				_hide_hover_popover()
+				audio.play_ui_click()
+				run.choose_reward(i)
+			, float(i) * 0.35, card_w, 240.0))
+		overlay_box.add_child(row)
 
 	if show_cashout:
-		var skip := _button("Skip Spoils & Pocket +%dg  →  Visit Shop" % RunController.SKIP_REWARD_GOLD, GOLD, 14 if narrow else 15)
-		skip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var skip := _button("Skip Spoils & Pocket +%dg  ->  Visit Shop" % RunController.SKIP_REWARD_GOLD, GOLD, 14 if narrow else 15)
+		skip.size_flags_horizontal = Control.SIZE_EXPAND_FILL if narrow else Control.SIZE_SHRINK_CENTER
+		skip.custom_minimum_size = Vector2(0, 42)
 		skip.pressed.connect(func() -> void:
 			_hide_hover_popover()
 			audio.play_ui_click()
@@ -2408,10 +2780,16 @@ func _show_pick(title: String, subtitle: String, show_cashout: bool) -> void:
 		overlay_box.add_child(_spacer(2))
 		overlay_box.add_child(skip)
 
+	_fit_overlay_panel()
+	call_deferred("_fit_overlay_panel")
+
 
 func _show_shop() -> void:
 	_clear_overlay()
+	_overlay_mode = "shop"
 	var narrow := _is_narrow()
+	var vsz := _viewport_size()
+	var vw := vsz.x
 	var head := HBoxContainer.new()
 	head.alignment = BoxContainer.ALIGNMENT_CENTER
 	head.add_theme_constant_override("separation", 10)
@@ -2419,7 +2797,7 @@ func _show_shop() -> void:
 	if icon != null:
 		head.add_child(icon)
 	var title_txt := "THE PEDDLER'S BLACK MARKET" if not run.shop_legendary.is_empty() else "THE PEDDLER'S CAMP"
-	head.add_child(_label(title_txt, 20 if narrow else 28, ACCENT.lightened(0.25) if not run.shop_legendary.is_empty() else GOLD, true))
+	head.add_child(_label(title_txt, 19 if narrow else 26, ACCENT.lightened(0.25) if not run.shop_legendary.is_empty() else GOLD, true))
 	overlay_box.add_child(head)
 
 	var disc := "35% OFF!" if run.is_upgraded("merchant_ledger") else "25% OFF!"
@@ -2428,35 +2806,86 @@ func _show_shop() -> void:
 	]
 	if run.has_relic("merchant_ledger"):
 		info_line += "   •   Ledger: " + disc
-	var info_lbl := _label(info_line, 14, Color("ffe399"), true)
+	var info_lbl := _label(info_line, 13 if narrow else 14, Color("ffe399"), true)
 	info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	overlay_box.add_child(info_lbl)
 
-	# Main Wares Shelf: 2 Relics + 2 Supplies + Black Market Legendary Pedestal (Floors 5-12)!
-	var shelf := HFlowContainer.new()
-	shelf.alignment = FlowContainer.ALIGNMENT_CENTER
-	shelf.add_theme_constant_override("h_separation", 8 if narrow else 10)
-	shelf.add_theme_constant_override("v_separation", 8 if narrow else 10)
+	# Collect shop entries (2 Relics + 2 Supplies + optional Black Market Legendary!)
+	var shop_specs: Array[Dictionary] = []
 	for i in run.shop_relics.size():
 		var item: Dictionary = run.shop_relics[i]
-		shelf.add_child(_foil_card(item["id"], false, int(item["cost"]), bool(item["sold"]), func() -> void:
-			_hide_hover_popover()
-			run.buy_shop_relic(i)
-		, float(i) * 0.4))
+		var idx := i
+		shop_specs.append({
+			"id": String(item["id"]), "supply": false, "cost": int(item["cost"]), "sold": bool(item["sold"]),
+			"phase": float(i) * 0.4,
+			"cb": func() -> void:
+				_hide_hover_popover()
+				run.buy_shop_relic(idx)
+		})
 	for i in run.shop_supplies.size():
 		var item: Dictionary = run.shop_supplies[i]
-		shelf.add_child(_foil_card(item["id"], true, int(item["cost"]), bool(item["sold"]), func() -> void:
-			_hide_hover_popover()
-			run.buy_shop_supply(i)
-		, 0.8 + float(i) * 0.4))
+		var idx := i
+		shop_specs.append({
+			"id": String(item["id"]), "supply": true, "cost": int(item["cost"]), "sold": bool(item["sold"]),
+			"phase": 0.8 + float(i) * 0.4,
+			"cb": func() -> void:
+				_hide_hover_popover()
+				run.buy_shop_supply(idx)
+		})
 	if not run.shop_legendary.is_empty():
 		var leg: Dictionary = run.shop_legendary
-		var leg_card := _foil_card(String(leg["id"]), false, int(leg["cost"]), bool(leg["sold"]), func() -> void:
-			_hide_hover_popover()
-			run.buy_shop_legendary()
-		, 1.8)
-		shelf.add_child(leg_card)
-	overlay_box.add_child(shelf)
+		shop_specs.append({
+			"id": String(leg["id"]), "supply": false, "cost": int(leg["cost"]), "sold": bool(leg["sold"]),
+			"phase": 1.8,
+			"cb": func() -> void:
+				_hide_hover_popover()
+				run.buy_shop_legendary()
+		})
+
+	if narrow:
+		var shelf_col := VBoxContainer.new()
+		shelf_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		shelf_col.add_theme_constant_override("separation", 10)
+		var card_w := maxf(220.0, vw - 64.0)
+		for spec: Dictionary in shop_specs:
+			var card := _foil_card(String(spec["id"]), bool(spec["supply"]), int(spec["cost"]), bool(spec["sold"]), spec["cb"], float(spec["phase"]), card_w, 186.0)
+			card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			shelf_col.add_child(card)
+		overlay_box.add_child(shelf_col)
+	else:
+		var panel_w := _overlay_target_width("shop", vw, false)
+		var inner_w := maxf(320.0, panel_w - 48.0)
+		var count := maxi(1, shop_specs.size())
+		var single_row_w := floorf((inner_w - float(count - 1) * 10.0 - 8.0) / float(count))
+		if count <= 5 and single_row_w >= 170.0:
+			var card_w := minf(208.0, single_row_w)
+			var shelf_row := HBoxContainer.new()
+			shelf_row.alignment = BoxContainer.ALIGNMENT_CENTER
+			shelf_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			shelf_row.add_theme_constant_override("separation", 10)
+			for spec: Dictionary in shop_specs:
+				shelf_row.add_child(_foil_card(String(spec["id"]), bool(spec["supply"]), int(spec["cost"]), bool(spec["sold"]), spec["cb"], float(spec["phase"]), card_w, 226.0))
+			overlay_box.add_child(shelf_row)
+		else:
+			var rows_box := VBoxContainer.new()
+			rows_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			rows_box.add_theme_constant_override("separation", 10)
+			var per_row := 3
+			var card_w := minf(226.0, floorf((inner_w - float(per_row - 1) * 12.0 - 8.0) / float(per_row)))
+			var idx := 0
+			while idx < shop_specs.size():
+				var r := HBoxContainer.new()
+				r.alignment = BoxContainer.ALIGNMENT_CENTER
+				r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				r.add_theme_constant_override("separation", 12)
+				for _k in per_row:
+					if idx >= shop_specs.size():
+						break
+					var spec: Dictionary = shop_specs[idx]
+					r.add_child(_foil_card(String(spec["id"]), bool(spec["supply"]), int(spec["cost"]), bool(spec["sold"]), spec["cb"], float(spec["phase"]), card_w, 218.0))
+					idx += 1
+				rows_box.add_child(r)
+			overlay_box.add_child(rows_box)
 
 	# MERCHANT'S ANVIL — Forge any owned Relic into a +1 Masterwork!
 	var upg_list := run.upgradeable_relics()
@@ -2466,7 +2895,7 @@ func _show_shop() -> void:
 		var av := VBoxContainer.new()
 		av.add_theme_constant_override("separation", 6)
 		anvil_panel.add_child(av)
-		var albl := _label("⚒ MERCHANT'S ANVIL — Forge Owned Relics to Masterwork +1", 13 if narrow else 14, GOLD, true)
+		var albl := _label("[ANVIL] MERCHANT'S ANVIL — Forge Owned Relics to Masterwork +1", 13 if narrow else 14, GOLD, true)
 		albl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		av.add_child(albl)
 		var a_scroll := ScrollContainer.new()
@@ -2509,23 +2938,25 @@ func _show_shop() -> void:
 			var ric := _sprite_rect("relic_" + rid + ".png", 20)
 			if ric != null:
 				brow.add_child(ric)
-			var ftxt := "⚒ %s +1  (%dg)" % [Relics.DEFS[rid]["name"], cost]
-			brow.add_child(_label(ftxt, 14, GOLD if can_pay else MUTED))
+			var ftxt := "FORGE %s +1 (%dg)" % [Relics.DEFS[rid]["name"], cost]
+			brow.add_child(_label(ftxt, 13, GOLD if can_pay else MUTED))
 			btn.add_child(brow)
-			btn.custom_minimum_size = Vector2(maxf(178.0, ftxt.length() * 8.2 + 40.0), 38.0)
+			btn.custom_minimum_size = Vector2(maxf(196.0, ftxt.length() * 8.0 + 44.0), 38.0)
 			brow.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 			a_row.add_child(btn)
 		overlay_box.add_child(anvil_panel)
 
-	var actions := HFlowContainer.new()
-	actions.alignment = FlowContainer.ALIGNMENT_CENTER
-	actions.add_theme_constant_override("h_separation", 12)
-	actions.add_theme_constant_override("v_separation", 8)
+	var actions: BoxContainer = VBoxContainer.new() if narrow else HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	actions.add_theme_constant_override("separation", 8 if narrow else 12)
 	var rcost := run.reroll_cost()
 	var reroll_txt := "Reroll Wares (FREE!)" if rcost == 0 else "Reroll Wares (%dg)" % rcost
 	var reroll := _button(reroll_txt, CYAN, 14 if narrow else 15)
 	reroll.disabled = run.gold < rcost
 	reroll.custom_minimum_size = Vector2(180 if narrow else 205, 40)
+	if narrow:
+		reroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	reroll.pressed.connect(func() -> void:
 		_hide_hover_popover()
 		run.reroll_shop()
@@ -2534,8 +2965,10 @@ func _show_shop() -> void:
 
 	var next_idx := run.floor_index + 1
 	var next_name: String = RunController.FLOOR_NAMES[clampi(next_idx, 0, RunController.FLOOR_NAMES.size() - 1)]
-	var descend := _button("Descend to Floor %d: %s  →" % [next_idx + 1, next_name], EMERALD, 14 if narrow else 16)
-	descend.custom_minimum_size = Vector2(260 if narrow else 325, 40)
+	var descend := _button("Descend to Floor %d: %s  ->" % [next_idx + 1, next_name], EMERALD, 14 if narrow else 16)
+	descend.custom_minimum_size = Vector2(240 if narrow else 325, 40)
+	if narrow:
+		descend.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	descend.pressed.connect(func() -> void:
 		_hide_hover_popover()
 		audio.play_ui_click()
@@ -2543,16 +2976,19 @@ func _show_shop() -> void:
 	)
 	actions.add_child(descend)
 	overlay_box.add_child(actions)
-	var tip_l := _label("Tip: Click any relic icon in the bottom dock to sell for 50% gold • Right-click any card for +1 & Lore!", 13, MUTED, true)
+	var tip_l := _label("Tip: Click any relic icon in the bottom dock to sell for 50% gold • Right-click any card for +1 & Lore!", 12 if narrow else 13, MUTED, true)
 	tip_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	overlay_box.add_child(tip_l)
+	_fit_overlay_panel()
+	call_deferred("_fit_overlay_panel")
 
 
 func _show_end(victory: bool) -> void:
 	_clear_overlay()
+	_overlay_mode = "end"
 	var narrow := _is_narrow()
 	var title := "THE HOLLOW SOVEREIGN IS VANQUISHED!" if victory else "FALLEN ON FLOOR %d (%s)" % [run.floor_index + 1, run.floor_name()]
-	var tl := _label(title, 24 if narrow else 34, EMERALD if victory else RUBY, true)
+	var tl := _label(title, 22 if narrow else 32, EMERALD if victory else RUBY, true)
 	tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	overlay_box.add_child(tl)
 	var s := run.stats
@@ -2567,11 +3003,11 @@ func _show_end(victory: bool) -> void:
 		"Run Seed: %d" % run.run_seed,
 	]
 	for line: String in lines:
-		var ll := _label(line, 14 if narrow else 15, TEXT, true)
+		var ll := _label(line, 13 if narrow else 15, TEXT, true)
 		ll.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		overlay_box.add_child(ll)
-	var again := _button("Delve Again", GOLD, 19 if narrow else 21)
-	again.custom_minimum_size = Vector2(220 if narrow else 240, 48 if narrow else 50)
+	var again := _button("Delve Again", GOLD, 18 if narrow else 21)
+	again.custom_minimum_size = Vector2(220 if narrow else 240, 46 if narrow else 50)
 	again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	again.pressed.connect(func() -> void:
 		audio.play_ui_click()
@@ -2579,18 +3015,20 @@ func _show_end(victory: bool) -> void:
 	)
 	overlay_box.add_child(_spacer(6))
 	overlay_box.add_child(again)
+	_fit_overlay_panel()
+	call_deferred("_fit_overlay_panel")
 
 
 # --- UI-1: 14px Body Floor + Universal Icon Cards (+ UI-2 Popover/Inspector) -
 
-func _foil_card(id: String, is_supply: bool, price: int, sold: bool, on_press: Callable, phase: float) -> Button:
+func _foil_card(id: String, is_supply: bool, price: int, sold: bool, on_press: Callable, phase: float, forced_w: float = -1.0, forced_h: float = -1.0) -> Button:
 	var def: Dictionary = Relics.SUPPLIES[id] if is_supply else Relics.DEFS[id]
 	var is_leg := (not is_supply) and Relics.is_legendary(id)
 	var col := Relics.color_of(id)
 	var affordable := price < 0 or run.gold >= price
 	var narrow := _is_narrow()
-	var card_w := (168.0 if narrow else 192.0) if price >= 0 else (180.0 if narrow else 246.0)
-	var card_h := (226.0 if narrow else 242.0) if price >= 0 else (228.0 if narrow else 246.0)
+	var card_w := forced_w if forced_w > 0.0 else ((168.0 if narrow else 192.0) if price >= 0 else (180.0 if narrow else 240.0))
+	var card_h := forced_h if forced_h > 0.0 else ((188.0 if narrow else 232.0) if price >= 0 else (178.0 if narrow else 240.0))
 
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(card_w, card_h)
@@ -2647,19 +3085,19 @@ func _foil_card(id: String, is_supply: bool, price: int, sold: bool, on_press: C
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 9 if narrow else 11)
+		margin.add_theme_constant_override("margin_" + side, 8 if narrow else 10)
 	b.add_child(margin)
 
 	var box := VBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_theme_constant_override("separation", 5 if narrow else 6)
+	box.add_theme_constant_override("separation", 3 if narrow else 5)
 	margin.add_child(box)
 
-	var tag_txt := "★ LEGENDARY" if is_leg else ("SUPPLY" if is_supply else ("ACTIVE RELIC" if Relics.is_active(id) else ("INSTANT" if Relics.is_consumable(id) else String(def.get("rarity", "RELIC")).to_upper())))
-	box.add_child(_label(tag_txt, 12, GOLD if is_leg else MUTED, true))
+	var tag_txt := "LEGENDARY" if is_leg else ("SUPPLY" if is_supply else ("ACTIVE RELIC" if Relics.is_active(id) else ("INSTANT" if Relics.is_consumable(id) else String(def.get("rarity", "RELIC")).to_upper())))
+	box.add_child(_label(tag_txt, 11 if narrow else 12, GOLD if is_leg else MUTED, true))
 
 	var sprite_name := ("supply_" if is_supply else "relic_") + id + ".png"
-	var icon := _sprite_rect(sprite_name, 44 if narrow else 50)
+	var icon := _sprite_rect(sprite_name, 38 if narrow else 48)
 	if icon != null:
 		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		if sold:
@@ -2670,14 +3108,14 @@ func _foil_card(id: String, is_supply: bool, price: int, sold: bool, on_press: C
 	nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(nl)
 
-	# UI-1: 14px crisp icon-coded stat lines (zero cramped 11px prose walls!)
+	# UI-1: 14px crisp tag-coded stat lines (zero cramped 11px prose walls, zero tofu emojis!)
 	var stats_box := VBoxContainer.new()
 	stats_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stats_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	stats_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	stats_box.add_theme_constant_override("separation", 3)
+	stats_box.add_theme_constant_override("separation", 2)
 	for sline: String in Relics.get_short_lines(id, false):
-		var sl := _label(sline, 14, MUTED if sold else Color("f6f0ff"), true)
+		var sl := _label(sline, 13 if narrow else 14, MUTED if sold else Color("f6f0ff"), true)
 		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		stats_box.add_child(sl)
 	box.add_child(stats_box)
@@ -2687,16 +3125,17 @@ func _foil_card(id: String, is_supply: bool, price: int, sold: bool, on_press: C
 		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		var p_col := MUTED if sold else (GOLD if affordable else RUBY)
-		badge.add_theme_stylebox_override("panel", _box(PILL_BG, p_col.darkened(0.25), 2, 7, 12, 3))
-		badge.add_child(_label("SOLD" if sold else "%dg" % price, 15, p_col, true))
+		badge.add_theme_stylebox_override("panel", _box(PILL_BG, p_col.darkened(0.25), 2, 7, 12, 2))
+		badge.add_child(_label("SOLD" if sold else "%dg" % price, 14 if narrow else 15, p_col, true))
 		box.add_child(badge)
 
-	var foot := _label("Hover / RMB: +1 & Lore", 11, MUTED.darkened(0.1), true)
-	box.add_child(foot)
+	if not narrow:
+		var foot := _label("Hover / RMB: +1 & Lore", 11, MUTED.darkened(0.1), true)
+		box.add_child(foot)
 
-	# Mobile-friendly corner ℹ inspect icon button!
+	# Mobile-friendly corner [i] inspect icon button!
 	var info_btn := Button.new()
-	info_btn.text = "ℹ"
+	info_btn.text = "i"
 	info_btn.focus_mode = Control.FOCUS_NONE
 	info_btn.custom_minimum_size = Vector2(24, 24)
 	info_btn.anchor_left = 1.0
@@ -2707,9 +3146,9 @@ func _foil_card(id: String, is_supply: bool, price: int, sold: bool, on_press: C
 	info_btn.offset_bottom = 28
 	info_btn.add_theme_font_size_override("font_size", 13)
 	info_btn.add_theme_color_override("font_color", CYAN)
-	info_btn.add_theme_stylebox_override("normal", _box(PILL_BG, CYAN.darkened(0.35), 1, 6, 2, 0))
-	info_btn.add_theme_stylebox_override("hover", _box(CARD_BG.lightened(0.1), CYAN, 1, 6, 2, 0))
-	info_btn.add_theme_stylebox_override("pressed", _box(PILL_BG, GOLD, 1, 6, 2, 0))
+	info_btn.add_theme_stylebox_override("normal", _box(PILL_BG, CYAN.darkened(0.35), 1, 10, 2, 0))
+	info_btn.add_theme_stylebox_override("hover", _box(CARD_BG.lightened(0.1), CYAN, 1, 10, 2, 0))
+	info_btn.add_theme_stylebox_override("pressed", _box(PILL_BG, GOLD, 1, 10, 2, 0))
 	info_btn.pressed.connect(func() -> void: _open_inspector(id, is_supply, false, false))
 	b.add_child(info_btn)
 
@@ -2718,6 +3157,8 @@ func _foil_card(id: String, is_supply: bool, price: int, sold: bool, on_press: C
 
 func _clear_overlay() -> void:
 	_hide_hover_popover()
+	if overlay_scroll != null:
+		overlay_scroll.scroll_vertical = 0
 	for ch in overlay_box.get_children():
 		overlay_box.remove_child(ch)
 		ch.queue_free()
@@ -2744,41 +3185,53 @@ func _build_ui() -> void:
 		root_margin.add_theme_constant_override("margin_" + side, 12)
 	add_child(root_margin)
 
-	var root := VBoxContainer.new()
-	root.clip_contents = true
-	root.add_theme_constant_override("separation", 6)
-	root_margin.add_child(root)
+	root_vbox = VBoxContainer.new()
+	root_vbox.clip_contents = true
+	root_vbox.add_theme_constant_override("separation", 6)
+	root_margin.add_child(root_vbox)
+	var root := root_vbox
 
-	# Top HUD bar using HFlowContainer so buttons NEVER clip off-screen or shift the board!
-	var top := HFlowContainer.new()
-	top.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_theme_constant_override("h_separation", 6)
-	top.add_theme_constant_override("v_separation", 5)
-	root.add_child(top)
+	# Top HUD bar: full rich HFlowContainer on Desktop; compact 2-row HUD on narrow phones!
+	top_flow = HFlowContainer.new()
+	top_flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_flow.add_theme_constant_override("h_separation", 6)
+	top_flow.add_theme_constant_override("v_separation", 5)
+	root.add_child(top_flow)
+	var top := top_flow
 
-	var hp_pill := PanelContainer.new()
+	hp_pill = PanelContainer.new()
 	hp_pill.add_theme_stylebox_override("panel", _box(PILL_BG, RUBY.darkened(0.35), 2, 9, 8, 4))
 	var hp_row := HBoxContainer.new()
-	hp_row.add_theme_constant_override("separation", 6)
+	hp_row.add_theme_constant_override("separation", 5)
 	hearts = HeartsBar.new()
 	hearts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hp_row.add_child(hearts)
-	barrier_badge = _label("AEGIS", 12, GOLD)
+	compact_hp_row = HBoxContainer.new()
+	compact_hp_row.visible = false
+	compact_hp_row.add_theme_constant_override("separation", 4)
+	var ch_icon := _sprite_rect("heart_full.png", 16)
+	if ch_icon != null:
+		compact_hp_row.add_child(ch_icon)
+	compact_hp_label = _label("3/3", 13, RUBY.lightened(0.15))
+	compact_hp_row.add_child(compact_hp_label)
+	hp_row.add_child(compact_hp_row)
+	barrier_badge = _label("AEGIS", 11, GOLD)
 	barrier_badge.visible = false
 	hp_row.add_child(barrier_badge)
 	hp_pill.add_child(hp_row)
 	top.add_child(hp_pill)
 
 	floor_label = _label("", 14, TEXT)
-	top.add_child(_stat_pill("icon_stairs.png", floor_label, ACCENT))
+	floor_pill = _stat_pill("icon_stairs.png", floor_label, ACCENT)
+	top.add_child(floor_pill)
 
 	mines_label = _label("", 15, RUBY.lightened(0.15))
-	var mine_pill := _stat_pill("icon_mine.png", mines_label, RUBY)
+	mine_pill = _stat_pill("icon_mine.png", mines_label, RUBY)
 	mine_pill.tooltip_text = "Unflagged mines & traps remaining"
 	top.add_child(mine_pill)
 
 	keys_label = _label("", 15, GOLD)
-	var key_pill := _stat_pill("icon_key.png", keys_label, GOLD)
+	key_pill = _stat_pill("icon_key.png", keys_label, GOLD)
 	key_pill.tooltip_text = "Keys for opening locked vaults"
 	top.add_child(key_pill)
 
@@ -2824,13 +3277,13 @@ func _build_ui() -> void:
 	save_button.pressed.connect(func() -> void: _autosave_if_active(true))
 	top.add_child(save_button)
 
-	eco_button = _button("🔋 Eco", EMERALD, 13)
+	eco_button = _button("ECO 30", EMERALD, 13)
 	eco_button.toggle_mode = true
 	eco_button.button_pressed = eco_mode
 	eco_button.pressed.connect(_toggle_eco_mode)
 	top.add_child(eco_button)
 
-	music_button = _button("♪ [M]", ACCENT, 13)
+	music_button = _button("BGM [M]", ACCENT, 13)
 	music_button.toggle_mode = true
 	music_button.pressed.connect(_toggle_music)
 	top.add_child(music_button)
@@ -2841,46 +3294,91 @@ func _build_ui() -> void:
 	crt_button.pressed.connect(_toggle_crt)
 	top.add_child(crt_button)
 
-	# Boss HUD Strip (visible ONLY on Boss Floors 4, 8, and 12!)
+	# Mobile Row 2 (visible ONLY on narrow phones): Active Relic Abilities + Floor Name + Menu Button!
+	mobile_row2 = HBoxContainer.new()
+	mobile_row2.visible = false
+	mobile_row2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mobile_row2.add_theme_constant_override("separation", 6)
+	root.add_child(mobile_row2)
+
+	mobile_floor_name_label = _label("", 12, MUTED)
+	mobile_floor_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mobile_floor_name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mobile_floor_name_label.clip_text = true
+	mobile_floor_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	mobile_row2.add_child(mobile_floor_name_label)
+
+	mobile_ability_scroll = ScrollContainer.new()
+	mobile_ability_scroll.visible = false
+	mobile_ability_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mobile_ability_scroll.custom_minimum_size = Vector2(0, 30)
+	mobile_ability_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	mobile_ability_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	mobile_row2.add_child(mobile_ability_scroll)
+
+	mobile_ability_box = HBoxContainer.new()
+	mobile_ability_box.add_theme_constant_override("separation", 5)
+	mobile_ability_scroll.add_child(mobile_ability_box)
+
+	mobile_menu_button = _button("Menu", GOLD, 13)
+	mobile_menu_button.custom_minimum_size = Vector2(68, 28)
+	mobile_menu_button.add_theme_stylebox_override("normal", _box(CARD_BG, GOLD.darkened(0.2), 2, 7, 10, 2))
+	mobile_menu_button.add_theme_stylebox_override("hover", _box(CARD_BG.lightened(0.1), GOLD, 2, 7, 10, 2))
+	mobile_menu_button.add_theme_stylebox_override("pressed", _box(GOLD.darkened(0.45), GOLD, 2, 7, 10, 2))
+	mobile_menu_button.pressed.connect(_open_mobile_menu)
+	mobile_row2.add_child(mobile_menu_button)
+
+	# Boss HUD Strip (visible ONLY on Boss Floors 4, 8, and 12 — 1 row on Desktop, 2 tight lines on Mobile!)
 	boss_hud_panel = PanelContainer.new()
 	boss_hud_panel.visible = false
 	boss_hud_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	boss_hud_panel.add_theme_stylebox_override("panel", _box(Color("1c0b29", 0.94), RUBY.darkened(0.1), 2, 10, 12, 6))
 	root.add_child(boss_hud_panel)
 
-	var bh_flow := HFlowContainer.new()
-	bh_flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bh_flow.alignment = FlowContainer.ALIGNMENT_CENTER
-	bh_flow.add_theme_constant_override("h_separation", 12)
-	bh_flow.add_theme_constant_override("v_separation", 4)
-	boss_hud_panel.add_child(bh_flow)
+	var bh_vbox := VBoxContainer.new()
+	bh_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bh_vbox.add_theme_constant_override("separation", 3)
+	boss_hud_panel.add_child(bh_vbox)
+
+	boss_hud_top_row = HBoxContainer.new()
+	boss_hud_top_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	boss_hud_top_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	boss_hud_top_row.add_theme_constant_override("separation", 10)
+	bh_vbox.add_child(boss_hud_top_row)
 
 	boss_hud_name = _label("BOSS", 15, Color("ffe6f0"))
-	bh_flow.add_child(boss_hud_name)
+	boss_hud_top_row.add_child(boss_hud_name)
 
 	boss_hud_phase = _label("PHASE 1/3", 12, ACCENT)
-	bh_flow.add_child(boss_hud_phase)
+	boss_hud_top_row.add_child(boss_hud_phase)
 
-	var hp_wrap := Control.new()
-	hp_wrap.custom_minimum_size = Vector2(180, 22)
+	boss_hp_wrap = Control.new()
+	boss_hp_wrap.custom_minimum_size = Vector2(180, 22)
 	boss_hud_hp_bar = ProgressBar.new()
 	boss_hud_hp_bar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	boss_hud_hp_bar.show_percentage = false
 	boss_hud_hp_bar.add_theme_stylebox_override("background", _box(Color("0e0617"), GOLD.darkened(0.35), 1, 6))
 	boss_hud_hp_bar.add_theme_stylebox_override("fill", _box(Color("d62849"), Color("ff6b8a"), 1, 5))
-	hp_wrap.add_child(boss_hud_hp_bar)
+	boss_hp_wrap.add_child(boss_hud_hp_bar)
 	boss_hud_hp_text = _label("HP 0/0", 12, Color.WHITE, true)
 	boss_hud_hp_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	boss_hud_hp_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	boss_hud_hp_text.add_theme_constant_override("outline_size", 4)
 	boss_hud_hp_text.add_theme_color_override("font_outline_color", Color("0d0514"))
-	hp_wrap.add_child(boss_hud_hp_text)
-	bh_flow.add_child(hp_wrap)
+	boss_hp_wrap.add_child(boss_hud_hp_text)
+	boss_hud_top_row.add_child(boss_hp_wrap)
 
-	boss_hud_meta = HFlowContainer.new()
-	boss_hud_meta.add_theme_constant_override("h_separation", 6)
-	boss_hud_meta.add_theme_constant_override("v_separation", 4)
-	bh_flow.add_child(boss_hud_meta)
+	boss_hud_meta_inline = HBoxContainer.new()
+	boss_hud_meta_inline.alignment = BoxContainer.ALIGNMENT_CENTER
+	boss_hud_meta_inline.add_theme_constant_override("separation", 6)
+	boss_hud_top_row.add_child(boss_hud_meta_inline)
+
+	boss_hud_meta_row = HBoxContainer.new()
+	boss_hud_meta_row.visible = false
+	boss_hud_meta_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	boss_hud_meta_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	boss_hud_meta_row.add_theme_constant_override("separation", 5)
+	bh_vbox.add_child(boss_hud_meta_row)
 
 	# Center board (ALWAYS centered inside full width, clips zoomed board cleanly!)
 	board_view = BoardView.new()
@@ -2907,7 +3405,7 @@ func _build_ui() -> void:
 	zcontrols.add_theme_constant_override("separation", 6)
 	zflow.add_child(zcontrols)
 
-	mobile_flag_button = _button("⛏ Dig", ACCENT, 14)
+	mobile_flag_button = _button("DIG", ACCENT, 14)
 	mobile_flag_button.toggle_mode = true
 	mobile_flag_button.custom_minimum_size = Vector2(118, 36)
 	mobile_flag_button.toggled.connect(func(pressed: bool) -> void: _set_flag_mode(pressed, true))
@@ -2940,13 +3438,13 @@ func _build_ui() -> void:
 	)
 	zcontrols.add_child(zoom_in_button)
 
-	zoom_hint_label = _label("Pinch or +/− to zoom • Hold tile or 🚩 to flag", 12, MUTED, true)
+	zoom_hint_label = _label("Pinch or +/- to zoom • Hold tile or FLAG to flag", 12, MUTED, true)
 	zoom_hint_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	zoom_hint_label.tooltip_text = "Pinch with 2 fingers or tap +/− to zoom, drag to pan when zoomed, hold any tile or toggle 🚩 Flag mode to flag."
+	zoom_hint_label.tooltip_text = "Pinch with 2 fingers or tap +/- to zoom, drag to pan when zoomed, hold any tile or toggle FLAG mode to flag."
 	zflow.add_child(zoom_hint_label)
 
 	# Dedicated slim Status & Hover Inspector strip (clipped cleanly, NEVER widens root!)
-	var status_pill := PanelContainer.new()
+	status_pill = PanelContainer.new()
 	status_pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status_pill.add_theme_stylebox_override("panel", _box(PILL_BG, ACCENT.darkened(0.55), 1, 7, 10, 4))
 	message_label = _label("", 13, TEXT, true)
@@ -2956,18 +3454,19 @@ func _build_ui() -> void:
 	status_pill.add_child(message_label)
 	root.add_child(status_pill)
 
-	# UI-3: Compact 40x40 Framed Pixel-Icon Relic Dock (fits 15-20 relics cleanly!)
-	var bottom_panel := PanelContainer.new()
+	# UI-3: Compact 40x40 (34x34 mobile) Framed Pixel-Icon Relic Dock!
+	bottom_panel = PanelContainer.new()
 	bottom_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom_panel.add_theme_stylebox_override("panel", _box(PILL_BG, ACCENT.darkened(0.45), 2, 9, 10, 4))
 	root.add_child(bottom_panel)
 
 	var bottom := HBoxContainer.new()
-	bottom.add_theme_constant_override("separation", 8)
+	bottom.add_theme_constant_override("separation", 6)
 	bottom_panel.add_child(bottom)
-	bottom.add_child(_label("RELICS:", 12, MUTED))
+	relics_title_label = _label("RELICS:", 12, MUTED)
+	bottom.add_child(relics_title_label)
 
-	var relic_scroll := ScrollContainer.new()
+	relic_scroll = ScrollContainer.new()
 	relic_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	relic_scroll.custom_minimum_size = Vector2(0, 46)
 	relic_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
@@ -3045,7 +3544,7 @@ func _build_ui() -> void:
 	# Primary Overlay (Title, Spoils, Shop, End)
 	overlay = Control.new()
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.offset_bottom = -64.0
+	overlay.offset_bottom = -62.0
 	add_child(overlay)
 	var dim := ColorRect.new()
 	dim.color = Color(0.03, 0.02, 0.05, 0.72)
@@ -3056,11 +3555,13 @@ func _build_ui() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_PASS
 	overlay.add_child(center)
 	overlay_panel = PanelContainer.new()
-	overlay_panel.add_theme_stylebox_override("panel", _box(PANEL_BG, GOLD.darkened(0.25), 3, 16, 26, 20))
+	overlay_panel.add_theme_stylebox_override("panel", _box(PANEL_BG, GOLD.darkened(0.25), 3, 16, 22, 16))
 	center.add_child(overlay_panel)
 	overlay_scroll = ScrollContainer.new()
 	overlay_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	overlay_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	overlay_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	overlay_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	overlay_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	overlay_panel.add_child(overlay_scroll)
 	overlay_box = VBoxContainer.new()
 	overlay_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -3165,7 +3666,36 @@ func _build_ui() -> void:
 	changelog_box.add_theme_constant_override("separation", 10)
 	cl_scroll.add_child(changelog_box)
 
-	# UI-2: Expanded Item Inspector Modal (Right-click or ℹ button!)
+	# Mobile Quick-Menu Modal (Codex, Save, Eco, Audio, CRT, Changelog on narrow phones!)
+	mobile_menu_overlay = Control.new()
+	mobile_menu_overlay.visible = false
+	mobile_menu_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(mobile_menu_overlay)
+	var mdim := ColorRect.new()
+	mdim.color = Color(0.02, 0.01, 0.05, 0.80)
+	mdim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mdim.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed:
+			_close_mobile_menu()
+	)
+	mobile_menu_overlay.add_child(mdim)
+	var mcenter := CenterContainer.new()
+	mcenter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mcenter.mouse_filter = Control.MOUSE_FILTER_PASS
+	mobile_menu_overlay.add_child(mcenter)
+	mobile_menu_panel = PanelContainer.new()
+	mobile_menu_panel.custom_minimum_size = Vector2(320, 380)
+	mobile_menu_panel.add_theme_stylebox_override("panel", _box(PANEL_BG, GOLD, 3, 14, 16, 14))
+	mcenter.add_child(mobile_menu_panel)
+	var mscroll := ScrollContainer.new()
+	mscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	mobile_menu_panel.add_child(mscroll)
+	mobile_menu_box = VBoxContainer.new()
+	mobile_menu_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mobile_menu_box.add_theme_constant_override("separation", 8)
+	mscroll.add_child(mobile_menu_box)
+
+	# UI-2: Expanded Item Inspector Modal (Right-click or [i] button!)
 	inspector_overlay = Control.new()
 	inspector_overlay.visible = false
 	inspector_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

@@ -1920,11 +1920,25 @@
     // TAB 9: CHANGELOG & RELEASE LOG (Synced with scripts/changelog_data.gd + v1.0.0 Prototype)
     const CHANGELOG_ENTRIES = [
       {
+        version: 'v2.0.1',
+        date: 'Jan 2, 2027',
+        title: 'UI Polish: Zero-Tofu Web Icons, Desktop Cards & Mobile Boss HUD',
+        badge: 'LATEST • SHIPPED LIVE',
+        accent: 'var(--success)',
+        tags: ['Zero Tofu Glyphs', 'Desktop Cards', 'Mobile Boss HUD', '16:9 Mobile Intro'],
+        highlights: [
+          'Desktop Relic & Shop Overlays Fixed: Starting Relic, Floor Spoils, and Peddler Shop cards now lay out horizontally side-by-side on desktop with strict viewport height clamping & scrolling so bottom buttons never clip off-screen.',
+          'Zero-Tofu Web Typography: Audited every single UI string against Godot\'s built-in font (0 missing glyphs!), eliminating all WebAssembly emoji hex-box glitches across HUD, Cards, Bosses & Codex.',
+          'Ultra-Clean Mobile Boss HUD: Collapsed mobile top bar to 2 crisp rows (~50px) with a new Quick-Menu drawer + slimmed the Boss HP bar to 2 compact lines (~45px), giving the 13×13–15×15 Boss arenas nearly 3× more vertical board space on phones.',
+          'Mobile Portrait Intro & Outro Cutscenes: Framed 16:9 anime artwork cleanly uncropped on portrait screens with zero clipped subtitles or Skip buttons.'
+        ]
+      },
+      {
         version: 'v2.0.0',
         date: 'Jan 2, 2027',
         title: "The Sovereign's Crucible — Boss Expansion & Mobile Eco",
-        badge: 'LATEST • SHIPPED LIVE',
-        accent: 'var(--success)',
+        badge: 'SHIPPED',
+        accent: 'var(--primary)',
         tags: ['12 Floors', '3 Hard Bosses', '3 Boss OSTs + Ending', 'UI-1/2/3', 'Eco Mode'],
         highlights: [
           '12-Floor Campaign Expansion: 3 massive, punishing Boss Arenas on Floor 4 (Vaelkor, the Chained Colossus — 2×2 chained titan, 3 Dwarven Anchor Pylons & 3-lane Amethyst Breath), Floor 8 (Kragmora, the Pyrite Maw — melee-immune quarry horror, 5×5 Harmonic Crystal Shatter, unstoppable 9t jaws & Flag-Lockable Shardlings), and Floor 12 (The Hollow Sovereign — 3-Phase battle with Eclipse Shrouds, Mirror Rings, Soul-Vault Relic Seals, Eclipse Marshal waves, Adaptive M.E.G.A. juggernauts, Corrupted Vanguard Echoes & Execution Finisher!).',

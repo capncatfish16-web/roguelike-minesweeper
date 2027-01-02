@@ -276,11 +276,11 @@ func start_floor() -> void:
 		floor_index + 1, MAX_FLOOR, floor_name(), flags_remaining(), flag_cap()
 	]
 	if boss_type == "vaelkor":
-		msg = "⚠ BOSS FLOOR — VAELKOR, THE CHAINED COLOSSUS awakens! Three violet chains thrum across the vault..."
+		msg = "[BOSS] FLOOR 4 — VAELKOR, THE CHAINED COLOSSUS awakens! Three violet chains thrum across the vault..."
 	elif boss_type == "kragmora":
-		msg = "⚠ BOSS FLOOR — KRAGMORA, THE PYRITE MAW stirs beneath its resonant crystal pit..."
+		msg = "[BOSS] FLOOR 8 — KRAGMORA, THE PYRITE MAW stirs beneath its resonant crystal pit..."
 	elif boss_type == "sovereign":
-		msg = "⚠ FINAL BOSS — THE HOLLOW SOVEREIGN descends upon the Sanctum. The Eclipse seals the air..."
+		msg = "[FINAL BOSS] FLOOR 12 — THE HOLLOW SOVEREIGN descends upon the Sanctum. The Eclipse seals the air..."
 	elif floor_index == 1:
 		msg = "Floor 2: Exiled Goblin! Raids escalate (Flat + %%) and pilfer a relic on Raid 3."
 	elif floor_index == 2:
@@ -1896,7 +1896,7 @@ func _attack_enemy(p: Vector2i, events: Array) -> void:
 			c.enemy_timer = maxi(1, c.enemy_timer - 2)
 			boss_sfx_requested.emit("mega_adapt")
 			sfx_event.emit("mega_adapt", p, {})
-			_notify("⚡ ADAPTIVE OVERRIDE! DMG→1, +1 Armor (%d), -2t!" % c.mega_armor, p, C_BAD)
+			_notify("[OVERRIDE] ADAPTIVE! DMG->1, +1 Armor (%d), -2t!" % c.mega_armor, p, C_BAD)
 		else:
 			actual_dmg = mini(2, maxi(1, dmg - c.mega_armor))
 			_notify("M.E.G.A. hit for %d DMG!" % actual_dmg, p, C_INFO)

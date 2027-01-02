@@ -3,9 +3,20 @@ extends RefCounted
 ## Versioned release history for Delvesweeper's "What's New" modal & title badge.
 ## Ordered newest-first.
 
-const CURRENT_VERSION := "2.0.0"
+const CURRENT_VERSION := "2.0.1"
 
 const ENTRIES: Array[Dictionary] = [
+	{
+		"version": "2.0.1",
+		"date": "Jan 2, 2027",
+		"title": "UI Polish: Zero-Tofu Web Icons, Desktop Cards & Mobile Boss HUD",
+		"highlights": [
+			"Zero-Tofu Web Typography: replaced all unsupported browser emoji glyphs across cards, HUD pills, boss badges, and codex views with crisp built-in font tags.",
+			"Desktop Overlay Overhaul: Starting Relic, Floor Spoils, and Peddler's Camp cards now sit side-by-side in clean horizontal rows with strict viewport height clamping so buttons never clip off-screen.",
+			"Compact Mobile Top Bar & Quick-Menu: streamlined narrow portrait screens into 2 sleek HUD rows with a compact heart badge and a one-tap Menu modal for Codex, Save, Eco, Audio, and CRT controls.",
+			"Ultra-Compact Mobile Boss HUD: condensed Vaelkor, Kragmora, and Hollow Sovereign boss strips into 2 tight lines and tightened bottom bars, reclaiming 260px+ of board space on phones.",
+		],
+	},
 	{
 		"version": "2.0.0",
 		"date": "Jan 2, 2027",
